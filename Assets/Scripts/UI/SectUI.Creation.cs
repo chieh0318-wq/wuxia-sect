@@ -449,7 +449,7 @@ namespace Wuxia
             body.resizeTextForBestFit = false;
             if (rarity != null && icon != null)
                 body.verticalOverflow = VerticalWrapMode.Truncate;
-            int tagTop = wideDescription ? 80 : 38;
+            int tagTop = wideDescription ? 96 : 38;
             Anchor(body.rectTransform, Vector2.zero, Vector2.one, new(left, string.IsNullOrEmpty(tags) ? (storyChoice ? 52 : 8) : tagTop + 4),
                 new(-16, -46 - top));
             if (storyChoice && string.IsNullOrEmpty(tags))

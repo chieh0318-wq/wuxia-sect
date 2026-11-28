@@ -60,18 +60,7 @@
         "robe2": "#2F3740",
         "sash": "#8E3B2E",
         "style": "jiaoling"
-      },
-      "effects": [
-        {
-          "key": "str",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "sword",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_m2",
@@ -92,17 +81,7 @@
         "robe2": "#4A3828",
         "sash": "#3F3A33",
         "style": "jiaoling"
-      },
-      "effects": [
-        {
-          "key": "str",
-          "value": 1
-        },
-        {
-          "key": "con",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_m3",
@@ -123,18 +102,7 @@
         "robe2": "#EDEDE4",
         "sash": "#5E7F78",
         "style": "jiaoling"
-      },
-      "effects": [
-        {
-          "key": "wit",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "teaching",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_m4",
@@ -155,18 +123,7 @@
         "robe2": "#3A3530",
         "sash": "#1C1C1E",
         "style": "jiaoling"
-      },
-      "effects": [
-        {
-          "key": "str",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "blade",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_m5",
@@ -187,17 +144,7 @@
         "robe2": "#D9C39A",
         "sash": "#A3322A",
         "style": "jiaoling"
-      },
-      "effects": [
-        {
-          "key": "agi",
-          "value": 1
-        },
-        {
-          "key": "cha",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_m6",
@@ -218,17 +165,7 @@
         "robe2": "#8AA6A0",
         "sash": "#C6A66F",
         "style": "jiaoling"
-      },
-      "effects": [
-        {
-          "key": "cha",
-          "value": 1
-        },
-        {
-          "key": "silver",
-          "value": 30
-        }
-      ]
+      }
     },
     {
       "id": "hero_m7",
@@ -249,17 +186,7 @@
         "robe2": "#2A3048",
         "sash": "#7A6A4A",
         "style": "jiaoling"
-      },
-      "effects": [
-        {
-          "key": "agi",
-          "value": 1
-        },
-        {
-          "key": "luk",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_m8",
@@ -280,18 +207,7 @@
         "robe2": "#1E4F4E",
         "sash": "#8E6A3A",
         "style": "yuanling"
-      },
-      "effects": [
-        {
-          "key": "con",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "commerce",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_m9",
@@ -312,17 +228,7 @@
         "robe2": "#24352A",
         "sash": "#5A4A3A",
         "style": "jiaoling"
-      },
-      "effects": [
-        {
-          "key": "con",
-          "value": 1
-        },
-        {
-          "key": "qi",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_m10",
@@ -343,18 +249,7 @@
         "robe2": "#D8D6CC",
         "sash": "#3F4A55",
         "style": "taoist"
-      },
-      "effects": [
-        {
-          "key": "qi",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "neigong",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_f1",
@@ -375,18 +270,7 @@
         "robe2": "#4A1A18",
         "sash": "#C6A66F",
         "style": "jiaoling"
-      },
-      "effects": [
-        {
-          "key": "str",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "sword",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_f2",
@@ -407,18 +291,7 @@
         "robe2": "#E2D2B0",
         "sash": "#C9A27A",
         "style": "ruqun"
-      },
-      "effects": [
-        {
-          "key": "cha",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "medicine",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_f3",
@@ -439,18 +312,7 @@
         "robe2": "#1C1C24",
         "sash": "#5A6A8A",
         "style": "jiaoling"
-      },
-      "effects": [
-        {
-          "key": "agi",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "sword",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_f4",
@@ -471,17 +333,7 @@
         "robe2": "#F2D7B0",
         "sash": "#C0442F",
         "style": "ruqun"
-      },
-      "effects": [
-        {
-          "key": "agi",
-          "value": 1
-        },
-        {
-          "key": "luk",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_f5",
@@ -502,18 +354,7 @@
         "robe2": "#C6A66F",
         "sash": "#2E5A5A",
         "style": "yuanling"
-      },
-      "effects": [
-        {
-          "key": "cha",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "hidden",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_f6",
@@ -534,18 +375,7 @@
         "robe2": "#EFE6D8",
         "sash": "#C6A66F",
         "style": "ruqun"
-      },
-      "effects": [
-        {
-          "key": "wit",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "teaching",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_f7",
@@ -566,18 +396,7 @@
         "robe2": "#5A4632",
         "sash": "#3A3028",
         "style": "jiaoling"
-      },
-      "effects": [
-        {
-          "key": "agi",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "qinggong",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_f8",
@@ -598,17 +417,7 @@
         "robe2": "#5A4030",
         "sash": "#A3322A",
         "style": "armor"
-      },
-      "effects": [
-        {
-          "key": "str",
-          "value": 1
-        },
-        {
-          "key": "con",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_f9",
@@ -629,18 +438,7 @@
         "robe2": "#1E1E22",
         "sash": "#3A3A40",
         "style": "taoist"
-      },
-      "effects": [
-        {
-          "key": "qi",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "neigong",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_f10",
@@ -661,18 +459,7 @@
         "robe2": "#E8E4DA",
         "sash": "#B03A2E",
         "style": "jiaoling"
-      },
-      "effects": [
-        {
-          "key": "luk",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "alchemy",
-          "value": 1
-        }
-      ]
+      }
     },
     {
       "id": "hero_m11",
@@ -684,17 +471,7 @@
       "sashColor": "#C69B4B",
       "hairStyle": "crown",
       "skinTone": 0.35,
-      "build": 0.45,
-      "effects": [
-        {
-          "key": "wit",
-          "value": 1
-        },
-        {
-          "key": "cha",
-          "value": 1
-        }
-      ]
+      "build": 0.45
     },
     {
       "id": "hero_m12",
@@ -706,18 +483,7 @@
       "sashColor": "#8B4A2B",
       "hairStyle": "loose",
       "skinTone": 0.55,
-      "build": 0.55,
-      "effects": [
-        {
-          "key": "agi",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "qinggong",
-          "value": 1
-        }
-      ]
+      "build": 0.55
     },
     {
       "id": "hero_f11",
@@ -729,17 +495,7 @@
       "sashColor": "#D4AF37",
       "hairStyle": "ponytail",
       "skinTone": 0.4,
-      "build": 0.45,
-      "effects": [
-        {
-          "key": "str",
-          "value": 1
-        },
-        {
-          "key": "agi",
-          "value": 1
-        }
-      ]
+      "build": 0.45
     },
     {
       "id": "hero_f12",
@@ -751,18 +507,7 @@
       "sashColor": "#E8E4D4",
       "hairStyle": "bun",
       "skinTone": 0.3,
-      "build": 0.4,
-      "effects": [
-        {
-          "key": "wit",
-          "value": 1
-        },
-        {
-          "key": "lineRank",
-          "ref": "medicine",
-          "value": 1
-        }
-      ]
+      "build": 0.4
     }
   ],
   "nameSuggestions": [
@@ -929,6 +674,106 @@
           "key": "relation",
           "value": 15,
           "ref": "shaolin"
+        }
+      ]
+    },
+    {
+      "id": "noble_scion",
+      "name": "世家子弟",
+      "desc": "出身關隴望族，自幼出入詩會茶席，見慣官場人情，衣袖裡常備著折扇與碎銀。",
+      "effects": [
+        {
+          "key": "cha",
+          "value": 2
+        },
+        {
+          "key": "silver",
+          "value": 35
+        },
+        {
+          "key": "reputation",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "taoist_disciple",
+      "name": "道門俗家",
+      "desc": "幼年寄養終南山觀中，晨鐘暮鼓間跟著老道打坐吐納，對真氣流轉格外敏銳。",
+      "effects": [
+        {
+          "key": "qi",
+          "value": 2
+        },
+        {
+          "key": "lineRank",
+          "ref": "neigong",
+          "value": 1
+        },
+        {
+          "key": "insightChance",
+          "value": 0.02
+        }
+      ]
+    },
+    {
+      "id": "herb_valley",
+      "name": "藥谷傳人",
+      "desc": "自小隨家人在秦嶺採藥製丸，認得百草寒熱，對煉丹火候與傷科調理駕輕就熟。",
+      "effects": [
+        {
+          "key": "wit",
+          "value": 1
+        },
+        {
+          "key": "lineRank",
+          "ref": "alchemy",
+          "value": 1
+        },
+        {
+          "key": "studyPct",
+          "ref": "medicine",
+          "value": 15
+        }
+      ]
+    },
+    {
+      "id": "wandering_rogue",
+      "name": "江湖浪客",
+      "desc": "十來歲便提壺走四方，睡過破廟也翻過官牆，腳程快、運道也好，總能化險為夷。",
+      "effects": [
+        {
+          "key": "agi",
+          "value": 1
+        },
+        {
+          "key": "luk",
+          "value": 1
+        },
+        {
+          "key": "lineRank",
+          "ref": "qinggong",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "escort_bladesman",
+      "name": "鏢局刀客",
+      "desc": "在潼關老鏢局打雜長大，跟著趟子手走南闖北，練就一副好筋骨與俐落刀法。",
+      "effects": [
+        {
+          "key": "str",
+          "value": 2
+        },
+        {
+          "key": "lineRank",
+          "ref": "blade",
+          "value": 1
+        },
+        {
+          "key": "silver",
+          "value": 15
         }
       ]
     }

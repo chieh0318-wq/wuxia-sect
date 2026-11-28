@@ -245,7 +245,7 @@ namespace Wuxia
             if (bgOptions.Length > 0)
             {
                 int columns = Mathf.Min(5, bgOptions.Length);
-                ui.CreationGrid(columns, (bgOptions.Length + columns - 1) / columns, 264);
+                ui.CreationGrid(columns, (bgOptions.Length + columns - 1) / columns, 286);
             }
             foreach (var option in bgOptions)
             {
@@ -354,8 +354,7 @@ namespace Wuxia
         private SkillLine[] PreviewLines(IEnumerable<CreationOption> picks, bool clamp = true)
         {
             var preview = RankSystem.ProtagonistSeed();
-            var effects = (look?.effects ?? Array.Empty<GameEffect>())
-                .Concat(background?.effects ?? Array.Empty<GameEffect>())
+            var effects = (background?.effects ?? Array.Empty<GameEffect>())
                 .Concat(picks.SelectMany(option => option.effects ?? Array.Empty<GameEffect>()));
             foreach (var effect in effects)
             {
@@ -427,8 +426,7 @@ namespace Wuxia
             .Where(option => option != null && state.Protagonist.skills.Contains(option.id));
 
         private IEnumerable<GameEffect> Bonuses(IEnumerable<CreationOption> talentPicks, IEnumerable<CreationOption> skillPicks) =>
-            (look?.effects ?? Array.Empty<GameEffect>())
-            .Concat(background?.effects ?? Array.Empty<GameEffect>())
+            (background?.effects ?? Array.Empty<GameEffect>())
             .Concat(talentPicks.Concat(skillPicks).SelectMany(option => option.effects ?? Array.Empty<GameEffect>()))
             .Where(effect => effect != null);
 
@@ -641,7 +639,6 @@ namespace Wuxia
         private void StartStory()
         {
             state.Protagonist.backgroundId = background?.id;
-            state.ApplyEffects(look?.effects);
             state.ApplyEffects(background?.effects);
             state.ApplyEffects(talentEffects);
             foreach (var art in (skills.skills ?? Array.Empty<CreationOption>())

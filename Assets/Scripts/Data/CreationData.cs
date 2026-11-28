@@ -106,8 +106,18 @@ namespace Wuxia
         /// <summary>v1124 C14: martial arts learned after creation (秘笈、奇遇、秘境、師承), ids from martial_arts.json.</summary>
         public string[] arts = Array.Empty<string>();
         public CharacterLook look;
+        /// <summary>v1129: per-skill 1–10 level progression; mastery rewards unlock at level 10.</summary>
+        public SkillProgress[] skillLevels = Array.Empty<SkillProgress>();
         /// <summary>Worn gear, at most one item per slot (武器 護腕 飾品 冠帽 衣袍 履靴).</summary>
         public GearItem[] gear = Array.Empty<GearItem>();
+    }
+
+    [Serializable] public sealed class SkillProgress
+    {
+        public string id;
+        public int level = 1;
+        public float xp;
+        public bool mastered;
     }
 
     /// <summary>A forged or looted piece of wuxia gear with flat combat bonuses.</summary>

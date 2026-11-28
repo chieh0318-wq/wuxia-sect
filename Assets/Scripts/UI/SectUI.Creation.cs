@@ -12,6 +12,8 @@ namespace Wuxia
         public string name, title, portrait, gender, background, picksHeading;
         public int[] attrs;
         public SkillLine[] lines;
+        public string[] skillIds;
+        public SkillProgress[] skillLevels;
         public float studyTalentMul = 1f, hitBonus, dodgeBonus, critBonus;
         public string studyTalentNote;
         public readonly List<(string label, int left, int total)> budgets = new();
@@ -178,14 +180,17 @@ namespace Wuxia
             CardLabel("游標停留看公式", 16, CardMuted, 150, y, -18, y - 26, TextAnchor.MiddleRight); // v1126c PC3 #3
             y -= 32;
             var baseStats = AttributeSystem.Derive(attrs, sheet.lines);
+            var skilled = sheet.skillIds != null && sheet.skillIds.Length > 0
+                ? SkillMastery.Apply(baseStats, sheet.lines, sheet.skillIds, null, sheet.skillLevels)
+                : baseStats;
             var stats = new DerivedStats(
-                baseStats.Attack, baseStats.Speed, baseStats.MaxHp, baseStats.MaxQi, baseStats.QiPower,
-                Mathf.Min(AttributeSystem.DodgeCap, baseStats.Dodge + sheet.dodgeBonus),
-                baseStats.Fortune,
-                baseStats.Study * Mathf.Max(.25f, sheet.studyTalentMul),
-                baseStats.Hit + sheet.hitBonus,
-                baseStats.Crit + sheet.critBonus,
-                baseStats.QiRegen, baseStats.OuterDefense, baseStats.InnerDefense);
+                skilled.Attack, skilled.Speed, skilled.MaxHp, skilled.MaxQi, skilled.QiPower,
+                Mathf.Min(AttributeSystem.DodgeCap, skilled.Dodge + sheet.dodgeBonus),
+                skilled.Fortune,
+                skilled.Study * Mathf.Max(.25f, sheet.studyTalentMul),
+                skilled.Hit + sheet.hitBonus,
+                Mathf.Clamp(skilled.Crit + sheet.critBonus, 0.02f, 0.60f),
+                skilled.QiRegen, skilled.OuterDefense, skilled.InnerDefense);
             // v1126e #1 / v1129: 12 cells (3×4) reflecting live attributes + selected talent/skill study/hit/dodge/crit bonuses.
             var cells = DerivedStatsV1126e.Cells(stats);
             for (int index = 0; index < cells.Length; index++)

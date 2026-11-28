@@ -6,30 +6,68 @@ using UnityEngine;
 namespace Wuxia
 {
     /// <summary>
-    /// v1128 skill rework: learned martial skills (creation picks + acquired manuals) grant permanent category-specific
-    /// combat bonuses (劍法/刀法/拳掌/槍棍/暗器/內功/輕功) plus dual-line mastery synergy, instead of inflating raw rank.
+    /// v1129 10-level skill mastery system:
+    /// - Every learned skill has levels 1–10 (creation 1/2-pt skills start at Lv 3; the unique 3-pt skill starts at Lv 10).
+    /// - Every level grants immediate flat/percentage stat bonuses (outer/inner attack, HP, Qi, speed, defense, crit, hit, dodge, or life yield).
+    /// - Full attribute/sect rewards in skills.json unlock ONLY upon reaching Level 10 (mastery).
     /// </summary>
     internal static class SkillMastery
     {
+        internal const int MaxLevel = 10;
+        internal const int CreationStartLevel = 3;
+
         private static Dictionary<string, CreationOption> skillCatalog;
 
-        private static Dictionary<string, CreationOption> Skills => skillCatalog ??=
+        internal static Dictionary<string, CreationOption> Skills => skillCatalog ??=
             (M2Data.Load<SkillCatalog>("skills")?.skills ?? Array.Empty<CreationOption>())
             .Where(s => s != null && !string.IsNullOrEmpty(s.id))
             .GroupBy(s => s.id).ToDictionary(g => g.Key, g => g.First());
 
+        internal static CreationOption Find(string id) =>
+            !string.IsNullOrEmpty(id) && Skills.TryGetValue(id, out var opt) ? opt : null;
+
+        internal static int StartingLevel(CreationOption opt) =>
+            RankSystem.IsHighTierSkill(opt) ? MaxLevel : CreationStartLevel;
+
+        internal static int XpForNextLevel(int level) => 30 + Mathf.Max(0, level - 1) * 15;
+
+        internal static SkillProgress[] InitCreationLevels(IEnumerable<string> skillIds)
+        {
+            var list = new List<SkillProgress>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in skillIds ?? Array.Empty<string>())
+            {
+                if (string.IsNullOrEmpty(id) || !seen.Add(id)) continue;
+                var opt = Find(id);
+                int lv = opt != null ? StartingLevel(opt) : CreationStartLevel;
+                list.Add(new SkillProgress { id = id, level = lv, xp = 0f, mastered = lv >= MaxLevel });
+            }
+            return list.ToArray();
+        }
+
+        internal static int LevelOf(IEnumerable<SkillProgress> levels, string id)
+        {
+            if (levels != null)
+            {
+                foreach (var entry in levels)
+                    if (entry != null && entry.id == id) return Mathf.Clamp(entry.level, 1, MaxLevel);
+            }
+            var opt = Find(id);
+            return opt != null ? StartingLevel(opt) : CreationStartLevel;
+        }
+
         internal readonly struct Bonus
         {
-            public readonly float AttackPct, QiPowerPct, MaxHpPct, MaxQiPct, OuterDefPct, InnerDefPct;
-            public readonly int FlatAttack, Speed, QiRegen;
+            public readonly float AttackPct, QiPowerPct;
+            public readonly int FlatAttack, FlatQiPower, FlatHp, FlatQi, FlatOuterDef, FlatInnerDef, Speed, QiRegen;
             public readonly float Dodge, Hit, Crit;
 
-            public Bonus(float attackPct, float qiPowerPct, float maxHpPct, float maxQiPct,
-                float outerDefPct, float innerDefPct, int flatAttack, int speed, int qiRegen,
-                float dodge, float hit, float crit)
+            public Bonus(float attackPct, float qiPowerPct, int flatAttack, int flatQiPower, int flatHp, int flatQi,
+                int flatOuterDef, int flatInnerDef, int speed, int qiRegen, float dodge, float hit, float crit)
             {
-                AttackPct = attackPct; QiPowerPct = qiPowerPct; MaxHpPct = maxHpPct; MaxQiPct = maxQiPct;
-                OuterDefPct = outerDefPct; InnerDefPct = innerDefPct; FlatAttack = flatAttack;
+                AttackPct = attackPct; QiPowerPct = qiPowerPct;
+                FlatAttack = flatAttack; FlatQiPower = flatQiPower; FlatHp = flatHp; FlatQi = flatQi;
+                FlatOuterDef = flatOuterDef; FlatInnerDef = flatInnerDef;
                 Speed = speed; QiRegen = qiRegen; Dodge = dodge; Hit = hit; Crit = crit;
             }
         }
@@ -42,11 +80,12 @@ namespace Wuxia
             return idx >= RankSystem.Index("S") ? 3 : idx >= RankSystem.Index("A") ? 2 : 1;
         }
 
-        /// <summary>Computes cumulative passive bonuses from all learned skills, manuals, and dual-line mastery.</summary>
-        internal static Bonus Compute(SkillLine[] lines, IEnumerable<string> skillIds, IEnumerable<string> artIds = null)
+        /// <summary>Computes cumulative passive bonuses from all learned skills (scaled by level 1–10), manuals, and dual-line mastery.</summary>
+        internal static Bonus Compute(SkillLine[] lines, IEnumerable<string> skillIds,
+            IEnumerable<string> artIds = null, IEnumerable<SkillProgress> skillLevels = null)
         {
-            float atkPct = 0f, qiPowPct = 0f, hpPct = 0f, qiPct = 0f, oDefPct = 0f, iDefPct = 0f;
-            int flatAtk = 0, speed = 0, qiRegen = 0;
+            float flatAtk = 0f, flatQiPow = 0f, flatHp = 0f, flatQi = 0f, flatODef = 0f, flatIDef = 0f, speed = 0f;
+            int qiRegen = 0;
             float dodge = 0f, hit = 0f, crit = 0f;
 
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -54,102 +93,129 @@ namespace Wuxia
             {
                 if (string.IsNullOrEmpty(id) || !seen.Add(id)) continue;
                 if (Skills.TryGetValue(id, out var opt))
-                    Accumulate(opt.category, TierWeight(opt.cost));
+                {
+                    int lv = LevelOf(skillLevels, id);
+                    Accumulate(opt.category, TierWeight(opt.cost), lv);
+                }
             }
             foreach (string id in artIds ?? Array.Empty<string>())
             {
                 if (string.IsNullOrEmpty(id) || !seen.Add(id)) continue;
                 var art = MartialArts.Find(id);
                 if (art != null && art.Combat)
-                    Accumulate(art.category, ArtWeight(art));
+                    Accumulate(art.category, ArtWeight(art), MaxLevel);
             }
 
-            // Dual-line synergy replaces the old free "+1 rank tier" inflation.
             float dual = RankSystem.DualMasteryBonus(lines);
-            atkPct += dual;
-            qiPowPct += dual;
-
             return new Bonus(
-                Mathf.Min(atkPct, 0.36f), Mathf.Min(qiPowPct, 0.38f),
-                Mathf.Min(hpPct, 0.24f), Mathf.Min(qiPct, 0.32f),
-                Mathf.Min(oDefPct, 0.24f), Mathf.Min(iDefPct, 0.28f),
-                Mathf.Min(flatAtk, 24), Mathf.Min(speed, 18), Mathf.Min(qiRegen, 5),
-                Mathf.Min(dodge, 0.10f), Mathf.Min(hit, 0.12f), Mathf.Min(crit, 0.12f));
+                dual, dual,
+                Mathf.Min(Mathf.RoundToInt(flatAtk), 90),
+                Mathf.Min(Mathf.RoundToInt(flatQiPow), 90),
+                Mathf.Min(Mathf.RoundToInt(flatHp), 360),
+                Mathf.Min(Mathf.RoundToInt(flatQi), 260),
+                Mathf.Min(Mathf.RoundToInt(flatODef), 40),
+                Mathf.Min(Mathf.RoundToInt(flatIDef), 40),
+                Mathf.Min(Mathf.RoundToInt(speed), 30),
+                Mathf.Min(qiRegen, 6),
+                Mathf.Min(dodge, 0.14f),
+                Mathf.Min(hit, 0.16f),
+                Mathf.Min(crit, 0.16f));
 
-            void Accumulate(string category, int w)
+            void Accumulate(string category, int w, int lv)
             {
                 switch (category)
                 {
                     case "sword":
-                        atkPct += w == 3 ? 0.09f : w == 2 ? 0.05f : 0.03f;
-                        crit += w == 3 ? 0.03f : w == 2 ? 0.02f : 0.01f;
+                        flatAtk += (w == 3 ? 3f : w == 2 ? 2f : 1f) * lv;
+                        crit += (w == 3 ? 0.005f : w == 2 ? 0.003f : 0.002f) * lv;
                         break;
                     case "blade":
-                        atkPct += w == 3 ? 0.10f : w == 2 ? 0.06f : 0.03f;
-                        flatAtk += w == 3 ? 7 : w == 2 ? 4 : 2;
+                        flatAtk += (w == 3 ? 4f : w == 2 ? 3f : 2f) * lv;
+                        flatODef += (w == 3 ? 1.5f : w == 2 ? 1.0f : 0.5f) * lv;
                         break;
                     case "fist":
-                        hpPct += w == 3 ? 0.08f : w == 2 ? 0.05f : 0.03f;
-                        oDefPct += w == 3 ? 0.08f : w == 2 ? 0.05f : 0.03f;
+                        flatHp += (w == 3 ? 14f : w == 2 ? 9f : 5f) * lv;
+                        flatODef += (w == 3 ? 2.0f : w == 2 ? 1.5f : 1.0f) * lv;
                         break;
                     case "polearm":
-                        atkPct += w == 3 ? 0.08f : w == 2 ? 0.05f : 0.03f;
-                        speed += w == 3 ? 3 : w == 2 ? 2 : 1;
+                        flatAtk += (w == 3 ? 3f : w == 2 ? 2f : 1f) * lv;
+                        speed += (w == 3 ? 1.2f : w == 2 ? 0.8f : 0.5f) * lv;
+                        hit += (w == 3 ? 0.005f : w == 2 ? 0.003f : 0.002f) * lv;
                         break;
                     case "hidden":
-                        hit += w == 3 ? 0.04f : w == 2 ? 0.02f : 0.01f;
-                        crit += w == 3 ? 0.03f : w == 2 ? 0.02f : 0.01f;
-                        speed += w == 3 ? 3 : w == 2 ? 2 : 1;
+                        hit += (w == 3 ? 0.008f : w == 2 ? 0.005f : 0.003f) * lv;
+                        crit += (w == 3 ? 0.005f : w == 2 ? 0.003f : 0.002f) * lv;
+                        speed += (w == 3 ? 1.0f : w == 2 ? 0.7f : 0.4f) * lv;
                         break;
                     case "neigong":
-                        qiPowPct += w == 3 ? 0.10f : w == 2 ? 0.06f : 0.03f;
-                        qiPct += w == 3 ? 0.10f : w == 2 ? 0.06f : 0.04f;
-                        iDefPct += w == 3 ? 0.09f : w == 2 ? 0.05f : 0.03f;
-                        if (w >= 2) qiRegen += 1;
+                        flatQiPow += (w == 3 ? 3f : w == 2 ? 2f : 1f) * lv;
+                        flatQi += (w == 3 ? 11f : w == 2 ? 7f : 4f) * lv;
+                        flatIDef += (w == 3 ? 1.5f : w == 2 ? 1.0f : 0.5f) * lv;
+                        if (lv >= MaxLevel && w >= 2) qiRegen += w >= 3 ? 2 : 1;
                         break;
                     case "qinggong":
-                        speed += w == 3 ? 6 : w == 2 ? 4 : 2;
-                        dodge += w == 3 ? 0.03f : w == 2 ? 0.02f : 0.01f;
+                        speed += (w == 3 ? 1.5f : w == 2 ? 1.0f : 0.6f) * lv;
+                        dodge += (w == 3 ? 0.005f : w == 2 ? 0.003f : 0.002f) * lv;
                         break;
                 }
             }
         }
 
-        internal static DerivedStats Apply(DerivedStats raw, SkillLine[] lines,
-            IEnumerable<string> skillIds, IEnumerable<string> artIds = null)
+        /// <summary>Cumulative life-skill production multiplier bonus from leveled production skills in <paramref name="category"/>.</summary>
+        internal static float ProductionBonus(string category, IEnumerable<string> skillIds, IEnumerable<SkillProgress> skillLevels)
         {
-            var b = Compute(lines, skillIds, artIds);
+            if (string.IsNullOrEmpty(category)) return 0f;
+            float pct = 0f;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in skillIds ?? Array.Empty<string>())
+            {
+                if (string.IsNullOrEmpty(id) || !seen.Add(id)) continue;
+                var opt = Find(id);
+                if (opt == null || opt.category != category) continue;
+                int w = TierWeight(opt.cost);
+                int lv = LevelOf(skillLevels, id);
+                pct += (w == 3 ? 0.025f : w == 2 ? 0.015f : 0.010f) * lv;
+            }
+            return Mathf.Min(pct, 0.40f);
+        }
+
+        internal static DerivedStats Apply(DerivedStats raw, SkillLine[] lines,
+            IEnumerable<string> skillIds, IEnumerable<string> artIds = null, IEnumerable<SkillProgress> skillLevels = null)
+        {
+            var b = Compute(lines, skillIds, artIds, skillLevels);
             return new DerivedStats(
                 Mathf.RoundToInt(raw.Attack * (1f + b.AttackPct)) + b.FlatAttack,
                 raw.Speed + b.Speed,
-                Mathf.RoundToInt(raw.MaxHp * (1f + b.MaxHpPct)),
-                Mathf.RoundToInt(raw.MaxQi * (1f + b.MaxQiPct)),
-                Mathf.RoundToInt(raw.QiPower * (1f + b.QiPowerPct)),
+                raw.MaxHp + b.FlatHp,
+                raw.MaxQi + b.FlatQi,
+                Mathf.RoundToInt(raw.QiPower * (1f + b.QiPowerPct)) + b.FlatQiPower,
                 Mathf.Clamp(raw.Dodge + b.Dodge, 0f, 0.75f),
                 raw.Fortune, raw.Study,
                 raw.Hit + b.Hit,
                 Mathf.Clamp(raw.Crit + b.Crit, 0.02f, 0.60f),
                 raw.QiRegen + b.QiRegen,
-                Mathf.RoundToInt(raw.OuterDefense * (1f + b.OuterDefPct)),
-                Mathf.RoundToInt(raw.InnerDefense * (1f + b.InnerDefPct)));
+                raw.OuterDefense + b.FlatOuterDef,
+                raw.InnerDefense + b.FlatInnerDef);
         }
 
-        /// <summary>Short UI tag describing the permanent mastery bonus of a single creation skill.</summary>
-        internal static string DescribeOption(CreationOption opt)
+        /// <summary>Compact per-level bonus description shown on each creation skill card.</summary>
+        internal static string DescribePerLevel(CreationOption opt)
         {
             if (opt == null || string.IsNullOrEmpty(opt.category)) return "";
             int w = TierWeight(opt.cost);
             return opt.category switch
             {
-                "sword" => $"劍法攻 +{(w == 3 ? 9 : w == 2 ? 5 : 3)}%・暴擊 +{w}%",
-                "blade" => $"刀法攻 +{(w == 3 ? 10 : w == 2 ? 6 : 3)}%・重擊 +{(w == 3 ? 7 : w == 2 ? 4 : 2)}",
-                "fist" => $"氣血 +{(w == 3 ? 8 : w == 2 ? 5 : 3)}%・外防 +{(w == 3 ? 8 : w == 2 ? 5 : 3)}%",
-                "polearm" => $"槍棍攻 +{(w == 3 ? 8 : w == 2 ? 5 : 3)}%・先手 +{w}",
-                "hidden" => $"命中 +{(w == 3 ? 4 : w == 2 ? 2 : 1)}%・暴擊 +{w}%・先手 +{w}",
-                "neigong" => $"內功威 +{(w == 3 ? 10 : w == 2 ? 6 : 3)}%・內力 +{(w == 3 ? 10 : w == 2 ? 6 : 4)}%・內防 +{(w == 3 ? 9 : w == 2 ? 5 : 3)}%" + (w >= 2 ? "・回氣 +1" : ""),
-                "qinggong" => $"先手 +{w * 2}・閃避 +{w}%",
-                _ => ""
+                "sword" => $"每級外功 +{(w == 3 ? 3 : w == 2 ? 2 : 1)}・暴擊 +{(w == 3 ? "0.5" : w == 2 ? "0.3" : "0.2")}%",
+                "blade" => $"每級外功 +{(w == 3 ? 4 : w == 2 ? 3 : 2)}・外防 +{(w == 3 ? "1.5" : w == 2 ? "1" : "0.5")}",
+                "fist" => $"每級氣血 +{(w == 3 ? 14 : w == 2 ? 9 : 5)}・外防 +{(w == 3 ? "2" : w == 2 ? "1.5" : "1")}",
+                "polearm" => $"每級外功 +{(w == 3 ? 3 : w == 2 ? 2 : 1)}・先手 +{(w == 3 ? "1.2" : w == 2 ? "0.8" : "0.5")}・命中 +{(w == 3 ? "0.5" : w == 2 ? "0.3" : "0.2")}%",
+                "hidden" => $"每級命中 +{(w == 3 ? "0.8" : w == 2 ? "0.5" : "0.3")}%・暴擊 +{(w == 3 ? "0.5" : w == 2 ? "0.3" : "0.2")}%・先手 +{(w == 3 ? "1" : w == 2 ? "0.7" : "0.4")}",
+                "neigong" => $"每級內功 +{(w == 3 ? 3 : w == 2 ? 2 : 1)}・內力 +{(w == 3 ? 11 : w == 2 ? 7 : 4)}・內防 +{(w == 3 ? "1.5" : w == 2 ? "1" : "0.5")}" + (w >= 2 ? $"（滿級回氣 +{(w >= 3 ? 2 : 1)}）" : ""),
+                "qinggong" => $"每級先手 +{(w == 3 ? "1.5" : w == 2 ? "1" : "0.6")}・閃避 +{(w == 3 ? "0.5" : w == 2 ? "0.3" : "0.2")}%",
+                _ => $"每級{EffectText.LineName(opt.category)}效率 +{(w == 3 ? "2.5" : w == 2 ? "1.5" : "1")}%"
             };
         }
+
+        internal static string DescribeOption(CreationOption opt) => DescribePerLevel(opt);
     }
 }

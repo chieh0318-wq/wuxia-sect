@@ -411,10 +411,18 @@ namespace Wuxia
                     : EffectText.Describe(effect)).Where(line => line.Length > 0).ToList();
             if (!string.IsNullOrEmpty(option.category) && RankSystem.Categories.Any(entry => entry.id == option.category))
             {
-                string mastery = SkillMastery.DescribeOption(option);
-                if (!string.IsNullOrEmpty(mastery)) details.Insert(0, mastery);
-                string tierNote = RankSystem.IsHighTierSkill(option) ? "【高階限一】" : "";
-                details.Insert(0, $"{tierNote}進度 +{RankSystem.LearnProgress(option)}・上限 +{RankSystem.LearnCap(option)}");
+                bool highTier = RankSystem.IsHighTierSkill(option);
+                string startTag = highTier ? "【高階限一・開局滿10級】" : $"開局 {SkillMastery.CreationStartLevel}／{SkillMastery.MaxLevel} 級";
+                string masteryReward = details.Count > 0
+                    ? (highTier ? "滿級屬性：" : "滿10級解鎖：") + string.Join("・", details)
+                    : "";
+                var skillParts = new List<string>
+                {
+                    $"{startTag}・潛力 +{RankSystem.LearnCapXp(option)}",
+                    SkillMastery.DescribePerLevel(option)
+                };
+                if (!string.IsNullOrEmpty(masteryReward)) skillParts.Add(masteryReward);
+                return string.Join("・", skillParts.Where(s => !string.IsNullOrEmpty(s)));
             }
             return string.Join("・", details);
         }
@@ -425,9 +433,12 @@ namespace Wuxia
         private IEnumerable<CreationOption> ChosenSkills => (skills.skills ?? Array.Empty<CreationOption>())
             .Where(option => option != null && state.Protagonist.skills.Contains(option.id));
 
+        // v1129: 1/2-point skills start at Lv 3/10 (grant per-level stats via SkillMastery, unlock mastery attribute rewards at Lv 10);
+        // only the unique 3-point high-tier skill starts mastered (Lv 10/10) and grants its mastery effects immediately at creation.
         private IEnumerable<GameEffect> Bonuses(IEnumerable<CreationOption> talentPicks, IEnumerable<CreationOption> skillPicks) =>
             (background?.effects ?? Array.Empty<GameEffect>())
-            .Concat(talentPicks.Concat(skillPicks).SelectMany(option => option.effects ?? Array.Empty<GameEffect>()))
+            .Concat(talentPicks.SelectMany(option => option.effects ?? Array.Empty<GameEffect>()))
+            .Concat(skillPicks.Where(RankSystem.IsHighTierSkill).SelectMany(option => option.effects ?? Array.Empty<GameEffect>()))
             .Where(effect => effect != null);
 
         private static int[] EffectAttributes(IEnumerable<GameEffect> effects)
@@ -470,10 +481,12 @@ namespace Wuxia
             float dodgeBonus = Mathf.Min(12f, modEffects.Where(e => e.key == "dodge").Sum(e => e.value)) / 100f;
             float critBonus = Mathf.Min(12f, modEffects.Where(e => e.key == "crit").Sum(e => e.value)) / 100f;
 
+            var skillIdArr = skillList.Select(o => o.id).ToArray();
             var sheet = new CreationSheet
             {
                 name = hero.name, title = UiKit.HeroTitle(hero) == hero.name ? "" : UiKit.HeroTitle(hero), portrait = hero.portrait ?? hero.lookId, gender = hero.gender,
                 background = background?.name, attrs = attrs, lines = lines,
+                skillIds = skillIdArr, skillLevels = SkillMastery.InitCreationLevels(skillIdArr),
                 studyTalentMul = studyMul, studyTalentNote = studyNote,
                 hitBonus = hitBonus, dodgeBonus = dodgeBonus, critBonus = critBonus,
                 picksHeading = step == "技藝" ? "已習技藝" : "已選天賦"
@@ -526,7 +539,7 @@ namespace Wuxia
             var sheet = Sheet(ChosenTalents, selected, "技藝");
             var headerLines = new List<string>
             {
-                "主角基礎不低於 C；創角上限至多 A+（當前至多 A），高階技藝（3 點）限選一門；溢出潛力會自動折算為進度與永久修習速度。"
+                "每門技藝皆有 1～10 級：1／2 點開局 3／10 級（享前 3 級每級數值，滿 10 級領屬性點）；唯一 1 門 3 點高階開局滿級。潛力上限隨累積漸進提升。"
             };
             string ovLine = FormatOverflowSummary();
             if (!string.IsNullOrEmpty(ovLine)) headerLines.Add(ovLine);
@@ -548,7 +561,8 @@ namespace Wuxia
         private void CompleteSkills()
         {
             state.Protagonist.skills = SelectedIds;
-            skillEffects = selected.SelectMany(option => option.effects ?? Array.Empty<GameEffect>()).ToArray();
+            skillEffects = selected.Where(RankSystem.IsHighTierSkill)
+                .SelectMany(option => option.effects ?? Array.Empty<GameEffect>()).ToArray();
             ShowAttributes();
         }
 
@@ -662,6 +676,7 @@ namespace Wuxia
             foreach (var art in (skills.skills ?? Array.Empty<CreationOption>())
                          .Where(option => option != null && state.Protagonist.skills.Contains(option.id)))
                 RankSystem.Learn(state.Protagonist.lines, art, creation: true);
+            state.Protagonist.skillLevels = SkillMastery.InitCreationLevels(state.Protagonist.skills);
             RankSystem.ClampCreation(state.Protagonist.lines, out var overflows);
             if (overflows.Count > 0)
             {

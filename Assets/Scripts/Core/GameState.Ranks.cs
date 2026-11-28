@@ -18,7 +18,8 @@ namespace Wuxia
 
             float WorkerProduction(string worker, SkillLine[] lines) =>
                 RankSystem.Multiplier(lines?.FirstOrDefault(line => line.id == id)?.rank) *
-                (1 + TalentValue(worker, id, 20) / 100f);
+                (1 + TalentValue(worker, id, 20) / 100f) *
+                (worker == HeroId ? 1f + SkillMastery.ProductionBonus(id, Protagonist.skills, Protagonist.skillLevels) : 1f);
         }
 
         internal int BuildSilver(int amount) => Mathf.Max(0, Mathf.RoundToInt(
@@ -60,6 +61,7 @@ namespace Wuxia
                 record.experience += experience;
             }
             if (!hero) return practice;
+            string skillNotice = AdvanceHeroSkillLevel(line.id, experience);
             Protagonist.martialTraining++;
             int monthKey = Year * 12 + Month;
             if (Protagonist.lastTrainingMonth != monthKey)
@@ -67,7 +69,54 @@ namespace Wuxia
                 Protagonist.lastTrainingMonth = monthKey;
                 Protagonist.trainingMonths++;
             }
-            return practice + "　" + CheckMartialPath(false);
+            string pathNotice = CheckMartialPath(false);
+            return string.Join("　", new[] { practice, skillNotice, pathNotice }.Where(s => !string.IsNullOrEmpty(s)));
+        }
+
+        /// <summary>
+        /// v1129: training also levels the protagonist's learned 1–10 skills in that category and builds gradual potential cap.
+        /// Reaching Level 10 unlocks the skill's full mastery attribute/sect rewards.
+        /// </summary>
+        private string AdvanceHeroSkillLevel(string category, float experience)
+        {
+            if (experience <= 0f || string.IsNullOrEmpty(category)) return "";
+            if (Protagonist.skillLevels == null || Protagonist.skillLevels.Length == 0)
+                Protagonist.skillLevels = SkillMastery.InitCreationLevels(Protagonist.skills);
+            var line = Array.Find(Protagonist.lines ?? Array.Empty<SkillLine>(), l => l?.id == category);
+            if (line != null && RankSystem.Index(line.cap) < RankSystem.Index(RankSystem.CreationMaxCap))
+                RankSystem.AddCapProgress(line, experience * 8f, RankSystem.Index(RankSystem.CreationMaxCap));
+
+            var target = Protagonist.skillLevels
+                .Where(s => s != null && s.level < SkillMastery.MaxLevel)
+                .Select(s => (prog: s, opt: SkillMastery.Find(s.id)))
+                .Where(x => x.opt != null && x.opt.category == category)
+                .OrderByDescending(x => x.opt.cost)
+                .FirstOrDefault();
+            if (target.prog == null) return "";
+
+            var prog = target.prog;
+            var opt = target.opt;
+            int before = prog.level;
+            prog.xp += experience * 22f;
+            while (prog.level < SkillMastery.MaxLevel)
+            {
+                int need = SkillMastery.XpForNextLevel(prog.level);
+                if (prog.xp < need) break;
+                prog.xp -= need;
+                prog.level++;
+            }
+            if (prog.level >= SkillMastery.MaxLevel)
+            {
+                prog.xp = 0f;
+                if (!prog.mastered)
+                {
+                    prog.mastered = true;
+                    ApplyEffects(opt.effects);
+                    string reward = string.Join("・", (opt.effects ?? Array.Empty<GameEffect>()).Select(e => EffectText.Describe(e)).Where(s => s.Length > 0));
+                    return $"【{opt.name}】修至十重圓滿！" + (reward.Length > 0 ? $"獲得滿級獎勵：{reward}" : "");
+                }
+            }
+            return prog.level > before ? $"【{opt.name}】精進至第 {prog.level}／{SkillMastery.MaxLevel} 級" : "";
         }
 
         internal float TrainingGain(string worker, SkillLine line, MartialArt art)

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Wuxia
 {
-    [Serializable] public sealed class SkillLine { public string id, rank, cap; public float progress; }
+    [Serializable] public sealed class SkillLine { public string id, rank, cap; public float progress, capProgress; }
     [Serializable] internal sealed class RankTier { public string id, color; public float statMul; }
     [Serializable] internal sealed class RankCatalog
     {
@@ -174,6 +174,27 @@ namespace Wuxia
             line.rank = At(rank);
         }
 
+        /// <summary>v1129: progressive potential XP needed to raise a line's cap by 1 tier (harder at higher tiers).</summary>
+        internal static int CapProgressMaxFor(int capTier) => capTier switch
+        {
+            0 => 40,   // E -> D
+            1 => 60,   // D -> C
+            2 => 90,   // C -> B
+            3 => 150,  // B -> A
+            4 => 240,  // A -> A+
+            5 => 400,  // A+ -> S
+            6 => 650,  // S -> SS
+            _ => 1000  // SS -> SSS
+        };
+
+        /// <summary>v1129: potential XP contributed by learning a skill (replaces flat +1/+2 cap jumps).</summary>
+        internal static int LearnCapXp(CreationOption art) => (art?.cost ?? 0) switch
+        {
+            >= 3 => 220,
+            2 => 130,
+            _ => 70
+        };
+
         /// <summary>v1128: starting XP earned by a creation skill pick (replaces 1-point-per-tier instant jumps).</summary>
         internal static int LearnProgress(CreationOption art) => (art?.cost ?? 0) switch
         {
@@ -186,6 +207,23 @@ namespace Wuxia
         internal static int LearnSteps(CreationOption art) => Mathf.Clamp(art?.cost ?? 0, 1, 3);
 
         internal static int LearnCap(CreationOption art) => Mathf.Clamp(art.capBonus, 0, art.cost >= 3 ? 2 : 1);
+
+        /// <summary>Advances a line's potential cap gradually against <see cref="CapProgressMaxFor"/>; returns leftover cap XP past <paramref name="maxCap"/>.</summary>
+        internal static float AddCapProgress(SkillLine line, float amount, int maxCap)
+        {
+            if (line == null || amount <= 0f) return 0f;
+            float left = amount;
+            while (left > 0f && Index(line.cap) < maxCap)
+            {
+                int needMax = CapProgressMaxFor(Index(line.cap));
+                float need = needMax - line.capProgress;
+                if (left < need) { line.capProgress += left; return 0f; }
+                left -= need;
+                line.capProgress = 0f;
+                line.cap = At(Index(line.cap) + 1);
+            }
+            return left;
+        }
 
         internal readonly struct CreationOverflow
         {
@@ -201,11 +239,10 @@ namespace Wuxia
         {
             var line = Array.Find(lines, entry => entry.id == art.category);
             if (line == null) return;
-            // Let cap rise naturally before ClampCreation so creation overflow is accurately measured & compensated.
+            // v1129: gradual potential XP instead of flat +1/+2 cap jumps; ClampCreation measures any overflow past A+.
             int capLimit = Tiers.Length - 1;
             int rankLimit = creation ? Index(CreationMaxRank) : Tiers.Length - 1;
-            int nextCap = Mathf.Clamp(Index(line.cap) + LearnCap(art), 0, capLimit);
-            line.cap = At(Math.Max(Index(line.cap), nextCap));
+            AddCapProgress(line, LearnCapXp(art), capLimit);
 
             // Add starting XP and advance tiers smoothly against the tiered XP table.
             float left = LearnProgress(art);

@@ -234,7 +234,7 @@ namespace Wuxia
         {
             var mastered = AttributeSystem.LegacyV1126d
                 ? raw
-                : SkillMastery.Apply(raw, Protagonist.lines, Protagonist.skills, Protagonist.arts);
+                : SkillMastery.Apply(raw, Protagonist.lines, Protagonist.skills, Protagonist.arts, Protagonist.skillLevels);
             var tech = TechStats();
             var gear = Protagonist.gear ?? Array.Empty<GearItem>();
             int attack = mastered.Attack + tech.attack + gear.Sum(item => item?.attack ?? 0);

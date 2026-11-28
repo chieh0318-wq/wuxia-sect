@@ -50,7 +50,7 @@ namespace Wuxia
                 new(-422, 88), new(-410, -112));
             const int cols = 6;
             int rows = Mathf.Max(1, (looks.Length + cols - 1) / cols);
-            const float cellH = 148f;
+            const float cellH = 160f;
             var row = CreationRow("肖像一覽", rows * cellH + 34);
             var hdr = Label(row, $"選擇頭像與造型（僅影響外觀與場上立牌，共 {looks.Length} 款）", 20, TextAnchor.MiddleLeft);
             hdr.color = Ink;
@@ -75,20 +75,17 @@ namespace Wuxia
                 card.name = current.label;
                 UiKit.Skin(card.GetComponent<Image>(), picked ? "Selected" : "Wood");
 
+                // Keep exact 3:4 portrait aspect ratio centered inside the tile so heads/faces are never cropped off.
+                float innerH = Mathf.Max(60f, cellH - gap - 12f);
+                float innerW = Mathf.Min(cellW - 12f, innerH * 0.75f);
                 var frame = Rect("Portrait frame", card);
-                Anchor(frame, Vector2.zero, Vector2.one, new(6, 6), new(-6, -6));
+                Anchor(frame, new(.5f, .5f), new(.5f, .5f),
+                    new(-innerW * .5f, -innerH * .5f), new(innerW * .5f, innerH * .5f));
                 frame.gameObject.AddComponent<Image>().color = new Color(.12f, .09f, .07f);
                 var art = Rect("Portrait face", frame);
                 Fill(art, 2);
                 var tex = PortraitService.Resolve(string.IsNullOrEmpty(current.portrait) ? current.id : current.portrait, current.gender);
-                var raw = AddImage(art, tex);
-                if (tex != null)
-                {
-                    float fw = Mathf.Max(1f, cellW - 16f);
-                    float fh = Mathf.Max(1f, cellH - gap - 16f);
-                    float crop = fw * tex.height / (fh * tex.width);
-                    raw.uvRect = crop <= 1 ? new Rect((1 - crop) / 2, 0, crop, 1) : new Rect(0, (1 - 1 / crop) / 2, 1, 1 / crop);
-                }
+                AddImage(art, tex);
                 if (picked) Stamp(card, "選", 26);
             }
         }

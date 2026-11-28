@@ -29,7 +29,7 @@ namespace Wuxia
         /// <paramref name="battle"/> the figure after battle talents, when the caller knows them.
         /// </summary>
         internal static string Tip(string key, int[] attrs, SkillLine[] lines, int weaponDelta = 0,
-            DerivedStats? total = null, BattleCombatant battle = null)
+            DerivedStats? total = null, BattleCombatant battle = null, string studyNote = null)
         {
             attrs = AttributeSystem.Normalize(attrs);
             lines ??= Array.Empty<SkillLine>();
@@ -72,18 +72,28 @@ namespace Wuxia
                     int cut = text.LastIndexOf("；內功威力", StringComparison.Ordinal);
                     return cut > 0 ? text.Substring(0, cut) : text;
                 case "命中":
-                    return $"命中 {stats.Hit:+0%;-0%;0%}\n戰鬥中抵消敵方閃避的命中補正。\n" +
+                {
+                    float shownHit = total?.Hit ?? stats.Hit;
+                    return $"命中 {shownHit:+0%;-0%;0%}\n戰鬥中抵消敵方閃避的命中補正。\n" +
                            $"公式：{Pct(AttributeSystem.HitPerPoint)} ×（身法 − {B}）\n" +
-                           $"目前：身法 {attrs[1]}\n來源：身法（另有「鷹視」等天賦與裝備加成）";
+                           $"目前：身法 {attrs[1]}{(total.HasValue && Math.Abs(total.Value.Hit - stats.Hit) > .001f ? $"（含天賦加成 {(total.Value.Hit - stats.Hit):+0%;-0%;0%}）" : "")}\n來源：身法（另有「鷹視」等天賦與裝備加成）";
+                }
                 case "暴擊":
-                    return $"暴擊 {stats.Crit:P0}\n出手觸發會心一擊（大幅增傷）的機率。\n" +
+                {
+                    float shownCrit = total?.Crit ?? stats.Crit;
+                    return $"暴擊 {shownCrit:P0}\n出手觸發會心一擊（大幅增傷）的機率。\n" +
                            $"公式：{Pct(AttributeSystem.BaseCrit)} + {Pct(AttributeSystem.CritPerPoint)} ×（幸運 − {B}）\n" +
-                           $"目前：幸運 {attrs[6]}\n來源：幸運（另有「見縫插針」等天賦與秘笈加成）";
+                           $"目前：幸運 {attrs[6]}{(total.HasValue && Math.Abs(total.Value.Crit - stats.Crit) > .001f ? $"（含天賦加成 {(total.Value.Crit - stats.Crit):+0%;-0%;0%}）" : "")}\n來源：幸運（另有「見縫插針」等天賦與秘笈加成）";
+                }
                 case "修練":
-                    return $"修練速度 {stats.Study:P0}\n每月修練武學與技藝的經驗倍率；同時影響頓悟機率。\n" +
-                           $"公式：100% + {Pct(AttributeSystem.StudyPerPoint)} ×（悟性 − {B}），最低 50%\n" +
-                           $"目前：悟性 {attrs[4]}（頓悟補正 +{(attrs[4] - B) * AttributeSystem.InsightPerPoint * 100f:0.#}%）\n" +
-                           "來源：悟性（另有各系專精天賦、溢出補償與藏經閣科技加成）";
+                {
+                    float shownStudy = total?.Study ?? stats.Study;
+                    return $"修練速度 {shownStudy:P0}\n每月修練武學與技藝的經驗倍率；同時影響頓悟機率。\n" +
+                           $"公式：悟性倍率（100% + {Pct(AttributeSystem.StudyPerPoint)} ×（悟性 − {B}））× 天賦修習倍率\n" +
+                           $"目前：悟性 {attrs[4]}（基礎 {stats.Study:P0}・頓悟補正 +{(attrs[4] - B) * AttributeSystem.InsightPerPoint * 100f:0.#}%）" +
+                           (string.IsNullOrEmpty(studyNote) ? "" : $"\n{studyNote}") +
+                           "\n來源：悟性、天縱奇才／各系專精天賦、溢出補償與藏經閣科技";
+                }
                 default:
                     return DerivedStatTips.Tip(key, attrs, lines);
             }

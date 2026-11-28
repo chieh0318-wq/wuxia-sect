@@ -50,9 +50,9 @@ namespace Wuxia
                 new(-422, 88), new(-410, -112));
             const int cols = 6;
             int rows = Mathf.Max(1, (looks.Length + cols - 1) / cols);
-            const float cellH = 158f;
+            const float cellH = 148f;
             var row = CreationRow("肖像一覽", rows * cellH + 34);
-            var hdr = Label(row, $"選擇頭像與造型（僅影響外觀與場上立牌，共 {looks.Length} 款）　—　當前：{selected?.label ?? ""}", 20, TextAnchor.MiddleLeft);
+            var hdr = Label(row, $"選擇頭像與造型（僅影響外觀與場上立牌，共 {looks.Length} 款）", 20, TextAnchor.MiddleLeft);
             hdr.color = Ink;
             hdr.fontStyle = FontStyle.Bold;
             Anchor(hdr.rectTransform, Vector2.up, Vector2.one, new(4, -30), new(-4, 0));
@@ -61,7 +61,8 @@ namespace Wuxia
             Anchor(gridObj, Vector2.zero, Vector2.one, new(0, 0), new(0, -34));
             var grid = gridObj.gameObject.AddComponent<GridLayoutGroup>();
             float gap = 8f;
-            grid.cellSize = new Vector2((creationListWidth - (cols - 1) * gap) / cols, cellH - gap);
+            float cellW = (creationListWidth - (cols - 1) * gap) / cols;
+            grid.cellSize = new Vector2(cellW, cellH - gap);
             grid.spacing = new Vector2(gap, gap);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = cols;
@@ -70,15 +71,12 @@ namespace Wuxia
             {
                 var current = look;
                 bool picked = current == selected;
-                var card = Button(gridObj, current.label, () => choose(current));
+                var card = Button(gridObj, "", () => choose(current));
+                card.name = current.label;
                 UiKit.Skin(card.GetComponent<Image>(), picked ? "Selected" : "Wood");
-                var caption = card.GetComponentInChildren<Text>();
-                caption.fontSize = caption.resizeTextMaxSize = 18;
-                caption.color = picked ? UiKit.HeaderGold : CardText;
-                Anchor(caption.rectTransform, Vector2.zero, Vector2.right, new(2, 2), new(-2, 28));
 
                 var frame = Rect("Portrait frame", card);
-                Anchor(frame, new(.5f, 1), new(.5f, 1), new(-44, -118), new(44, -6));
+                Anchor(frame, Vector2.zero, Vector2.one, new(6, 6), new(-6, -6));
                 frame.gameObject.AddComponent<Image>().color = new Color(.12f, .09f, .07f);
                 var art = Rect("Portrait face", frame);
                 Fill(art, 2);
@@ -86,7 +84,9 @@ namespace Wuxia
                 var raw = AddImage(art, tex);
                 if (tex != null)
                 {
-                    float crop = 84f * tex.height / (108f * tex.width);
+                    float fw = Mathf.Max(1f, cellW - 16f);
+                    float fh = Mathf.Max(1f, cellH - gap - 16f);
+                    float crop = fw * tex.height / (fh * tex.width);
                     raw.uvRect = crop <= 1 ? new Rect((1 - crop) / 2, 0, crop, 1) : new Rect(0, (1 - 1 / crop) / 2, 1, 1 / crop);
                 }
                 if (picked) Stamp(card, "選", 26);

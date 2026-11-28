@@ -347,17 +347,17 @@
     {
       "id": "diamond_body",
       "name": "金剛不壞",
-      "desc": "受到的傷害 −15%",
+      "desc": "受到的傷害 −20%",
       "summary": "受到的傷害 −15%",
       "category": "martial",
-      "rarity": "legendary",
-      "cost": 8,
+      "rarity": "rare",
+      "cost": 6,
       "weight": 10,
       "exclusive": "",
       "modifiers": [
         {
           "key": "reduction",
-          "value": 15
+          "value": 20
         }
       ]
     },
@@ -852,7 +852,7 @@
       "id": "lingtai",
       "name": "靈台清明",
       "rarity": "rare",
-      "cost": 6,
+      "cost": 7,
       "desc": "打坐時萬念俱寂，內息自行周天，連師父都說你是練內功的料。",
       "effects": [
         {
@@ -1004,18 +1004,18 @@
       "id": "jianchi",
       "name": "劍癡",
       "rarity": "rare",
-      "cost": 7,
+      "cost": 5,
       "desc": "吃飯想劍，睡覺夢劍。旁人說你瘋，你只嫌一天練得太短。",
       "effects": [
         {
           "key": "studyPct",
-          "value": 30,
-          "ref": "sword"
+          "ref": "sword",
+          "value": 15
         },
         {
           "key": "cap",
-          "value": 1,
-          "ref": "sword"
+          "ref": "sword",
+          "value": 1
         }
       ],
       "weight": 4,
@@ -1072,13 +1072,13 @@
       "effects": [
         {
           "key": "studyPct",
-          "value": 20,
-          "ref": "martial"
+          "ref": "martial",
+          "value": 30
         },
         {
           "key": "cap",
-          "value": 1,
-          "ref": "martial"
+          "ref": "martial",
+          "value": 1
         }
       ],
       "weight": 4,
@@ -1088,18 +1088,18 @@
       "id": "daohun",
       "name": "刀魂",
       "rarity": "rare",
-      "cost": 6,
+      "cost": 5,
       "desc": "刀未出鞘，殺氣先到。陌刀橫刀到你手裡都一樣聽話。",
       "effects": [
         {
           "key": "studyPct",
-          "value": 15,
-          "ref": "blade"
+          "ref": "blade",
+          "value": 15
         },
         {
           "key": "cap",
-          "value": 1,
-          "ref": "blade"
+          "ref": "blade",
+          "value": 1
         }
       ],
       "weight": 5,
@@ -1109,18 +1109,18 @@
       "id": "tiezhang",
       "name": "鐵掌",
       "rarity": "rare",
-      "cost": 6,
+      "cost": 5,
       "desc": "掌心老繭厚如銅錢，一掌拍下，木樁裂成兩半。",
       "effects": [
         {
           "key": "studyPct",
-          "value": 15,
-          "ref": "fist"
+          "ref": "fist",
+          "value": 15
         },
         {
           "key": "cap",
-          "value": 1,
-          "ref": "fist"
+          "ref": "fist",
+          "value": 1
         }
       ],
       "weight": 5,
@@ -1130,18 +1130,18 @@
       "id": "bawang",
       "name": "丈八之勇",
       "rarity": "rare",
-      "cost": 6,
+      "cost": 5,
       "desc": "長槍在手，十步之內無人近身。",
       "effects": [
         {
           "key": "studyPct",
-          "value": 15,
-          "ref": "polearm"
+          "ref": "polearm",
+          "value": 15
         },
         {
           "key": "cap",
-          "value": 1,
-          "ref": "polearm"
+          "ref": "polearm",
+          "value": 1
         }
       ],
       "weight": 5,
@@ -1151,18 +1151,18 @@
       "id": "feizhen",
       "name": "飛針神手",
       "rarity": "rare",
-      "cost": 6,
+      "cost": 5,
       "desc": "隔窗打滅燭火，窗紙上只留一個針眼。",
       "effects": [
         {
           "key": "studyPct",
-          "value": 15,
-          "ref": "hidden"
+          "ref": "hidden",
+          "value": 15
         },
         {
           "key": "cap",
-          "value": 1,
-          "ref": "hidden"
+          "ref": "hidden",
+          "value": 1
         }
       ],
       "weight": 5,
@@ -1172,18 +1172,18 @@
       "id": "lingxu",
       "name": "凌虛之姿",
       "rarity": "rare",
-      "cost": 6,
+      "cost": 5,
       "desc": "提一口氣，便能在竹梢上站一炷香。",
       "effects": [
         {
           "key": "studyPct",
-          "value": 15,
-          "ref": "qinggong"
+          "ref": "qinggong",
+          "value": 15
         },
         {
           "key": "cap",
-          "value": 1,
-          "ref": "qinggong"
+          "ref": "qinggong",
+          "value": 1
         }
       ],
       "weight": 5,
@@ -1255,8 +1255,8 @@
     {
       "id": "fuxing",
       "name": "福星高照",
-      "rarity": "legendary",
-      "cost": 6,
+      "rarity": "rare",
+      "cost": 5,
       "desc": "逢凶化吉，從不重傷亦不殞命。刀槍劍戟到了你身上，總是差那麼一寸。",
       "effects": [
         {
@@ -1272,23 +1272,26 @@
       "id": "tianzong",
       "name": "天縱奇才",
       "rarity": "legendary",
-      "cost": 7,
+      "cost": 9,
       "desc": "百年難遇的武學奇才。別人十年才摸到的門檻，你三年就摸到了——但門檻還得自己跨。",
       "effects": [
         {
-          "key": "studyPct",
-          "value": 30,
-          "ref": ""
+          "key": "apMax",
+          "value": 1
         },
         {
           "key": "studyPct",
-          "value": 20,
-          "ref": "martial"
+          "ref": "",
+          "value": 30
+        },
+        {
+          "key": "studyPct",
+          "ref": "martial",
+          "value": 20
         },
         {
           "key": "insightChance",
-          "value": 0.06,
-          "ref": ""
+          "value": 0.06
         }
       ],
       "weight": 1,
@@ -1298,7 +1301,7 @@
       "id": "wangzuo",
       "name": "王佐之才",
       "rarity": "legendary",
-      "cost": 9,
+      "cost": 8,
       "desc": "胸中自有丘壑，調度人事如臂使指。門中上下，無一人閒著，也無一人不服。",
       "effects": [
         {
@@ -1329,13 +1332,29 @@
       "effects": [
         {
           "key": "silver",
-          "value": 200,
-          "ref": ""
+          "value": 300
+        },
+        {
+          "key": "cha",
+          "value": 3
         },
         {
           "key": "cap",
-          "value": 1,
-          "ref": "commerce"
+          "ref": "commerce",
+          "value": 1
+        },
+        {
+          "key": "studyPct",
+          "ref": "commerce",
+          "value": 30
+        },
+        {
+          "key": "buildCostPct",
+          "value": -15
+        },
+        {
+          "key": "recruitCostPct",
+          "value": -20
         }
       ],
       "weight": 2,

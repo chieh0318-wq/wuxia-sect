@@ -12,6 +12,8 @@ namespace Wuxia
         public string name, title, portrait, gender, background, picksHeading;
         public int[] attrs;
         public SkillLine[] lines;
+        public float studyTalentMul = 1f, hitBonus, dodgeBonus, critBonus;
+        public string studyTalentNote;
         public readonly List<(string label, int left, int total)> budgets = new();
         public readonly List<string> picks = new();
         /// <summary>v1126c PF: one row per pick for the 已選 drop-down (name, short effect, icon, optional remove).</summary>
@@ -175,8 +177,16 @@ namespace Wuxia
             CardHeading("武學與體魄", y);
             CardLabel("游標停留看公式", 16, CardMuted, 150, y, -18, y - 26, TextAnchor.MiddleRight); // v1126c PC3 #3
             y -= 32;
-            var stats = AttributeSystem.Derive(attrs, sheet.lines);
-            // v1126e #1: 外功／內功 (same base) and 外防／內防 join the figures; three columns keep the card height.
+            var baseStats = AttributeSystem.Derive(attrs, sheet.lines);
+            var stats = new DerivedStats(
+                baseStats.Attack, baseStats.Speed, baseStats.MaxHp, baseStats.MaxQi, baseStats.QiPower,
+                Mathf.Min(AttributeSystem.DodgeCap, baseStats.Dodge + sheet.dodgeBonus),
+                baseStats.Fortune,
+                baseStats.Study * Mathf.Max(.25f, sheet.studyTalentMul),
+                baseStats.Hit + sheet.hitBonus,
+                baseStats.Crit + sheet.critBonus,
+                baseStats.QiRegen, baseStats.OuterDefense, baseStats.InnerDefense);
+            // v1126e #1 / v1129: 12 cells (3×4) reflecting live attributes + selected talent/skill study/hit/dodge/crit bonuses.
             var cells = DerivedStatsV1126e.Cells(stats);
             for (int index = 0; index < cells.Length; index++)
             {
@@ -186,7 +196,7 @@ namespace Wuxia
                 Anchor(cell, new(column / 3f, 1), new((column + 1) / 3f, 1),
                     new(column == 0 ? 18 : 6, rowY - 24), new(column == 2 ? -18 : -6, rowY));
                 string derivedKey = cells[index].Item1;
-                DerivedHover(cell, () => DerivedStatsV1126e.Tip(derivedKey, attrs, sheet.lines)); // v1126c PC3 #3
+                DerivedHover(cell, () => DerivedStatsV1126e.Tip(derivedKey, attrs, sheet.lines, total: stats, studyNote: sheet.studyTalentNote)); // v1126c PC3 #3
                 var name = Label(cell, cells[index].Item1, 18, TextAnchor.MiddleLeft);
                 name.color = CardMuted;
                 Fill(name.rectTransform);

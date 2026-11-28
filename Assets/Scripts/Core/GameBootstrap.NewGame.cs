@@ -447,17 +447,35 @@ namespace Wuxia
             var talentList = talentPicks.ToList();
             var skillList = skillPicks.ToList();
             var hero = state.Protagonist;
-            var bonuses = EffectAttributes(Bonuses(talentList, skillList));
+            var allEffects = Bonuses(talentList, skillList).ToArray();
+            var bonuses = EffectAttributes(allEffects);
             var attrs = AttributeSystem.Normalize(hero.attrs).Select((value, slot) => value + bonuses[slot]).ToArray();
             var lines = PreviewLines(talentList, clamp: false);
             foreach (var art in skillList)
                 RankSystem.Learn(lines, art, creation: true);
             RankSystem.ClampCreation(lines, out var overflows);
             lastOverflows = overflows;
+
+            // Live training-speed multiplier for the protagonist's 主修 line (matching GameState.TrainingGain).
+            int trainPct = Mathf.RoundToInt(allEffects.Where(e => e.key == "trainBonusPct").Sum(e => e.value));
+            int majorStudyPct = Mathf.RoundToInt(allEffects.Where(e => e.key == "studyPct" &&
+                (string.IsNullOrEmpty(e.@ref) || e.@ref == "all" || e.@ref == "martial" || e.@ref == MajorId)).Sum(e => e.value));
+            majorStudyPct += overflows.Where(ov => ov.LineId == MajorId).Sum(ov => ov.BonusStudyPct);
+            float studyMul = Mathf.Max(.1f, 1f + trainPct / 100f) * Mathf.Max(.25f, 1f + majorStudyPct / 100f);
+            string studyNote = (trainPct != 0 || majorStudyPct != 0)
+                ? $"含天賦／溢出對主修（{EffectText.LineName(MajorId)}）修習加成：{majorStudyPct:+0;-0;0}%{(trainPct != 0 ? $"・全門修練 {trainPct:+0;-0;0}%" : "")}"
+                : null;
+            var modEffects = talentList.Concat(skillList).SelectMany(o => o.modifiers ?? Array.Empty<GameEffect>()).Where(e => e != null).ToArray();
+            float hitBonus = Mathf.Min(12f, modEffects.Where(e => e.key == "hit").Sum(e => e.value)) / 100f;
+            float dodgeBonus = Mathf.Min(12f, modEffects.Where(e => e.key == "dodge").Sum(e => e.value)) / 100f;
+            float critBonus = Mathf.Min(12f, modEffects.Where(e => e.key == "crit").Sum(e => e.value)) / 100f;
+
             var sheet = new CreationSheet
             {
                 name = hero.name, title = UiKit.HeroTitle(hero) == hero.name ? "" : UiKit.HeroTitle(hero), portrait = hero.portrait ?? hero.lookId, gender = hero.gender,
                 background = background?.name, attrs = attrs, lines = lines,
+                studyTalentMul = studyMul, studyTalentNote = studyNote,
+                hitBonus = hitBonus, dodgeBonus = dodgeBonus, critBonus = critBonus,
                 picksHeading = step == "技藝" ? "已習技藝" : "已選天賦"
             };
             sheet.budgets.Add(("天賦點", talents.budget - talentList.Sum(option => option.cost), talents.budget));

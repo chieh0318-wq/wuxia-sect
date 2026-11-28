@@ -187,18 +187,29 @@ namespace Wuxia
 
         internal static int LearnCap(CreationOption art) => Mathf.Clamp(art.capBonus, 0, art.cost >= 3 ? 2 : 1);
 
+        internal readonly struct CreationOverflow
+        {
+            public readonly string LineId;
+            public readonly int CapOverflow, RankOverflow;
+            public int BonusProgress => CapOverflow * 120 + RankOverflow * 150;
+            public int BonusStudyPct => CapOverflow * 10 + RankOverflow * 8;
+            public CreationOverflow(string lineId, int capOverflow, int rankOverflow)
+            { LineId = lineId; CapOverflow = capOverflow; RankOverflow = rankOverflow; }
+        }
+
         internal static void Learn(SkillLine[] lines, CreationOption art, bool creation = false)
         {
             var line = Array.Find(lines, entry => entry.id == art.category);
             if (line == null) return;
-            int maxCap = creation ? Index(CreationMaxCap) : Tiers.Length - 1;
-            int maxRank = creation ? Index(CreationMaxRank) : Tiers.Length - 1;
-            int nextCap = Mathf.Clamp(Index(line.cap) + LearnCap(art), 0, maxCap);
+            // Let cap rise naturally before ClampCreation so creation overflow is accurately measured & compensated.
+            int capLimit = Tiers.Length - 1;
+            int rankLimit = creation ? Index(CreationMaxRank) : Tiers.Length - 1;
+            int nextCap = Mathf.Clamp(Index(line.cap) + LearnCap(art), 0, capLimit);
             line.cap = At(Math.Max(Index(line.cap), nextCap));
 
             // Add starting XP and advance tiers smoothly against the tiered XP table.
             float left = LearnProgress(art);
-            while (left > 0f && Index(line.rank) < Math.Min(Index(line.cap), maxRank))
+            while (left > 0f && Index(line.rank) < Math.Min(Index(line.cap), rankLimit))
             {
                 int needMax = BalanceV1126c.ProgressMaxFor(Index(line.rank));
                 float need = needMax - line.progress;
@@ -207,23 +218,43 @@ namespace Wuxia
                 line.progress = 0f;
                 line.rank = At(Index(line.rank) + 1);
             }
-            if (Index(line.rank) >= Math.Min(Index(line.cap), maxRank))
-                line.progress = 0f;
+            if (left > 0f && Index(line.rank) >= Math.Min(Index(line.cap), rankLimit))
+            {
+                int needMax = BalanceV1126c.ProgressMaxFor(Index(line.rank));
+                line.progress = Mathf.Min(needMax - 1f, line.progress + left);
+            }
         }
 
-        /// <summary>v1128: enforces the creation ceiling (cap <= A+, rank <= A) across all protagonist lines.</summary>
-        internal static void ClampCreation(SkillLine[] lines)
+        /// <summary>v1128: enforces the creation ceiling (cap <= A+, rank <= A) and compensates any overflow steps.</summary>
+        internal static void ClampCreation(SkillLine[] lines) => ClampCreation(lines, out _);
+
+        internal static void ClampCreation(SkillLine[] lines, out System.Collections.Generic.List<CreationOverflow> overflows)
         {
+            overflows = new System.Collections.Generic.List<CreationOverflow>();
             if (lines == null) return;
             int maxCap = Index(CreationMaxCap), maxRank = Index(CreationMaxRank);
             foreach (var line in lines)
             {
                 if (line == null) continue;
-                int cap = Mathf.Min(Index(line.cap), maxCap);
-                int rank = Mathf.Min(Index(line.rank), Math.Min(cap, maxRank));
+                int rawCap = Index(line.cap);
+                int rawRank = Index(line.rank);
+                int capOver = Math.Max(0, rawCap - maxCap);
+                int rankOver = Math.Max(0, rawRank - maxRank);
+                int cap = Math.Min(rawCap, maxCap);
+                int rank = Math.Min(rawRank, Math.Min(cap, maxRank));
                 line.cap = At(cap);
                 line.rank = At(rank);
-                if (rank >= cap) line.progress = 0f;
+                if (capOver > 0 || rankOver > 0)
+                {
+                    var ov = new CreationOverflow(line.id, capOver, rankOver);
+                    overflows.Add(ov);
+                    int needMax = BalanceV1126c.ProgressMaxFor(rank);
+                    line.progress = Mathf.Min(needMax - 1f, line.progress + ov.BonusProgress);
+                }
+                else if (rank >= cap)
+                {
+                    line.progress = 0f;
+                }
             }
         }
     }

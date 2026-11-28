@@ -21,6 +21,7 @@ namespace Wuxia
         public int age;
         public string origin;
         public CharacterModelSpec model;
+        public GameEffect[] effects;
     }
 
     [Serializable] public sealed class CharacterModelSpec

@@ -351,10 +351,11 @@ namespace Wuxia
         /// Skill lines as they will stand after creation: the base tiers (劍 C/B, others D/C), then the background
         /// and talent rank/cap effects, each stacking additively (applied for real only in StartStory).
         /// </summary>
-        private SkillLine[] PreviewLines(IEnumerable<CreationOption> picks)
+        private SkillLine[] PreviewLines(IEnumerable<CreationOption> picks, bool clamp = true)
         {
             var preview = RankSystem.ProtagonistSeed();
-            var effects = (background?.effects ?? Array.Empty<GameEffect>())
+            var effects = (look?.effects ?? Array.Empty<GameEffect>())
+                .Concat(background?.effects ?? Array.Empty<GameEffect>())
                 .Concat(picks.SelectMany(option => option.effects ?? Array.Empty<GameEffect>()));
             foreach (var effect in effects)
             {
@@ -366,7 +367,7 @@ namespace Wuxia
                 if (effect.key == "cap") RankSystem.Raise(line, 0, value);
                 else RankSystem.Raise(line, value, 0);
             }
-            RankSystem.ClampCreation(preview);
+            if (clamp) RankSystem.ClampCreation(preview);
             return preview;
         }
 
@@ -413,8 +414,8 @@ namespace Wuxia
             {
                 string mastery = SkillMastery.DescribeOption(option);
                 if (!string.IsNullOrEmpty(mastery)) details.Insert(0, mastery);
-                string tierNote = RankSystem.IsHighTierSkill(option) ? "【高階・限選一門】" : "";
-                details.Insert(0, $"{tierNote}起始進度 +{RankSystem.LearnProgress(option)}・潛力上限 +{RankSystem.LearnCap(option)}（創角至多 A+）");
+                string tierNote = RankSystem.IsHighTierSkill(option) ? "【高階限一】" : "";
+                details.Insert(0, $"{tierNote}進度 +{RankSystem.LearnProgress(option)}・上限 +{RankSystem.LearnCap(option)}");
             }
             return string.Join("・", details);
         }
@@ -426,7 +427,8 @@ namespace Wuxia
             .Where(option => option != null && state.Protagonist.skills.Contains(option.id));
 
         private IEnumerable<GameEffect> Bonuses(IEnumerable<CreationOption> talentPicks, IEnumerable<CreationOption> skillPicks) =>
-            (background?.effects ?? Array.Empty<GameEffect>())
+            (look?.effects ?? Array.Empty<GameEffect>())
+            .Concat(background?.effects ?? Array.Empty<GameEffect>())
             .Concat(talentPicks.Concat(skillPicks).SelectMany(option => option.effects ?? Array.Empty<GameEffect>()))
             .Where(effect => effect != null);
 
@@ -449,10 +451,11 @@ namespace Wuxia
             var hero = state.Protagonist;
             var bonuses = EffectAttributes(Bonuses(talentList, skillList));
             var attrs = AttributeSystem.Normalize(hero.attrs).Select((value, slot) => value + bonuses[slot]).ToArray();
-            var lines = PreviewLines(talentList);
+            var lines = PreviewLines(talentList, clamp: false);
             foreach (var art in skillList)
                 RankSystem.Learn(lines, art, creation: true);
-            RankSystem.ClampCreation(lines);
+            RankSystem.ClampCreation(lines, out var overflows);
+            lastOverflows = overflows;
             var sheet = new CreationSheet
             {
                 name = hero.name, title = UiKit.HeroTitle(hero) == hero.name ? "" : UiKit.HeroTitle(hero), portrait = hero.portrait ?? hero.lookId, gender = hero.gender,
@@ -492,14 +495,30 @@ namespace Wuxia
         private void ShowSkills()
             => ShowSkills(Vector2.one);
 
+        private List<RankSystem.CreationOverflow> lastOverflows = new();
+
+        private string FormatOverflowSummary()
+        {
+            if (lastOverflows == null || lastOverflows.Count == 0) return null;
+            var parts = lastOverflows.Select(ov =>
+                $"{EffectText.LineName(ov.LineId)} 溢出折算：起始進度 +{ov.BonusProgress}・修習速度 +{ov.BonusStudyPct}%");
+            return "A+ 溢出補償：" + string.Join("；", parts);
+        }
+
         private void ShowSkills(Vector2 scrollPosition)
         {
-            ui.ShowCreation("武學與技藝", new[] { "主角基礎不低於 C；創角潛力上限至多 A+（當前至多 A），高階技藝（3 點）限選一門，其餘須於江湖中尋得秘笈。" }, Back(() =>
+            var sheet = Sheet(ChosenTalents, selected, "技藝");
+            var headerLines = new List<string>
+            {
+                "主角基礎不低於 C；創角上限至多 A+（當前至多 A），高階技藝（3 點）限選一門；溢出潛力會自動折算為進度與永久修習速度。"
+            };
+            string ovLine = FormatOverflowSummary();
+            if (!string.IsNullOrEmpty(ovLine)) headerLines.Add(ovLine);
+            ui.ShowCreation("武學與技藝", headerLines, Back(() =>
                 {
                     state.Protagonist.skills = SelectedIds;
                     StartTalents();
                 }), CompleteSkills, CompleteSkills);
-            var sheet = Sheet(ChosenTalents, selected, "技藝");
             ui.CreationSummary(sheet);
             ui.SkillTiles(sheet.lines);
             var arts = (skills.skills ?? Array.Empty<CreationOption>()).Where(option => option != null).ToArray();
@@ -622,12 +641,19 @@ namespace Wuxia
         private void StartStory()
         {
             state.Protagonist.backgroundId = background?.id;
+            state.ApplyEffects(look?.effects);
             state.ApplyEffects(background?.effects);
             state.ApplyEffects(talentEffects);
             foreach (var art in (skills.skills ?? Array.Empty<CreationOption>())
                          .Where(option => option != null && state.Protagonist.skills.Contains(option.id)))
                 RankSystem.Learn(state.Protagonist.lines, art, creation: true);
-            RankSystem.ClampCreation(state.Protagonist.lines);
+            RankSystem.ClampCreation(state.Protagonist.lines, out var overflows);
+            if (overflows.Count > 0)
+            {
+                var compEffects = overflows.Where(ov => ov.BonusStudyPct > 0)
+                    .Select(ov => new GameEffect { key = "studyPct", @ref = ov.LineId, value = ov.BonusStudyPct }).ToArray();
+                state.ApplyEffects(compEffects);
+            }
             state.ApplyEffects(skillEffects);
             LegacySystem.ApplyCarried(state, legacyPicks);
             AudioManager.Music("title");

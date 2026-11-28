@@ -10,7 +10,7 @@ namespace Wuxia
         public int silver, food, reputation, orthodox, troops, legitimacy;
 
         internal string Benefit => legitimacy > 0
-            ? $"外交成功率＋{legitimacy} 個百分點、招募忠誠＋{legitimacy}。"
+            ? $"外交成功率＋{legitimacy}%、招募忠誠＋{legitimacy}。"
             : $"每次門派戰役可借兵 {troops}。";
         internal string Cost => silver > 0
             ? $"每月上繳銀兩 {silver}、糧食 {food}。"

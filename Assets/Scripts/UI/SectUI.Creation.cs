@@ -195,7 +195,7 @@ namespace Wuxia
                 value.font = UiKit.Font("Numbers", font, value.text);
                 Fill(value.rectTransform);
             }
-            y -= 3 * 28 + 8;
+            y -= ((cells.Length + 2) / 3) * 28 + 8;
 
             if (showPicks) CreationPicksDropdown(shell, sheet);
 
@@ -482,7 +482,9 @@ namespace Wuxia
                     // instead of being truncated; the grid / list row takes the tallest card's height.
                     var cell = creationGrid == null ? null : creationGrid.GetComponent<GridLayoutGroup>();
                     var fit = cell == null ? null : cell.GetComponent<FitGridColumns>();
-                    float estimate = cell == null ? creationListWidth : fit != null ? fit.Estimate : cell.cellSize.x;
+                    // Inside CreationArts (two side-by-side ScrollLists), creationGrid is a VerticalLayoutGroup at half width.
+                    float estimate = cell != null ? (fit != null ? fit.Estimate : cell.cellSize.x)
+                        : creationGrid != null ? creationListWidth * .5f - 54f : creationListWidth;
                     float width = (cell != null ? estimate * .88f : estimate) - left - 16; // columns may narrow (FitGridColumns)
                     chips.horizontalOverflow = HorizontalWrapMode.Wrap;
                     chips.alignment = TextAnchor.UpperLeft;
@@ -722,10 +724,14 @@ namespace Wuxia
             value.font = UiKit.Font("Numbers", font, value.text);
             Anchor(value.rectTransform, Vector2.right, Vector2.one, new(-290, 28), new(-196, -4));
             int delta = current - baseValue;
-            string note = (delta == 0 ? "基礎" : $"{delta:+0;-0}") + (bonus != 0 ? $"　加成{bonus:+0;-0}" : "");
-            var deltaLabel = Label(card, note, 18, TextAnchor.MiddleCenter);
+            string note = (delta == 0 ? "基礎" : $"{delta:+0;-0}") + (bonus != 0 ? $" 加成{bonus:+0;-0}" : "");
+            var deltaLabel = Label(card, note, 17, TextAnchor.MiddleCenter);
             deltaLabel.color = CardMuted;
-            Anchor(deltaLabel.rectTransform, Vector2.right, Vector2.right, new(-300, 4), new(-186, 28));
+            deltaLabel.resizeTextForBestFit = true;
+            deltaLabel.resizeTextMinSize = 13;
+            deltaLabel.resizeTextMaxSize = 17;
+            deltaLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Anchor(deltaLabel.rectTransform, Vector2.right, Vector2.right, new(-306, 4), new(-180, 28));
             var minus = Button(card, "−", less);
             var plus = Button(card, "＋", more);
             Anchor(minus, Vector2.right, Vector2.one, new(-178, 16), new(-104, -16));

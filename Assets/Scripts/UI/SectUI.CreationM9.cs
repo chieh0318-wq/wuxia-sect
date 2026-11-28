@@ -38,8 +38,8 @@ namespace Wuxia
         }
 
         /// <summary>
-        /// Compact 6×2 portrait grid (all 12 portraits visible at once, exact 3:4 aspect ratio, never squished)
-        /// decoupled from background selection so both fit on one unified screen.
+        /// Compact 6×2 portrait-and-identity grid: shows half-body portraits (binding the matching 3D/courtyard standee)
+        /// together with each identity's gameplay bonus tags.
         /// </summary>
         internal void CreationPortraitStrip(CharacterLook[] looks, CharacterLook selected, string backgroundId, string title,
             Action<CharacterLook> choose)
@@ -50,9 +50,11 @@ namespace Wuxia
                 new(-422, 88), new(-410, -112));
             const int cols = 6;
             int rows = Mathf.Max(1, (looks.Length + cols - 1) / cols);
-            const float cellH = 166f;
+            const float cellH = 192f;
             var row = CreationRow("肖像一覽", rows * cellH + 34);
-            var hdr = Label(row, $"選擇肖像（僅影響外觀，共 {looks.Length} 款）　—　當前：{selected?.label ?? ""}", 20, TextAnchor.MiddleLeft);
+            string selectedBonus = FormatLookEffects(selected);
+            string bonusSuffix = string.IsNullOrEmpty(selectedBonus) ? "" : $"（{selectedBonus}）";
+            var hdr = Label(row, $"選擇頭像與身分（綁定場上造型・含身分加成，共 {looks.Length} 款）　—　當前：{selected?.label ?? ""}{bonusSuffix}", 19, TextAnchor.MiddleLeft);
             hdr.color = Ink;
             hdr.fontStyle = FontStyle.Bold;
             Anchor(hdr.rectTransform, Vector2.up, Vector2.one, new(4, -30), new(-4, 0));
@@ -75,18 +77,38 @@ namespace Wuxia
                 var caption = card.GetComponentInChildren<Text>();
                 caption.fontSize = caption.resizeTextMaxSize = 18;
                 caption.color = picked ? UiKit.HeaderGold : CardText;
-                Anchor(caption.rectTransform, Vector2.zero, Vector2.right, new(2, 2), new(-2, 30));
+                Anchor(caption.rectTransform, Vector2.zero, Vector2.right, new(2, 24), new(-2, 48));
 
-                var art = Rect("Standee preview", card);
-                Anchor(art, new(.5f, 1), new(.5f, 1), new(-52, -123), new(52, -6));
-                var tex = CharacterFactory.HeroStandee(current.gender, current.id, backgroundId, title);
-                var figure = Rect("Full-body standee", art);
-                AddImage(figure, tex);
-                var fit = figure.gameObject.AddComponent<AspectRatioFitter>();
-                fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-                fit.aspectRatio = tex.width / (float)tex.height;
+                string tags = FormatLookEffects(current);
+                if (!string.IsNullOrEmpty(tags))
+                {
+                    var bonus = Label(card, tags, 14, TextAnchor.MiddleCenter);
+                    bonus.color = new Color(.99f, .80f, .45f);
+                    bonus.resizeTextMinSize = 11;
+                    bonus.resizeTextMaxSize = 14;
+                    Anchor(bonus.rectTransform, Vector2.zero, Vector2.right, new(4, 2), new(-4, 24));
+                }
+
+                var frame = Rect("Portrait frame", card);
+                Anchor(frame, new(.5f, 1), new(.5f, 1), new(-48, -134), new(48, -6));
+                frame.gameObject.AddComponent<Image>().color = new Color(.12f, .09f, .07f);
+                var art = Rect("Portrait face", frame);
+                Fill(art, 2);
+                var tex = PortraitService.Resolve(string.IsNullOrEmpty(current.portrait) ? current.id : current.portrait, current.gender);
+                var raw = AddImage(art, tex);
+                if (tex != null)
+                {
+                    float crop = 92f * tex.height / (124f * tex.width);
+                    raw.uvRect = crop <= 1 ? new Rect((1 - crop) / 2, 0, crop, 1) : new Rect(0, (1 - 1 / crop) / 2, 1, 1 / crop);
+                }
                 if (picked) Stamp(card, "選", 26);
             }
+        }
+
+        private static string FormatLookEffects(CharacterLook look)
+        {
+            if (look?.effects == null || look.effects.Length == 0) return "";
+            return string.Join("・", look.effects.Select(e => EffectText.Describe(e)).Where(s => !string.IsNullOrEmpty(s)));
         }
 
         /// <summary>Scrollable 3-column talent pane docked below pinned SkillTiles (matches CreationArts height/UX).</summary>
@@ -293,7 +315,7 @@ namespace Wuxia
         }
 
         private const int CreationCardWidth = 372;
-        private const float CardContentHeight = 640, PicksHeaderHeight = 44, PicksFooter = 12 + PicksHeaderHeight + 12;
+        private const float CardContentHeight = 668, PicksHeaderHeight = 44, PicksFooter = 12 + PicksHeaderHeight + 12;
         private Action<bool> creationPicksSet;
 
         /// <summary>

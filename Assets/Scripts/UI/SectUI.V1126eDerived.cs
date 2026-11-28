@@ -12,14 +12,16 @@ namespace Wuxia
     /// </summary>
     internal static class DerivedStatsV1126e
     {
-        internal static readonly string[] Keys = { "外功", "內功", "外防", "內防", "先手", "氣血", "內力", "閃避", "奇遇" };
+        internal static readonly string[] Keys = { "外功", "內功", "外防", "內防", "先手", "氣血", "內力", "命中", "閃避", "暴擊", "修練", "奇遇" };
 
         internal static (string key, string value)[] Cells(DerivedStats stats) => new[]
         {
             ("外功", stats.Attack.ToString()), ("內功", stats.QiPower.ToString()),
             ("外防", stats.OuterDefense.ToString()), ("內防", stats.InnerDefense.ToString()),
-            ("先手", stats.Speed.ToString()), ("氣血", stats.MaxHp.ToString()), ("內力", stats.MaxQi.ToString()),
-            ("閃避", $"{stats.Dodge:P0}"), ("奇遇", $"{stats.Fortune:P0}")
+            ("先手", stats.Speed.ToString()), ("氣血", stats.MaxHp.ToString()),
+            ("內力", stats.MaxQi.ToString()), ("命中", $"{stats.Hit:+0%;-0%;0%}"),
+            ("閃避", $"{stats.Dodge:P0}"), ("暴擊", $"{stats.Crit:P0}"),
+            ("修練", $"{stats.Study:P0}"), ("奇遇", $"{stats.Fortune:P0}")
         };
 
         /// <summary>
@@ -69,6 +71,19 @@ namespace Wuxia
                     text = DerivedStatTips.Tip("內力", attrs, lines);
                     int cut = text.LastIndexOf("；內功威力", StringComparison.Ordinal);
                     return cut > 0 ? text.Substring(0, cut) : text;
+                case "命中":
+                    return $"命中 {stats.Hit:+0%;-0%;0%}\n戰鬥中抵消敵方閃避的命中補正。\n" +
+                           $"公式：{Pct(AttributeSystem.HitPerPoint)} ×（身法 − {B}）\n" +
+                           $"目前：身法 {attrs[1]}\n來源：身法（另有「鷹視」等天賦與裝備加成）";
+                case "暴擊":
+                    return $"暴擊 {stats.Crit:P0}\n出手觸發會心一擊（大幅增傷）的機率。\n" +
+                           $"公式：{Pct(AttributeSystem.BaseCrit)} + {Pct(AttributeSystem.CritPerPoint)} ×（幸運 − {B}）\n" +
+                           $"目前：幸運 {attrs[6]}\n來源：幸運（另有「見縫插針」等天賦與秘笈加成）";
+                case "修練":
+                    return $"修練速度 {stats.Study:P0}\n每月修練武學與技藝的經驗倍率；同時影響頓悟機率。\n" +
+                           $"公式：100% + {Pct(AttributeSystem.StudyPerPoint)} ×（悟性 − {B}），最低 50%\n" +
+                           $"目前：悟性 {attrs[4]}（頓悟補正 +{(attrs[4] - B) * AttributeSystem.InsightPerPoint * 100f:0.#}%）\n" +
+                           "來源：悟性（另有各系專精天賦、溢出補償與藏經閣科技加成）";
                 default:
                     return DerivedStatTips.Tip(key, attrs, lines);
             }
@@ -115,8 +130,6 @@ namespace Wuxia
             var strip = Rect("衍生數值", parent);
             Anchor(strip, Vector2.zero, Vector2.right, new(8, 4), new(-8, 35));
             var cells = new List<(string key, string value)>(DerivedStatsV1126e.Cells(shown));
-            cells.Insert(8, ("命中", $"{shown.Hit:+0%;-0%;0%}"));
-            cells.Insert(9, ("暴擊", $"{shown.Crit:P0}"));
             for (int i = 0; i < cells.Count; i++)
             {
                 var (key, value) = cells[i];

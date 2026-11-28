@@ -174,6 +174,7 @@ namespace Wuxia
         {
             var report = new MonthlyReport();
             report.Lines.Add($"{Date}結算");
+            TickConstruction(report);
             var (silver, food, reputation, materials, upkeep, service) = BuildingMonth();
             if (service > 0) report.Lines.Add($"建築整修　銀兩 −{service}");
             Story.materials += materials;

@@ -118,16 +118,50 @@ namespace Wuxia
                 }).ToList();
 
         private void ShowActionResult(string name, Dictionary<(string Owner, string Stat), string> before, string note,
-            Action after = null)
+            Action after = null, string speakerId = null, string spokenLine = null)
         {
-            var lines = ActionChanges(before);
-            if (!string.IsNullOrWhiteSpace(note)) lines.Add(note.Trim());
-            if (lines.Count == 0) lines.Add("此番事畢，門中數值無變。");
-            ui.ShowCreation(name + "・結果", lines, new[] { ("收卷", (Action)(() =>
+            var changes = ActionChanges(before);
+            string speaker = string.IsNullOrEmpty(speakerId) ? null : state.SparName(speakerId);
+            string line = !string.IsNullOrWhiteSpace(spokenLine) ? spokenLine
+                : !string.IsNullOrEmpty(speaker) ? $"回稟掌門，「{name}」一事已經辦妥，請掌門過目。"
+                : null;
+            var bodyLines = new List<string>();
+            if (!string.IsNullOrEmpty(line))
+                bodyLines.Add($"{speaker}：「{line}」");
+            if (!string.IsNullOrWhiteSpace(note))
+                bodyLines.Add(note.Trim());
+            if (changes.Count > 0)
+            {
+                bodyLines.Add("── 事務回報明細 ──");
+                bodyLines.AddRange(changes);
+            }
+            else if (bodyLines.Count == 0)
+            {
+                bodyLines.Add("此番事畢，門中數值無變。");
+            }
+
+            ui.ShowCreation(name + "・稟報", bodyLines, new[] { ("收卷", (Action)(() =>
             {
                 ui.CloseModal(force: true);
                 after?.Invoke();
             })) }, null);
+
+            if (!string.IsNullOrEmpty(speakerId))
+            {
+                string portraitId, gender;
+                if (speakerId == GameState.HeroId)
+                {
+                    portraitId = PortraitService.IdOrDefault(state.Protagonist.portrait, state.Protagonist.lookId);
+                    gender = state.Protagonist.gender;
+                }
+                else
+                {
+                    var d = state.Disciples.FirstOrDefault(m => m.id == speakerId);
+                    portraitId = d != null ? PortraitService.IdOrDefault(d.portrait, d.id) : speakerId;
+                    gender = d?.gender ?? "男";
+                }
+                ui.ModalPortrait(portraitId, gender, fullScreen: false);
+            }
         }
 
         private void OpenStudyOrders(string member, Action back)

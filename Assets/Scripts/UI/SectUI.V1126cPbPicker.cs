@@ -39,11 +39,8 @@ namespace Wuxia
             return ((RectTransform)modalList.parent).rect.width - 12;
         }
 
-        private static string PickerBuildQuality(int quality)
-        {
-            var (upkeep, output, months) = GameState.QualityTerms(quality);
-            return $"{quality}%・{months} 月整修\n維護 {upkeep:+0;-0;0}%・產出 {output:+0;-0;0}%";
-        }
+        private static string PickerBuildQuality(int speedPct) =>
+            $"施工速度 {speedPct}%\n建築技藝越高・工期越短";
 
         private static PickerRow PickerMember(GameState state, string id, string action, string prefix,
             string blocked, float? chance, Action toggle)

@@ -120,26 +120,33 @@ namespace Wuxia
         public bool mastered;
     }
 
-    /// <summary>A forged or looted piece of wuxia gear with flat combat bonuses.</summary>
+    /// <summary>A forged or looted piece of wuxia gear with flat combat bonuses (aligned to v1129 derived stats).</summary>
     [Serializable] public sealed class GearItem
     {
         public string slot, name, grade;
-        public int attack, speed, hp, qi;
+        public int attack, qiPower, outerDefense, innerDefense, speed, hp, qi, qiRegen;
         public string attribute;
         public int attributeBonus;
-        public float dodge;
-        internal int Power => attributeBonus * 8 + attack * 2 + speed * 2 + hp / 4 + qi / 4 + Mathf.RoundToInt(dodge * 200);
+        public float dodge, hit, crit;
+        internal int Power => attributeBonus * 8 + attack * 2 + qiPower * 2 + outerDefense * 2 + innerDefense * 2
+            + speed * 2 + hp / 4 + qi / 4 + qiRegen * 8 + Mathf.RoundToInt((dodge + hit + crit) * 200);
         internal string Stats
         {
             get
             {
                 var parts = new System.Collections.Generic.List<string>();
                 if (attributeBonus != 0) parts.Add(AttributeSystem.FormatBonus(attribute, attributeBonus));
-                if (attack != 0) parts.Add($"攻擊 +{attack}");
+                if (attack != 0) parts.Add($"外功 +{attack}");
+                if (qiPower != 0) parts.Add($"內功 +{qiPower}");
+                if (outerDefense != 0) parts.Add($"外防 +{outerDefense}");
+                if (innerDefense != 0) parts.Add($"內防 +{innerDefense}");
                 if (speed != 0) parts.Add($"先手 +{speed}");
                 if (hp != 0) parts.Add($"氣血 +{hp}");
                 if (qi != 0) parts.Add($"內力 +{qi}");
+                if (qiRegen != 0) parts.Add($"回氣 +{qiRegen}");
+                if (hit > 0) parts.Add($"命中 +{hit:P0}");
                 if (dodge > 0) parts.Add($"閃避 +{dodge:P0}");
+                if (crit > 0) parts.Add($"暴擊 +{crit:P0}");
                 return string.Join("・", parts);
             }
         }

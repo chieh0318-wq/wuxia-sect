@@ -36,7 +36,19 @@ namespace Wuxia
                 return "此人已習得此藝，秘笈仍存庫房。";
             if (!GrantManual(memberId, artId)) return "此人已習得此藝，秘笈仍存庫房。";
             LegacySystem.AddInventory(Story, key, -1);
-            return $"習得《{MartialArts.Find(artId).name}》";
+            var art = MartialArts.Find(artId);
+            string extra = "";
+            if (art != null && !string.IsNullOrEmpty(art.category))
+            {
+                var line = Array.Find(MemberLines(memberId) ?? Array.Empty<SkillLine>(), l => l?.id == art.category);
+                if (line != null)
+                {
+                    int capXp = RankSystem.Index(art.tier) >= RankSystem.Index("S") ? 180 : RankSystem.Index(art.tier) >= RankSystem.Index("A") ? 120 : 80;
+                    RankSystem.AddCapProgress(line, capXp, RankSystem.Index(RankSystem.Top));
+                    extra = $"（{EffectText.LineName(art.category)}潛力 +{capXp}）";
+                }
+            }
+            return $"習得《{art?.name}》{extra}";
         }
     }
 }

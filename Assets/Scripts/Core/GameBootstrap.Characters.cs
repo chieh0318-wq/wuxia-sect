@@ -83,8 +83,14 @@ namespace Wuxia
                 .GroupBy(person => person.id).Select(group => group.First());
             // v1125 #18: no separate 青梅 tab — the childhood friend belongs to 師門 / 本門.
             bool sectOnly = sectRosterMode;
-            string[] filters = sectOnly ? new[] { "本門全員", "師長與軍師", "同門弟子" }
-                : new[] { "全部", "師門", "敵對", "朝廷", "各派掌門", "新秀" };
+            string[] filters = sectOnly ? new[] { "本門全員", "師長與軍師", "同門弟子", "門派階級樹" }
+                : new[] { "全部", "師門", "敵對", "朝廷", "各派掌門", "新秀", "各派階級樹" };
+            int treeTab = filters.Length - 1;
+            if (filter == treeTab)
+            {
+                ShowHierarchyTreeView(filters, filter, sectOnly, characters.ToArray(), factions.ToArray());
+                return;
+            }
             var visible = characters.Where(person =>
             {
                 var faction = FactionOf(person, factions);
@@ -120,6 +126,139 @@ namespace Wuxia
                 visible.Length == 0 ? -1 : focus, index => ShowCharacterDirectory(filter, visible[index].id),
                 visible.Length == 0 ? null : BuildDossier(visible[focus], factions, filter), sectOnly ? "本門" : "江湖人物",
                 lifeSkills, () => sectRosterMode = false);
+        }
+
+        private int hierarchySectIndex;
+
+        private void ShowHierarchyTreeView(string[] filters, int activeFilter, bool sectOnly,
+            StoryCharacter[] allCharacters, MapFaction[] factions)
+        {
+            var views = new List<SectHierarchyView>();
+            views.Add(BuildOwnSectHierarchy(allCharacters, activeFilter));
+            if (!sectOnly)
+            {
+                foreach (var faction in factions.Where(f => f != null && state.IsFactionKnown(f.id)))
+                    views.Add(BuildWorldFactionHierarchy(faction, allCharacters, activeFilter));
+            }
+            hierarchySectIndex = Mathf.Clamp(hierarchySectIndex, 0, Math.Max(0, views.Count - 1));
+            ui.ShowHierarchyTree(filters, activeFilter, next => ShowCharacterDirectory(next, directoryFocus),
+                views.ToArray(), hierarchySectIndex, nextSect =>
+                {
+                    hierarchySectIndex = nextSect;
+                    ShowHierarchyTreeView(filters, activeFilter, sectOnly, allCharacters, factions);
+                }, sectOnly ? "本門・階級樹" : "江湖各派・階級樹", () => sectRosterMode = false);
+        }
+
+        private SectHierarchyView BuildOwnSectHierarchy(StoryCharacter[] allCharacters, int returnFilter)
+        {
+            int scale = Mathf.Clamp(state.SectScale, 1, 4);
+            string[] scaleNames = { "初立山門（一級）", "初具規模（二級）", "名動一方（三級）", "一代宗門（四級）" };
+            var seats = scale switch
+            {
+                1 => (elders: 1, hallMasters: 1, inner: 3, outer: 4),
+                2 => (elders: 2, hallMasters: 2, inner: 5, outer: 6),
+                3 => (elders: 3, hallMasters: 4, inner: 6, outer: 8),
+                _ => (elders: 4, hallMasters: 6, inner: 8, outer: 12)
+            };
+            var view = new SectHierarchyView
+            {
+                sectId = "own",
+                sectName = state.Data.Start.sectName,
+                scaleLabel = scaleNames[scale - 1],
+                subtitle = $"山門規模 {scale}／4　在冊門人 {state.Disciples.Count + 1} 人　（擴建山門可解鎖更多長老與堂主席位）"
+            };
+            var tHead = new HierarchyTier { rankTitle = "掌門／代掌門", maxSeats = 2 };
+            var tElder = new HierarchyTier { rankTitle = "長老／軍師", maxSeats = seats.elders };
+            var tHall = new HierarchyTier { rankTitle = "堂主／執事", maxSeats = seats.hallMasters };
+            var tInner = new HierarchyTier { rankTitle = "內門弟子", maxSeats = seats.inner };
+            var tOuter = new HierarchyTier { rankTitle = "外門弟子", maxSeats = seats.outer };
+
+            void AddNode(HierarchyTier tier, StoryCharacter p)
+            {
+                var person = p;
+                tier.members.Add((person.id, person.name, person.title, person.portrait ?? person.id, person.gender,
+                    person.rank ?? "", () => ShowCharacterDetail(person, () => ShowCharacterDirectory(returnFilter, person.id))));
+            }
+
+            foreach (var p in allCharacters.Where(OwnPerson))
+            {
+                if (p.id == "master" || p.id == HeroCharacterId) AddNode(tHead, p);
+                else if (p.id == "uncle_schemer" || p.id == state.FriendId) AddNode(tElder, p);
+                else
+                {
+                    var d = state.Disciples.FirstOrDefault(m => m.id == p.id);
+                    string rName = d != null ? AssignmentSystem.RankOf(state, d.id).Name : null;
+                    int r = string.IsNullOrEmpty(rName) ? 0 : Array.FindIndex(AssignmentSystem.Ladder, l => l.Name == rName);
+                    if (r >= 2 || (p.title != null && (p.title.Contains("堂主") || p.title.Contains("大師兄") || p.title.Contains("總管"))))
+                        AddNode(tHall, p);
+                    else if (r >= 1 || RankSystem.Index(p.rank) >= RankSystem.Index("B"))
+                        AddNode(tInner, p);
+                    else
+                        AddNode(tOuter, p);
+                }
+            }
+            view.tiers.AddRange(new[] { tHead, tElder, tHall, tInner, tOuter });
+            return view;
+        }
+
+        private SectHierarchyView BuildWorldFactionHierarchy(MapFaction faction, StoryCharacter[] allCharacters, int returnFilter)
+        {
+            int tierLevel = faction.Court ? 4 : faction.disciples >= 300 || faction.reputation >= 80 ? 3
+                : faction.disciples >= 120 || faction.reputation >= 45 ? 2 : 1;
+            string scaleName = tierLevel switch
+            {
+                4 => "朝廷重鎮（四級）",
+                3 => "名門大派（三級）",
+                2 => "一方中派（二級）",
+                _ => "江湖小派（一級）"
+            };
+            bool buddhist = faction.id == "shaolin" || (faction.name?.Contains("寺") ?? false);
+            bool taoist = faction.id == "zhongnan" || (faction.name?.Contains("觀") ?? false) || (faction.name?.Contains("道") ?? false);
+            string[] titles = faction.Court
+                ? new[] { "主官／節度使", "副使／參軍", "校尉／判官", "精銳衛士" }
+                : buddhist ? new[] { "方丈住持", "首座長老", "各院院主", "內院僧眾", "俗家弟子" }
+                : taoist ? new[] { "觀主真人", "長老", "執事道長", "入室弟子", "外門道童" }
+                : new[] { "掌門", "長老／護法", "堂主／執事", "內門弟子", "外門弟子" };
+
+            var seatCounts = tierLevel switch
+            {
+                4 => new[] { 1, 4, 6, 12, 20 },
+                3 => new[] { 1, 4, 6, 10, 16 },
+                2 => new[] { 1, 2, 3, 6, 10 },
+                _ => new[] { 1, 1, 2, 4, 6 }
+            };
+            var view = new SectHierarchyView
+            {
+                sectId = faction.id,
+                sectName = faction.Label,
+                scaleLabel = scaleName,
+                subtitle = $"{WorldMapScreen.KindName(faction)}・人馬約 {faction.disciples:N0}・聲望 {faction.reputation}・與本門關係：{faction.RelationWith(state.RelationShift(faction.id))}"
+            };
+
+            var leader = FactionLeader(faction);
+            var factionChars = allCharacters.Where(p => p.id != leader.id && FactionOf(p, new[] { faction }) != null).ToList();
+            for (int i = 0; i < titles.Length; i++)
+            {
+                int est = i == 0 ? 1 : Math.Max(seatCounts[i], Mathf.RoundToInt(faction.disciples * (i == 1 ? 0.03f : i == 2 ? 0.08f : i == 3 ? 0.28f : 0.60f)));
+                var tier = new HierarchyTier { rankTitle = titles[i], maxSeats = seatCounts[i], estimatedTotal = i == 0 ? 0 : est };
+                if (i == 0)
+                {
+                    var p = leader;
+                    tier.members.Add((p.id, p.name, p.title ?? titles[0], p.portrait ?? p.id, p.gender, p.rank ?? faction.leaderRank ?? "",
+                        () => ShowCharacterDetail(p, () => ShowCharacterDirectory(returnFilter, p.id))));
+                }
+                else if (i == 1 && factionChars.Count > 0)
+                {
+                    foreach (var p in factionChars.Take(seatCounts[i]))
+                    {
+                        var person = p;
+                        tier.members.Add((person.id, person.name, person.title ?? titles[1], person.portrait ?? person.id, person.gender, person.rank ?? "",
+                            () => ShowCharacterDetail(person, () => ShowCharacterDirectory(returnFilter, person.id))));
+                    }
+                }
+                view.tiers.Add(tier);
+            }
+            return view;
         }
 
         private static MapFaction FactionOf(StoryCharacter person, IEnumerable<MapFaction> factions) =>

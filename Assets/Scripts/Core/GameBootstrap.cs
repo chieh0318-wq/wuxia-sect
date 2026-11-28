@@ -466,7 +466,30 @@ namespace Wuxia
         private void ShowBuilding(BuildingData building, int slot = -1)
         {
             openBuilding = building;
+            if (slot < 0) slot = Array.IndexOf(state.Buildings, building);
             var actions = new List<(string, string, System.Action)>();
+            bool buildingNow = state.IsUnderConstruction(slot);
+            if (buildingNow)
+            {
+                var rec = state.ConstructionRecord(slot, building);
+                actions.Add(($"施工中（尚餘 {rec?.monthsLeft ?? 1} 月）", "完工後即可啟用此建築之事務與專職派駐。", null));
+                ui.ShowBuilding(building, actions, state.BuildingLevel(building.id), state.BuildingQualityTooltip(building, slot));
+                return;
+            }
+            string skillId = GameState.BuildingSkillId(building);
+            if (!string.IsNullOrEmpty(skillId))
+            {
+                string currentSpec = state.BuildingSpecialist(slot, building);
+                string role = GameState.SpecialistRoleName(building);
+                string specLabel = string.IsNullOrEmpty(currentSpec)
+                    ? $"指派{role} ›"
+                    : $"{role}：{state.SparName(currentSpec)}（更換）";
+                string specDesc = string.IsNullOrEmpty(currentSpec)
+                    ? $"派一名熟習「{EffectText.LineName(skillId)}」的門人長期駐守，每月自動執行並依技能與屬性提升產出"
+                    : $"每月自動執行並持續精進「{EffectText.LineName(skillId)}」；點擊可更換或卸任";
+                int capturedSlot = slot;
+                actions.Add((specLabel, specDesc, () => ChooseBuildingSpecialist(capturedSlot, building)));
+            }
             foreach (string id in building.actions)
             {
                 var action = state.Data.Actions.FirstOrDefault(entry => entry.id == id);
@@ -588,7 +611,7 @@ namespace Wuxia
             if (openBuilding != null && ui.BuildingOpen)
                 ShowBuilding(openBuilding);
             string note = action.id == "lodge" ? HousingInfo() : breakthrough;
-            ShowActionResult(personalPractice ? "修習武學" : action.name, before, note);
+            ShowActionResult(personalPractice ? "修習武學" : action.name, before, note, speakerId: worker);
             if (realm)
                 ui.AddModalAction("前往秘境", () => OfferSecretRealm("茶客壓低聲音說起一處無人敢去的秘境，連路徑都畫給了他。"), first: true);
         }
@@ -696,23 +719,70 @@ namespace Wuxia
             var before = ActionSnapshot();
             string grant = TutorialBuildAid();
             var total = BuildTotal(buildChoice);
-            float quality = GameState.ConstructionQuality(AssignmentSystem.Predict(state, "build", worker).Quality) / 100f;
-            total.silver = Mathf.CeilToInt(total.silver / Mathf.Max(1, quality));
+            int buildMonths = state.CalcBuildMonths(buildChoice, worker);
             if (!state.CanPay(total) || !SpendActionAp(buildAction)) return;
             state.Pay(total);
             AssignmentSystem.Commit(state, new[] { worker }, "build");
             AssignmentSystem.Credit(state, worker, 2);
             state.Apply(buildAction.effect);
             state.Buildings[index] = buildChoice;
-            state.RecordConstruction(index, buildChoice, GameState.ConstructionQuality(quality));
+            state.RecordConstruction(index, buildChoice, buildMonths, worker);
             world.PlaceBuilding(index, buildChoice, state.FootprintCells(index, buildChoice));
-            PlayBuildAudio(); // M2-B placement and immediate M1 completion
-            string result = $"{buildChoice.name}已落成。{GameState.QualityText(GameState.ConstructionQuality(quality))}";
+            PlayBuildAudio();
+            string bName = buildChoice.name;
+            string spoken = buildMonths <= 0
+                ? $"回稟掌門，{bName}已經順利落成！工料妥帖，隨時可以派人專責打理。"
+                : $"回稟掌門，{bName}已破土動工！這座建築頗費功夫，依我眼下營造速度，預計 {buildMonths} 個月後完工。";
+            string result = buildMonths <= 0
+                ? $"{bName}已落成啟用。"
+                : $"{bName}施工中（預計 {buildMonths} 個月後完工；督造：{state.SparName(worker)}）。";
             CancelBuild();
             ui.Refresh(state);
             if (capturing) ui.Message(grant + result);
-            else ShowActionResult("興建屋舍", before, grant + result);
+            else ShowActionResult("興建屋舍", before, grant + result, speakerId: worker, spokenLine: spoken);
             tutorial?.Record("build_any");
+        }
+
+        private void ChooseBuildingSpecialist(int slot, BuildingData building)
+        {
+            string skillId = GameState.BuildingSkillId(building);
+            string role = GameState.SpecialistRoleName(building);
+            string current = state.BuildingSpecialist(slot, building);
+            var buttons = new List<(string, Action)> { ("返回", () => { ui.CloseModal(force: true); ShowBuilding(building, slot); }) };
+            if (!string.IsNullOrEmpty(current))
+                buttons.Insert(0, ("卸任專職", () =>
+                {
+                    state.AssignBuildingSpecialist(slot, building, null);
+                    if (!capturing) state.Save();
+                    ui.CloseModal(force: true);
+                    ShowBuilding(building, slot);
+                }));
+            ui.ShowCreation($"{building.name}・{role}",
+                new[] { $"選擇門人掛職「{role}」，每月自動執行事務，產出依其「{EffectText.LineName(skillId)}」階位與對應屬性計算。" },
+                buttons, null);
+
+            AddCandidate(GameState.HeroId, state.Protagonist.name, "代掌門");
+            foreach (var d in state.Disciples)
+                AddCandidate(d.id, d.name, d.title);
+
+            void AddCandidate(string id, string name, string title)
+            {
+                var line = Array.Find(state.MemberLines(id) ?? Array.Empty<SkillLine>(), l => l?.id == skillId);
+                var pred = AssignmentSystem.Predict(state, skillId, id);
+                int pct = Mathf.RoundToInt(Mathf.Clamp(pred.Quality * 1.15f, 0.9f, 1.85f) * 100f);
+                bool picked = id == current;
+                ui.CreationChoice($"{name}　{title}",
+                    $"{EffectText.LineName(skillId)} {line?.rank ?? "D"}／{line?.cap ?? "C"}・預計產出效率 {pct}%",
+                    null, () =>
+                    {
+                        state.AssignBuildingSpecialist(slot, building, id);
+                        if (!capturing) state.Save();
+                        ui.CloseModal(force: true);
+                        ui.Refresh(state);
+                        ShowBuilding(building, slot);
+                        ui.Message($"{name}已出任{building.name}{role}，每月將自動執行。");
+                    }, picked: picked);
+            }
         }
 
         private void CancelBuild()

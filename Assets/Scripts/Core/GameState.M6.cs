@@ -238,15 +238,20 @@ namespace Wuxia
             var tech = TechStats();
             var gear = Protagonist.gear ?? Array.Empty<GearItem>();
             int attack = mastered.Attack + tech.attack + gear.Sum(item => item?.attack ?? 0);
+            int qiPower = mastered.QiPower + gear.Sum(item => item?.qiPower ?? 0);
+            int outerDef = mastered.OuterDefense + gear.Sum(item => item?.outerDefense ?? 0);
+            int innerDef = mastered.InnerDefense + gear.Sum(item => item?.innerDefense ?? 0);
             int legacyDefense = Math.Max(AttributeSystem.MinDefense, attack / 3);
             return new DerivedStats(attack,
                 mastered.Speed + tech.speed + gear.Sum(item => item?.speed ?? 0),
                 mastered.MaxHp + tech.hp + gear.Sum(item => item?.hp ?? 0),
-                mastered.MaxQi + tech.qi + gear.Sum(item => item?.qi ?? 0), mastered.QiPower,
+                mastered.MaxQi + tech.qi + gear.Sum(item => item?.qi ?? 0), qiPower,
                 Mathf.Clamp(mastered.Dodge + tech.dodge + gear.Sum(item => item?.dodge ?? 0), 0, .75f), mastered.Fortune, mastered.Study,
-                mastered.Hit, mastered.Crit, mastered.QiRegen,
-                AttributeSystem.LegacyV1126d ? legacyDefense : mastered.OuterDefense,
-                AttributeSystem.LegacyV1126d ? legacyDefense : mastered.InnerDefense,
+                mastered.Hit + gear.Sum(item => item?.hit ?? 0f),
+                Mathf.Clamp(mastered.Crit + gear.Sum(item => item?.crit ?? 0f), 0.02f, 0.65f),
+                mastered.QiRegen + gear.Sum(item => item?.qiRegen ?? 0),
+                AttributeSystem.LegacyV1126d ? legacyDefense : outerDef,
+                AttributeSystem.LegacyV1126d ? legacyDefense : innerDef,
                 mastered.Insight + Story.insightChance);
         }
 
@@ -302,12 +307,12 @@ namespace Wuxia
             item.attributeBonus = grade;
             switch (index)
             {
-                case 0: item.attack = 6 * scale + (grade == 3 ? 8 : 0); break;
-                case 1: item.attack = 2 * scale; item.hp = 10 * scale; break;
-                case 2: item.qi = 15 * scale; item.dodge = .01f * scale; break;
-                case 3: item.hp = 12 * scale; item.qi = 8 * scale; break;
-                case 4: item.hp = 20 * scale; break;
-                default: item.speed = 3 * scale; item.dodge = .01f * scale; break;
+                case 0: item.attack = 6 * scale + (grade == 3 ? 8 : 0); item.crit = .01f * scale; break;
+                case 1: item.attack = 2 * scale; item.outerDefense = 2 * scale; item.hp = 10 * scale; break;
+                case 2: item.qiPower = 4 * scale; item.qi = 15 * scale; item.innerDefense = 2 * scale; if (grade >= 2) item.qiRegen = grade - 1; break;
+                case 3: item.hp = 12 * scale; item.qi = 8 * scale; item.innerDefense = 2 * scale; break;
+                case 4: item.hp = 20 * scale; item.outerDefense = 3 * scale; item.innerDefense = 2 * scale; break;
+                default: item.speed = 3 * scale; item.dodge = .01f * scale; item.hit = .01f * scale; break;
             }
             return item;
         }

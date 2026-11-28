@@ -334,6 +334,8 @@ namespace Wuxia
             BioLine(string.IsNullOrWhiteSpace(info.biography) ? "生平未詳。" : info.biography, 18, CardText);
             BioLine("與本門淵源", 22, CardGold);
             BioLine(string.IsNullOrWhiteSpace(info.bond) ? "與本門尚無往來。" : info.bond, 18, CardText);
+            var bottomPad = Rect("Bottom pad", bio);
+            bottomPad.gameObject.AddComponent<LayoutElement>().minHeight = 20;
 
             var actions = Rect("卷宗行動", sheet);
             Anchor(actions, Vector2.zero, Vector2.right, new(pad, 18), new(-pad, 70));

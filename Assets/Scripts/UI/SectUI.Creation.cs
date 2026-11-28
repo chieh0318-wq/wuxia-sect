@@ -21,7 +21,8 @@ namespace Wuxia
     public sealed partial class SectUI
     {
         private RectTransform storyScreen, creationGrid;
-        private RectTransform creationBackdrop, creationPlaque, creationSummary, characterDecoration;
+        private RectTransform creationBackdrop, creationPlaque, creationSummary, characterDecoration, creationCancelButton;
+        internal Action CreationCancel;
         private readonly ScrollRect[] artScrolls = new ScrollRect[2];
         private float creationListWidth;
         private Text storyText;
@@ -71,6 +72,12 @@ namespace Wuxia
             var rule = divider.gameObject.AddComponent<Image>();
             rule.sprite = UiKit.Sprite("Divider");
             rule.raycastTarget = false;
+            if (CreationCancel != null && !buttons.Any(entry => entry.Item1 is "取消創角" or "返回主選單"))
+            {
+                creationCancelButton = Button(modalCard, "← 返回主選單", CreationCancel);
+                UiKit.Skin(creationCancelButton.GetComponent<Image>(), "Wood");
+                Anchor(creationCancelButton, Vector2.up, Vector2.up, new(36, -74), new(210, -26));
+            }
             modalList.anchoredPosition = Vector2.zero;
         }
 
@@ -81,12 +88,13 @@ namespace Wuxia
             modalScroll.verticalScrollbar = null;
             modalScroll.StopMovement();
             modalList.anchoredPosition = Vector2.zero;
-            foreach (var decoration in new[] { creationBackdrop, creationPlaque, creationSummary, characterDecoration })
+            foreach (var decoration in new[] { creationBackdrop, creationPlaque, creationSummary, characterDecoration, creationCancelButton })
             {
                 if (decoration == null) continue;
                 decoration.gameObject.SetActive(false);
                 UnityEngine.Object.Destroy(decoration.gameObject);
             }
+            creationCancelButton = null;
             Anchor((RectTransform)modalList.parent, Vector2.zero, Vector2.one, new(32, 84), new(-32, -28));
         }
 

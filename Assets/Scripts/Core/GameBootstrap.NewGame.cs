@@ -12,12 +12,24 @@ namespace Wuxia
         private void StartNewGame()
         {
             ui.CloseTitle();
+            ui.CreationCancel = CancelNewGame;
             newGame = new NewGameFlow(ui, new GameState(data), next =>
             {
                 newGame = null;
+                ui.CreationCancel = null;
                 EnterCourtyard(next, true);
-            });
+            }, CancelNewGame);
             newGame.Begin();
+        }
+
+        private void CancelNewGame()
+        {
+            newGame = null;
+            ui.CreationCancel = null;
+            ui.CloseStoryBeat();
+            ui.CloseModal(force: true);
+            AudioManager.Music("title");
+            ShowTitle();
         }
     }
 
@@ -26,6 +38,7 @@ namespace Wuxia
         private readonly SectUI ui;
         private readonly GameState state;
         private readonly Action<GameState> done;
+        private readonly Action cancel;
         private readonly CharacterCatalog characters = M2Data.Load<CharacterCatalog>("characters");
         private readonly TalentCatalog talents = M2Data.Load<TalentCatalog>("talents");
         private readonly SkillCatalog skills = M2Data.Load<SkillCatalog>("skills");
@@ -43,11 +56,12 @@ namespace Wuxia
         private readonly Dictionary<string, int> legacyPicks = new();
         private LegacyItemDef legacyFocused;
 
-        internal NewGameFlow(SectUI ui, GameState state, Action<GameState> done)
+        internal NewGameFlow(SectUI ui, GameState state, Action<GameState> done, Action cancel = null)
         {
             this.ui = ui;
             this.state = state;
             this.done = done;
+            this.cancel = cancel;
             rerolls = talents.rerollFree;
             freeAttributes = characters.attrPoints;
             state.Protagonist.attrs = Enumerable.Repeat(characters.attrBase, AttributeSystem.Count).ToArray();
@@ -174,7 +188,7 @@ namespace Wuxia
         {
             AudioManager.Music("title");
             ui.ShowCreation("同門排行", new[] { "師父門下，你排行第三，卻是同輩中最出挑的一個。同門該怎麼稱呼你？" },
-                null, ChooseAppearance);
+                cancel != null ? new (string, Action)[] { ("取消創角", cancel) } : null, ChooseAppearance);
             ui.CreationGrid(2, 1, 540);
             ui.CreationIdentity("男俠", "hero_m1", "男", () => ChooseGender("男"));
             ui.CreationIdentity("女俠", "hero_f1", "女", () => ChooseGender("女"));

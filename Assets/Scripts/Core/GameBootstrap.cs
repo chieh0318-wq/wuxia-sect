@@ -113,7 +113,9 @@ namespace Wuxia
         private void EnterCourtyard(GameState next, bool startTutorial)
         {
             state = next;
+            ui.CreationCancel = null;
             ui.GoalsFromSystem = () => ui.ShowSectGoals(next, ui.ShowSystemMenu);
+            ui.ReturnToTitleFromSystem = ReturnToTitle;
             if (!capturing)
             {
                 state.ChooseEnvoy = (action, faction, selected) => ui.ChooseDiplomaticAssignment(state, action, faction, selected);
@@ -269,6 +271,39 @@ namespace Wuxia
             ui.CloseDialogue();
             ui.CloseBuilding();
             ui.ShowSystemMenu();
+        }
+
+        private void ReturnToTitle()
+        {
+            if (choosingBuilding) CancelBuild();
+            state = null;
+            newGame = null;
+            courtyardReady = false;
+            openBuilding = null;
+            selectedCourtyardPerson = null;
+            campaignOpen = false;
+            candidates = null;
+            expeditionParty = null;
+            tutorial = null;
+            if (map != null && map.IsOpen)
+                map.Close();
+            if (controls != null)
+                controls.enabled = false;
+            if (world != null && world.Alive)
+                world.Destroy();
+            world = null;
+            ui.CreationCancel = null;
+            ui.TutorialQuest = null;
+            ui.CloseStoryBeat();
+            ui.CloseDialogue();
+            ui.CloseBuilding();
+            ui.CloseTalk(false);
+            ui.CloseQuestBook();
+            ui.HideQuestPanel();
+            ui.HideObjective();
+            ui.CloseModal(force: true);
+            AudioManager.Music("title");
+            ShowTitle();
         }
 
         private void LateUpdate()

@@ -43,8 +43,8 @@ namespace Wuxia
 
         private void OnWorldMapClosed()
         {
-            if (controls != null) controls.enabled = true;
             if (state == null) return;
+            if (controls != null) controls.enabled = true;
             ui.Refresh(state);
             ShowCommands();
             if (!capturing) state.EvaluateQuestlines();

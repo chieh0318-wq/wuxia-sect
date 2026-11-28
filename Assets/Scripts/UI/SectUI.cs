@@ -750,6 +750,8 @@ namespace Wuxia
 
         private void CloseModalFromMenu() => CloseModal();
 
+        internal Action ReturnToTitleFromSystem;
+
         internal void ShowSystemMenu() => ShowAudioOptions(true);
 
         public void ShowAudioOptions() => ShowAudioOptions(false);
@@ -757,15 +759,23 @@ namespace Wuxia
         private void ShowAudioOptions(bool system)
         {
             ShowModal(system ? "系統選單" : "音量設定", Array.Empty<string>(), system
-                ? new (string, Action)[] { ("繼續遊戲", CloseModalFromMenu), ("門派志向 ›", GoalsFromSystem), ("退出遊戲", () => ConfirmExit(ShowSystemMenu)) }
+                ? new (string, Action)[]
+                {
+                    ("繼續遊戲", CloseModalFromMenu),
+                    ("門派志向 ›", GoalsFromSystem),
+                    ("回到主選單", () => ConfirmReturnToTitle(ShowSystemMenu)),
+                    ("退出遊戲", () => ConfirmExit(ShowSystemMenu))
+                }
                 : null);
-            Anchor(modalCard, Vector2.one * .5f, Vector2.one * .5f, new(-352, -234), new(352, 234));
+            Anchor(modalCard, Vector2.one * .5f, Vector2.one * .5f,
+                system ? new(-410, -234) : new(-352, -234), system ? new(410, 234) : new(352, 234));
             Anchor((RectTransform)modalList.parent, Vector2.zero, Vector2.one, new(30, 82), new(-30, -26));
             if (system)
             {
                 AddLine(modalList, "音量", 24);
                 foreach (Transform action in modalButtons)
-                    if (action.gameObject.activeSelf && action.name == "繼續遊戲") UiKit.Skin(action.GetComponent<Image>(), "Wood");
+                    if (action.gameObject.activeSelf && action.name is "繼續遊戲" or "回到主選單")
+                        UiKit.Skin(action.GetComponent<Image>(), "Wood");
             }
             AddVolume("主音量", GameAudioPrefs.MasterVolume, value => GameAudioPrefs.Master = value);
             AddVolume("音樂", GameAudioPrefs.Music, value => GameAudioPrefs.Music = value);
@@ -816,6 +826,24 @@ namespace Wuxia
         {
             ShowModal("退出遊戲", new[] { "確定要離開江湖？尚未儲存的進度將會遺失。" },
                 new (string, Action)[] { ("取消", CloseModalFromMenu), ("確認退出", QuitGame) }, closed: cancel);
+            Anchor(modalCard, Vector2.one * .5f, Vector2.one * .5f, new(-338, -146), new(338, 146));
+            foreach (Transform action in modalButtons)
+                if (action.gameObject.activeSelf && action.name == "取消") UiKit.Skin(action.GetComponent<Image>(), "Wood");
+        }
+
+        internal void ConfirmReturnToTitle(Action cancel)
+        {
+            ShowModal("回到主選單", new[] { "確定要回到主選單？尚未儲存的進度將會遺失。" },
+                new (string, Action)[]
+                {
+                    ("取消", CloseModalFromMenu),
+                    ("確認返回", () =>
+                    {
+                        modalClosed = null;
+                        CloseModal(force: true);
+                        ReturnToTitleFromSystem?.Invoke();
+                    })
+                }, closed: cancel);
             Anchor(modalCard, Vector2.one * .5f, Vector2.one * .5f, new(-338, -146), new(338, 146));
             foreach (Transform action in modalButtons)
                 if (action.gameObject.activeSelf && action.name == "取消") UiKit.Skin(action.GetComponent<Image>(), "Wood");

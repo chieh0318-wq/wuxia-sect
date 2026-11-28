@@ -14,7 +14,7 @@ namespace Wuxia
         public SkillLine[] lines;
         public string[] skillIds;
         public SkillProgress[] skillLevels;
-        public float studyTalentMul = 1f, hitBonus, dodgeBonus, critBonus;
+        public float studyTalentMul = 1f, hitBonus, dodgeBonus, critBonus, insightBonus;
         public string studyTalentNote;
         public readonly List<(string label, int left, int total)> budgets = new();
         public readonly List<string> picks = new();
@@ -190,7 +190,8 @@ namespace Wuxia
                 skilled.Study * Mathf.Max(.25f, sheet.studyTalentMul),
                 skilled.Hit + sheet.hitBonus,
                 Mathf.Clamp(skilled.Crit + sheet.critBonus, 0.02f, 0.60f),
-                skilled.QiRegen, skilled.OuterDefense, skilled.InnerDefense);
+                skilled.QiRegen, skilled.OuterDefense, skilled.InnerDefense,
+                skilled.Insight + sheet.insightBonus);
             // v1126e #1 / v1129: 12 cells (3×4) reflecting live attributes + selected talent/skill study/hit/dodge/crit bonuses.
             var cells = DerivedStatsV1126e.Cells(stats);
             for (int index = 0; index < cells.Length; index++)

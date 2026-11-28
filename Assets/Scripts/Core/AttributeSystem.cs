@@ -11,14 +11,15 @@ namespace Wuxia
         public readonly int Attack, Speed, MaxHp, MaxQi, QiPower, QiRegen;
         /// <summary>v1126e #1: 外防 (against outer strikes) and 內防 (against inner-power strikes).</summary>
         public readonly int OuterDefense, InnerDefense;
-        public readonly float Dodge, Fortune, Study, Hit, Crit;
+        public readonly float Dodge, Fortune, Study, Hit, Crit, Insight;
 
         public DerivedStats(int attack, int speed, int maxHp, int maxQi, int qiPower, float dodge, float fortune, float study,
-            float hit = 0, float crit = AttributeSystem.BaseCrit, int qiRegen = 0, int outerDefense = 0, int innerDefense = 0)
+            float hit = 0, float crit = AttributeSystem.BaseCrit, int qiRegen = 0, int outerDefense = 0, int innerDefense = 0,
+            float insight = 0)
         {
             Attack = attack; Speed = speed; MaxHp = maxHp; MaxQi = maxQi; QiPower = qiPower;
             Dodge = dodge; Fortune = fortune; Study = study; Hit = hit; Crit = crit; QiRegen = qiRegen;
-            OuterDefense = outerDefense; InnerDefense = innerDefense;
+            OuterDefense = outerDefense; InnerDefense = innerDefense; Insight = insight;
         }
 
         /// <summary>v1126e #1: the stronger of 外功攻擊 / 內功威力 — what enemy scaling reads.</summary>
@@ -172,8 +173,9 @@ namespace Wuxia
             float fortune = Mathf.Clamp(BaseFortune * FortuneFactor(luk), 0, FortuneCap);
             float crit = Mathf.Clamp(BaseCrit + (luk - Base) * CritPerPoint, .02f, .5f);
             float study = StudyFactor(wit);
+            float insight = (wit - Base) * InsightPerPoint;
             return new DerivedStats(attack, speed, maxHp, maxQi, qiPower, dodge, fortune, study, hit, crit, qiRegen,
-                outerDefense, innerDefense);
+                outerDefense, innerDefense, insight);
         }
 
         /// <summary>v1126e #1: 13 ×（1 + 5% ×（主屬性 − 10）+ 2% ×（副屬性 − 10））× 武學品階倍率, at least 8.</summary>

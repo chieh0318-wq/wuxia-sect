@@ -122,7 +122,8 @@ namespace Wuxia
         internal const string CreationMaxRank = "A", CreationMaxCap = "A+";
 
         internal static bool IsHighTierSkill(CreationOption art) =>
-            art != null && !string.IsNullOrEmpty(art.category) && art.cost >= 3;
+            art != null && !string.IsNullOrEmpty(art.category) && art.cost >= 3
+            && Categories.Any(category => category.id == art.category);
 
         /// <summary>
         /// v1128: Martial rank is the true highest combat tier (plus weaponDelta); dual-line mastery now grants a

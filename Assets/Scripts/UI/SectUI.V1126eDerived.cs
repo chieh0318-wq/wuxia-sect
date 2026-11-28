@@ -12,7 +12,7 @@ namespace Wuxia
     /// </summary>
     internal static class DerivedStatsV1126e
     {
-        internal static readonly string[] Keys = { "外功", "內功", "外防", "內防", "先手", "氣血", "內力", "命中", "閃避", "暴擊", "修練", "奇遇" };
+        internal static readonly string[] Keys = { "外功", "內功", "外防", "內防", "先手", "氣血", "內力", "命中", "閃避", "暴擊", "修練", "奇遇", "感悟", "回氣" };
 
         internal static (string key, string value)[] Cells(DerivedStats stats) => new[]
         {
@@ -21,7 +21,8 @@ namespace Wuxia
             ("先手", stats.Speed.ToString()), ("氣血", stats.MaxHp.ToString()),
             ("內力", stats.MaxQi.ToString()), ("命中", $"{stats.Hit:+0%;-0%;0%}"),
             ("閃避", $"{stats.Dodge:P0}"), ("暴擊", $"{stats.Crit:P0}"),
-            ("修練", $"{stats.Study:P0}"), ("奇遇", $"{stats.Fortune:P0}")
+            ("修練", $"{stats.Study:P0}"), ("奇遇", $"{stats.Fortune:P0}"),
+            ("感悟", $"{stats.Insight:+0.#%;-0.#%;0%}"), ("回氣", $"+{stats.QiRegen}")
         };
 
         /// <summary>
@@ -88,11 +89,29 @@ namespace Wuxia
                 case "修練":
                 {
                     float shownStudy = total?.Study ?? stats.Study;
-                    return $"修練速度 {shownStudy:P0}\n每月修練武學與技藝的經驗倍率；同時影響頓悟機率。\n" +
+                    return $"修練速度 {shownStudy:P0}\n每月修練武學與技藝的經驗倍率；同時加快 1～10 級技藝升級。\n" +
                            $"公式：悟性倍率（100% + {Pct(AttributeSystem.StudyPerPoint)} ×（悟性 − {B}））× 天賦修習倍率\n" +
-                           $"目前：悟性 {attrs[4]}（基礎 {stats.Study:P0}・頓悟補正 +{(attrs[4] - B) * AttributeSystem.InsightPerPoint * 100f:0.#}%）" +
+                           $"目前：悟性 {attrs[4]}（基礎 {stats.Study:P0}）" +
                            (string.IsNullOrEmpty(studyNote) ? "" : $"\n{studyNote}") +
                            "\n來源：悟性、天縱奇才／各系專精天賦、溢出補償與藏經閣科技";
+                }
+                case "感悟":
+                {
+                    float baseIns = (attrs[4] - B) * AttributeSystem.InsightPerPoint;
+                    float shownIns = total?.Insight ?? baseIns;
+                    float extra = shownIns - baseIns;
+                    return $"感悟機率 {shownIns:+0.#%;-0.#%;0%}\n山道巡訪、秘境探索時觸發「武學突破（打破潛力上限、領悟絕學）」的機率加成。\n" +
+                           $"公式：{Pct(AttributeSystem.InsightPerPoint)} ×（悟性 − {B}）+ 出身／天賦／秘笈感悟加成（再乘幸運奇遇倍率）\n" +
+                           $"目前：悟性 {attrs[4]}（{baseIns:+0.#%;-0.#%;0%}）" +
+                           (Math.Abs(extra) > 0.0005f ? $"・出身／天賦／技藝 {extra:+0.#%;-0.#%;0%}" : "") +
+                           "\n來源：悟性、寺院棄嬰／道門俗家、天縱奇才／悟性超群／天選之人／挑燈夜讀與內功滿級";
+                }
+                case "回氣":
+                {
+                    int shownRegen = total?.QiRegen ?? stats.QiRegen;
+                    return $"每回合回氣 +{shownRegen}\n戰鬥中每回合自動回復的內力值。\n" +
+                           $"公式：內力 − {B}（不低於 0）+ 內功滿級獎勵\n" +
+                           $"目前：內力 {attrs[3]}\n來源：內力屬性、2～3 點內功滿 10 級獎勵";
                 }
                 default:
                     return DerivedStatTips.Tip(key, attrs, lines);

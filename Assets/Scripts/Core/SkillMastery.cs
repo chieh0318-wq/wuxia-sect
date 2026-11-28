@@ -195,7 +195,8 @@ namespace Wuxia
                 Mathf.Clamp(raw.Crit + b.Crit, 0.02f, 0.60f),
                 raw.QiRegen + b.QiRegen,
                 raw.OuterDefense + b.FlatOuterDef,
-                raw.InnerDefense + b.FlatInnerDef);
+                raw.InnerDefense + b.FlatInnerDef,
+                raw.Insight);
         }
 
         /// <summary>Compact per-level bonus description shown on each creation skill card.</summary>

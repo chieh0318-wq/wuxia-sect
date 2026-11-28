@@ -294,7 +294,7 @@ namespace Wuxia
         }
 
         private const int CreationCardWidth = 372;
-        private const float CardContentHeight = 668, PicksHeaderHeight = 44, PicksFooter = 12 + PicksHeaderHeight + 12;
+        private const float CardContentHeight = 696, PicksHeaderHeight = 44, PicksFooter = 12 + PicksHeaderHeight + 12;
         private Action<bool> creationPicksSet;
 
         /// <summary>

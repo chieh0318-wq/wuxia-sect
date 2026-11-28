@@ -246,7 +246,8 @@ namespace Wuxia
                 Mathf.Clamp(mastered.Dodge + tech.dodge + gear.Sum(item => item?.dodge ?? 0), 0, .75f), mastered.Fortune, mastered.Study,
                 mastered.Hit, mastered.Crit, mastered.QiRegen,
                 AttributeSystem.LegacyV1126d ? legacyDefense : mastered.OuterDefense,
-                AttributeSystem.LegacyV1126d ? legacyDefense : mastered.InnerDefense);
+                AttributeSystem.LegacyV1126d ? legacyDefense : mastered.InnerDefense,
+                mastered.Insight + Story.insightChance);
         }
 
         /// <summary>Beds across all 弟子廂房 (sect.bedsPerQuarters each, plus 山門營造法式's bonus).</summary>

@@ -480,6 +480,7 @@ namespace Wuxia
             float hitBonus = Mathf.Min(12f, modEffects.Where(e => e.key == "hit").Sum(e => e.value)) / 100f;
             float dodgeBonus = Mathf.Min(12f, modEffects.Where(e => e.key == "dodge").Sum(e => e.value)) / 100f;
             float critBonus = Mathf.Min(12f, modEffects.Where(e => e.key == "crit").Sum(e => e.value)) / 100f;
+            float insightBonus = allEffects.Where(e => e.key == "insightChance").Sum(e => e.value);
 
             var skillIdArr = skillList.Select(o => o.id).ToArray();
             var sheet = new CreationSheet
@@ -488,7 +489,7 @@ namespace Wuxia
                 background = background?.name, attrs = attrs, lines = lines,
                 skillIds = skillIdArr, skillLevels = SkillMastery.InitCreationLevels(skillIdArr),
                 studyTalentMul = studyMul, studyTalentNote = studyNote,
-                hitBonus = hitBonus, dodgeBonus = dodgeBonus, critBonus = critBonus,
+                hitBonus = hitBonus, dodgeBonus = dodgeBonus, critBonus = critBonus, insightBonus = insightBonus,
                 picksHeading = step == "技藝" ? "已習技藝" : "已選天賦"
             };
             sheet.budgets.Add(("天賦點", talents.budget - talentList.Sum(option => option.cost), talents.budget));

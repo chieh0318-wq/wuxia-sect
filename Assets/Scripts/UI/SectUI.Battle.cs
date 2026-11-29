@@ -85,24 +85,42 @@ namespace Wuxia
             bool busy = false;
             int targetIdx = 0;
             Action onTargetChanged = null;
-            Vector2[] pPositions = { new(-270, .275f), new(-490, .325f), new(-710, .275f) };
-            for (int i = 0; i < players.Count; i++)
-                views.Add(players[i], SpawnBattleSprite(stage, players[i], pPositions[i], null));
-
+            Vector2[] pPositions = { new(-230, .275f), new(-435, .325f), new(-640, .275f), new(-820, .325f) };
             Vector2[] ePositions = { new(175, .275f), new(390, .325f), new(605, .275f), new(805, .325f) };
-            for (int i = 0; i < enemies.Count; i++)
+
+            void SyncActiveViews()
             {
-                int idx = i;
-                views.Add(enemies[i], SpawnBattleSprite(stage, enemies[i], ePositions[i], () =>
+                var activeSet = new HashSet<BattleCombatant>(players.Concat(enemies));
+                foreach (var stale in views.Keys.Where(u => !activeSet.Contains(u)).ToArray())
                 {
-                    if (busy || !enemies[idx].Alive) return;
-                    targetIdx = idx;
-                    onTargetChanged?.Invoke();
-                }));
+                    if (views[stale]?.Root != null) UnityEngine.Object.Destroy(views[stale].Root.gameObject);
+                    views.Remove(stale);
+                }
+                for (int i = 0; i < players.Count && i < pPositions.Length; i++)
+                {
+                    var u = players[i];
+                    if (!views.ContainsKey(u))
+                        views.Add(u, SpawnBattleSprite(stage, u, pPositions[i], null));
+                }
+                for (int i = 0; i < enemies.Count && i < ePositions.Length; i++)
+                {
+                    var u = enemies[i];
+                    if (!views.ContainsKey(u))
+                    {
+                        int idx = i;
+                        views.Add(u, SpawnBattleSprite(stage, u, ePositions[i], () =>
+                        {
+                            if (busy || idx >= enemies.Count || !enemies[idx].Alive) return;
+                            targetIdx = idx;
+                            onTargetChanged?.Invoke();
+                        }));
+                    }
+                }
+                foreach (var view in views.Values.Where(v => v?.Root != null).OrderByDescending(view => view.Root.anchorMin.y))
+                    view.Root.SetAsLastSibling();
             }
 
-            foreach (var view in views.Values.OrderByDescending(view => view.Root.anchorMin.y))
-                view.Root.SetAsLastSibling();
+            SyncActiveViews();
 
             var logLines = new List<string>
             {
@@ -249,7 +267,7 @@ namespace Wuxia
             UiKit.Skin(intents.GetComponent<Image>(), "Lacquer");
             var intentTitle = BattleLabel(intents, "敵勢", 22, TextAnchor.MiddleCenter, new(4, 0), new(110, 80));
             intentTitle.color = UiKit.HeaderGold;
-            var intentLabels = new Text[enemies.Count];
+            var intentLabels = new Text[BattleModel.MaxActivePerSide];
             for (int i = 0; i < intentLabels.Length; i++)
             {
                 float x = 116 + i * 407;
@@ -481,10 +499,13 @@ namespace Wuxia
 
             void RefreshBattle()
             {
+                SyncActiveViews();
                 RefreshTargetArrows();
                 RefreshLeadHuds();
                 RefreshActionButtons();
-                roundLabel.text = $"第 {model.Round} 回合";
+                string reserveTag = (model.PartyReserveCount > 0 || model.EnemyReserveCount > 0)
+                    ? $"\n我援 {model.PartyReserveCount}・敵援 {model.EnemyReserveCount}" : "";
+                roundLabel.text = $"第 {model.Round} 回合{reserveTag}";
                 var actor = model.Finished ? null : model.Actor;
                 actorLabel.text = !busy && model.NeedsCommand
                     ? $"{actor.name} 下指令　內力 {actor.qi}/{actor.maxQi}"
@@ -515,6 +536,7 @@ namespace Wuxia
                 int i = 0;
                 foreach (var enemy in enemies.Where(unit => unit.Alive))
                 {
+                    if (i >= intentLabels.Length) break;
                     var label = intentLabels[i++];
                     var (move, target, unavailable) = model.PreviewIntent(enemy);
                     bool charging = enemy.intent != null;
@@ -538,23 +560,27 @@ namespace Wuxia
                 if (targetIdx < 0 || targetIdx >= enemies.Count || !enemies[targetIdx].Alive)
                     targetIdx = enemies.FindIndex(e => e.Alive);
                 for (int i = 0; i < enemies.Count; i++)
-                    views[enemies[i]].TargetArrow.enabled = i == targetIdx && enemies[i].Alive;
+                    if (views.TryGetValue(enemies[i], out var ev) && ev?.TargetArrow != null)
+                        ev.TargetArrow.enabled = i == targetIdx && enemies[i].Alive;
             }
 
             void RefreshLeadHuds()
             {
-                pHp.fillAmount = Mathf.Clamp01(lead.hp / (float)Math.Max(1, lead.maxHp));
-                pHpTxt.text = $"{Math.Max(0, lead.hp)}/{lead.maxHp}";
-                pQi.fillAmount = Mathf.Clamp01(lead.qi / (float)Math.Max(1, lead.maxQi));
-                pQiTxt.text = $"{Math.Max(0, lead.qi)}/{lead.maxQi}";
-                eHp.fillAmount = Mathf.Clamp01(enemyLead.hp / (float)Math.Max(1, enemyLead.maxHp));
-                eHpTxt.text = $"{Math.Max(0, enemyLead.hp)}/{enemyLead.maxHp}";
-                eQi.fillAmount = Mathf.Clamp01(enemyLead.qi / (float)Math.Max(1, enemyLead.maxQi));
-                eQiTxt.text = $"{Math.Max(0, enemyLead.qi)}/{enemyLead.maxQi}";
+                SyncActiveViews();
+                var curLead = players.FirstOrDefault(u => u.Alive) ?? lead;
+                var curEnemyLead = enemies.FirstOrDefault(u => u.Alive) ?? enemyLead;
+                pHp.fillAmount = Mathf.Clamp01(curLead.hp / (float)Math.Max(1, curLead.maxHp));
+                pHpTxt.text = $"{Math.Max(0, curLead.hp)}/{curLead.maxHp}";
+                pQi.fillAmount = Mathf.Clamp01(curLead.qi / (float)Math.Max(1, curLead.maxQi));
+                pQiTxt.text = $"{Math.Max(0, curLead.qi)}/{curLead.maxQi}";
+                eHp.fillAmount = Mathf.Clamp01(curEnemyLead.hp / (float)Math.Max(1, curEnemyLead.maxHp));
+                eHpTxt.text = $"{Math.Max(0, curEnemyLead.hp)}/{curEnemyLead.maxHp}";
+                eQi.fillAmount = Mathf.Clamp01(curEnemyLead.qi / (float)Math.Max(1, curEnemyLead.maxQi));
+                eQiTxt.text = $"{Math.Max(0, curEnemyLead.qi)}/{curEnemyLead.maxQi}";
                 foreach (var u in players.Concat(enemies))
                 {
-                    var unitView = views[u];
-                    unitView.HpFill.fillAmount = (float)u.hp / u.maxHp;
+                    if (!views.TryGetValue(u, out var unitView) || unitView == null) continue;
+                    unitView.HpFill.fillAmount = (float)u.hp / Math.Max(1, u.maxHp);
                     unitView.HpText.text = $"{u.name}〔{u.element}〕\n{u.hp}/{u.maxHp}";
                     RefreshStatuses(unitView, u, model);
                     unitView.Art.color = u.Alive ? Color.white : new Color(.4f, .4f, .4f, .25f);
@@ -564,10 +590,9 @@ namespace Wuxia
 
             void ShowFloatText(BattleCombatant u, string msg, Color color, bool critical)
             {
-                if (u == null || views[u].Root == null) return;
+                if (u == null || !views.TryGetValue(u, out var unitView) || unitView?.Root == null) return;
                 if (floatingFeedback.TryGetValue(u, out var previous) && previous != null)
                     UnityEngine.Object.Destroy(previous.gameObject);
-                var unitView = views[u];
                 var anchor = new Vector2(.5f, unitView.Root.anchorMin.y);
                 var position = unitView.StandingPosition + Vector2.up * 315;
                 var ft = Label(floatLayer, critical ? "暴擊 " + msg : msg, critical ? 49 : 36, TextAnchor.MiddleCenter);
@@ -598,10 +623,9 @@ namespace Wuxia
 
             IEnumerator Lunge(BattleCombatant attacker)
             {
+                if (attacker == null || !views.TryGetValue(attacker, out var moving) || moving?.Root == null) yield break;
                 float step = .16f / speed;
-                var moving = views[attacker];
-                if (moving.Root != null)
-                    moving.Root.anchoredPosition = moving.StandingPosition + Vector2.right * (attacker.isPlayer ? 64f : -26f);
+                moving.Root.anchoredPosition = moving.StandingPosition + Vector2.right * (attacker.isPlayer ? 64f : -26f);
                 yield return new WaitForSecondsRealtime(step);
                 if (moving.Root != null) moving.Root.anchoredPosition = moving.StandingPosition;
             }
@@ -636,8 +660,12 @@ namespace Wuxia
                         {
                             bool firstBigMove = (entry.Skill?.all == true || entry.Skill?.telegraph == true)
                                 && playedBigMoves.Add(entry.Skill.id);
-                            yield return PlayImpact(stage, views[entry.Actor], views[entry.Target], entry,
-                                speed, firstBigMove, captureImpact, ShowDamage);
+                            if (entry.Actor != null && entry.Target != null &&
+                                views.TryGetValue(entry.Actor, out var aView) && views.TryGetValue(entry.Target, out var tView))
+                            {
+                                yield return PlayImpact(stage, aView, tView, entry,
+                                    speed, firstBigMove, captureImpact, ShowDamage);
+                            }
 
                             void ShowDamage()
                             {
@@ -647,8 +675,8 @@ namespace Wuxia
                         }
                         else if (entry.Actor != null)
                             yield return Lunge(entry.Actor);
-                        else if (entry.Recovery)
-                            yield return PlayRecovery(views[entry.Target]);
+                        else if (entry.Recovery && entry.Target != null && views.TryGetValue(entry.Target, out var recView))
+                            yield return PlayRecovery(recView);
                     }
                     RefreshBattle();
                     if (events.Count > 0) yield return new WaitForSecondsRealtime(stopAfterRound ? .08f : .24f / speed);

@@ -169,6 +169,7 @@ namespace Wuxia
         public int raidResolvedMonth;
         public string patronFaction;
         public string disasterId, responseId, locationId, mapNode, delegateId, partyNode;
+        public string[] arrivedMapParty = Array.Empty<string>();
         public int day = 1;
         public int sectScale, materials;
         public AssignmentRecord[] assignments = Array.Empty<AssignmentRecord>();

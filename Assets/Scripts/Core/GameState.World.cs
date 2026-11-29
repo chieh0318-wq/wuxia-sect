@@ -18,7 +18,7 @@ namespace Wuxia
         internal readonly List<MonthlyReport> PendingReports = new();
         internal Action<string, Action<string[]>> ChooseMapParty;
         private string[] travellingMembers;
-        internal string[] ArrivedMapParty => travellingMembers;
+        internal string[] ArrivedMapParty => Story.arrivedMapParty is { Length: > 0 } ? Story.arrivedMapParty : travellingMembers;
 
         internal bool CommitMapTravel(IEnumerable<string> party, int ap, string destination)
         {
@@ -27,6 +27,7 @@ namespace Wuxia
                 !TrySpendAp(ap, "travel:" + destination)) return false;
             AssignmentSystem.Commit(this, members);
             travellingMembers = members;
+            Story.arrivedMapParty = members;
             return true;
         }
 
@@ -49,6 +50,11 @@ namespace Wuxia
             {
                 if (Story.partyNode == value) return;
                 Story.partyNode = value;
+                if (value == StartNode)
+                {
+                    Story.arrivedMapParty = Array.Empty<string>();
+                    travellingMembers = null;
+                }
                 EvaluateQuestlines();
             }
         }
@@ -79,10 +85,12 @@ namespace Wuxia
 
         public string TravelFortune()
         {
-            string leader = travellingMembers?.FirstOrDefault() ?? HeroId;
+            var activeParty = ArrivedMapParty;
+            string leader = activeParty?.FirstOrDefault() ?? HeroId;
             float fortune = AttributeSystem.FortuneFactor(AssignmentSystem.Attribute(this, leader, "luk"));
-            foreach (string member in travellingMembers ?? Array.Empty<string>())
+            foreach (string member in activeParty ?? Array.Empty<string>())
                 AssignmentSystem.Credit(this, member, 1);
+            // Keep Story.arrivedMapParty intact upon arrival so attacks at this node strictly use arrived members!
             travellingMembers = null;
             float chance = Mathf.Clamp(.06f * fortune, .01f, .5f);
             if (UnityEngine.Random.value >= chance)

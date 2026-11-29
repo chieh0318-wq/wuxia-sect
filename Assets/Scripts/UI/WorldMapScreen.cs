@@ -918,7 +918,7 @@ namespace Wuxia
         {
             if (traveling) return;
             if (assigned == null && host is GameState { ChooseMapParty: not null } selecting)
-            { selecting.ChooseMapParty("江湖歷練", party => StartTravel(route, destination, party)); return; }
+            { selecting.ChooseMapParty($"行軍前往・{data.NodeLabel(destination)}", party => StartTravel(route, destination, party)); return; }
             if (assigned != null && host is GameState state ? !state.CommitMapTravel(assigned, host.TravelCost(route.Ap), destination)
                 : !host.TrySpendAp(host.TravelCost(route.Ap), "travel:" + destination)) return;
             selected = destination;

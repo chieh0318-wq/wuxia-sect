@@ -50,7 +50,7 @@ namespace Wuxia
             return record;
         }
 
-        private static int Month(GameState state) => state.Year * 12 + state.Month;
+        private static int Month(GameState state) => (state.Year * 12 + state.Month) * 3 + state.XunIndex;
 
         internal static int Remaining(GameState state, string id)
         {
@@ -73,7 +73,7 @@ namespace Wuxia
                 if (member.injury >= 3) return "傷勢未癒";
                 if (id == state.Story.delegateId) return "正專責門務";
             }
-            return Remaining(state, id) == 0 ? "本月次數已用完" : null;
+            return Remaining(state, id) == 0 ? "本旬次數已用完" : null;
         }
 
         internal static bool Commit(GameState state, IEnumerable<string> ids, string action = null)

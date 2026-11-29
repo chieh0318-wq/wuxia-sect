@@ -15,7 +15,8 @@
       "startBuilt": false,
       "cost": {
         "silver": 50,
-        "food": 0
+        "food": 0,
+        "materials": 12
       },
       "upkeep": 2,
       "income": {
@@ -42,7 +43,8 @@
       "startBuilt": false,
       "cost": {
         "silver": 35,
-        "food": 0
+        "food": 0,
+        "materials": 6
       },
       "upkeep": 2,
       "income": {
@@ -69,7 +71,8 @@
       "startBuilt": false,
       "cost": {
         "silver": 45,
-        "food": 0
+        "food": 0,
+        "materials": 8
       },
       "upkeep": 2,
       "income": {
@@ -84,61 +87,61 @@
     {
       "id": "council",
       "name": "議事堂",
-      "description": "召集同門，分掌門務。可擴建至三級，每級提高行動力上限。",
-      "color": "#8B654E",
-      "size": [
-        5,
-        2.6,
-        4
-      ],
-      "unique": true,
-      "startBuilt": false,
-      "cost": {
-        "silver": 20,
-        "food": 0
-      },
-      "upkeep": 1,
-      "income": {
-        "silver": 0,
-        "food": 0,
-        "reputation": 0
-      },
-      "actions": [
-        "council",
-        "decree"
-      ],
-      "summary": "每月行動力上限 +1（最高三級 +3），解鎖【召集議事】【門派政令】",
-      "footprint": 3,
-      "scale": 0
-    },
-    {
-      "id": "hall",
-      "name": "祖師殿",
-      "description": "供奉開山祖師的牌位，門中大事都在香案前議定。偶有山民上香，添些香火錢。",
+      "description": "門派政務核心，門中大事皆於此堂議定。可升級至三級，每級提高行動力上限，亦為擴建山門之必要條件。",
       "color": "#AC6650",
       "size": [
         6,
         3.3,
         5.4
       ],
+      "unique": true,
+      "startBuilt": true,
       "cost": {
-        "silver": 60,
-        "food": 0
+        "silver": 40,
+        "food": 0,
+        "materials": 10
       },
-      "upkeep": 3,
+      "upkeep": 2,
       "income": {
-        "silver": 4,
+        "silver": 3,
         "food": 0,
         "reputation": 0
       },
-      "unique": true,
-      "startBuilt": true,
       "actions": [
         "council",
+        "decree",
         "recruit"
       ],
-      "summary": "每月銀兩 +4，解鎖【召集議事】【招收弟子】",
+      "summary": "門派核心主殿（可升至 3 級，每級行動力上限 +1，為擴建山門必要條件）；解鎖【召集議事】【門派政令】【招收弟子】",
       "footprint": 4,
+      "scale": 0
+    },
+    {
+      "id": "hall",
+      "name": "祖師殿",
+      "description": "供奉開山祖師牌位的清淨殿宇，香火綿延、昭示門派正統，可穩步提升門派聲望。",
+      "color": "#8B654E",
+      "size": [
+        3.4,
+        2.6,
+        3.2
+      ],
+      "cost": {
+        "silver": 24,
+        "food": 0,
+        "materials": 6
+      },
+      "upkeep": 1,
+      "income": {
+        "silver": 0,
+        "food": 0,
+        "reputation": 3
+      },
+      "unique": true,
+      "startBuilt": false,
+      "actions": [],
+      "summary": "每旬穩定提升門派聲望（月 +3），僅佔 1 格之聲望建築",
+      "footprint": 1,
       "scale": 0
     },
     {
@@ -211,7 +214,8 @@
       ],
       "cost": {
         "silver": 20,
-        "food": 0
+        "food": 0,
+        "materials": 4
       },
       "upkeep": 1,
       "income": {
@@ -270,7 +274,8 @@
       ],
       "cost": {
         "silver": 22,
-        "food": 0
+        "food": 0,
+        "materials": 4
       },
       "upkeep": 1,
       "income": {
@@ -300,7 +305,8 @@
       ],
       "cost": {
         "silver": 34,
-        "food": 0
+        "food": 0,
+        "materials": 8
       },
       "upkeep": 2,
       "income": {
@@ -330,7 +336,8 @@
       ],
       "cost": {
         "silver": 28,
-        "food": 0
+        "food": 0,
+        "materials": 4
       },
       "upkeep": 1,
       "income": {
@@ -341,17 +348,18 @@
       "unique": true,
       "startBuilt": false,
       "actions": [
+        "teahouse_trade",
         "gather_rumors"
       ],
-      "summary": "每月產出銀兩 +5，解鎖【江湖聽風】（探聽秘境奇遇線索與各派動向）",
+      "summary": "每旬產出銀兩 +2，解鎖【茶寮營生】（耗行動力賺銀兩）與【江湖聽風】",
       "footprint": 1,
       "scale": 0
     },
     {
       "id": "field",
       "name": "田地",
-      "description": "每月糧食 +6，可重複興建",
-      "summary": "每月糧食 +6，可重複興建",
+      "description": "每旬糧食 +2（可重複興建，可臨時派人耕作）",
+      "summary": "每旬糧食 +2（可重複興建，可臨時派人耕作）",
       "color": "#846D50",
       "size": [
         5.4,
@@ -376,8 +384,8 @@
     {
       "id": "vegetable",
       "name": "菜圃",
-      "description": "每月糧食 +3，可重複興建",
-      "summary": "每月糧食 +3，可重複興建",
+      "description": "每旬糧食 +1（可重複興建）",
+      "summary": "每旬糧食 +1（可重複興建）",
       "color": "#846D50",
       "size": [
         2.6,
@@ -402,8 +410,8 @@
     {
       "id": "logging",
       "name": "伐木場",
-      "description": "每月材料 +3，可重複興建",
-      "summary": "每月材料 +3，可重複興建",
+      "description": "每旬材料 +1（供營造、升級、擴建與鍛造，可重複興建）",
+      "summary": "每旬材料 +1（供營造、升級、擴建與鍛造，可重複興建）",
       "color": "#846D50",
       "size": [
         3.8,
@@ -428,8 +436,8 @@
     {
       "id": "mine",
       "name": "礦場",
-      "description": "每月材料 +5，可重複興建",
-      "summary": "每月材料 +5，可重複興建",
+      "description": "每旬材料 +2（供營造、升級、擴建與鍛造，可重複興建）",
+      "summary": "每旬材料 +2（供營造、升級、擴建與鍛造，可重複興建）",
       "color": "#846D50",
       "size": [
         4.3,
@@ -454,8 +462,8 @@
     {
       "id": "workshop",
       "name": "作坊",
-      "description": "每月銀兩 +4，可重複興建",
-      "summary": "每月銀兩 +4，可重複興建",
+      "description": "每旬銀兩 +1～2（可臨時經營賺銀，可重複興建）",
+      "summary": "每旬銀兩 +1～2（可臨時經營賺銀，可重複興建）",
       "color": "#846D50",
       "size": [
         3.5,
@@ -464,7 +472,8 @@
       ],
       "cost": {
         "silver": 9,
-        "food": 0
+        "food": 0,
+        "materials": 2
       },
       "income": {
         "silver": 4,
@@ -490,7 +499,8 @@
       ],
       "cost": {
         "silver": 48,
-        "food": 0
+        "food": 0,
+        "materials": 10
       },
       "income": {
         "silver": 9,
@@ -516,7 +526,8 @@
       ],
       "cost": {
         "silver": 56,
-        "food": 0
+        "food": 0,
+        "materials": 14
       },
       "income": {
         "silver": 0,

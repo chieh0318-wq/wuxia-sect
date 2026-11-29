@@ -222,6 +222,15 @@ namespace Wuxia
                     string id = index < snapshot.buildings.Length ? snapshot.buildings[index] : "";
                     state.Buildings[index] = data.Buildings.FirstOrDefault(building => building.id == id);
                 }
+                // v1129 seamless save migration: swap legacy central 祖師殿 ("hall") to 議事堂 ("council") if no council exists,
+                // and grant starter materials once for pre-materials saves so existing saves remain 100% playable.
+                if (state.Buildings.Length > 1 && state.Buildings[1]?.id == "hall" && !state.Buildings.Any(b => b?.id == "council"))
+                    state.Buildings[1] = data.Buildings.FirstOrDefault(b => b.id == "council") ?? state.Buildings[1];
+                if (state.Story.materials <= 0 && state.RouteFlag("materials_init") == 0)
+                {
+                    state.Story.materials = data.Start.materials > 0 ? data.Start.materials : 24;
+                    SetValue(ref state.Story.flags, "materials_init", 1, false);
+                }
                 state.RestoreAdviserIdentity();
                 state.Disciples.Clear();
                 state.Disciples.AddRange(snapshot.disciples.Select(CloneDisciple));

@@ -516,7 +516,7 @@ namespace Wuxia
             int capturedSlotForDemolish = slot;
             void AddDemolishOption()
             {
-                if (building == null || building.id == "hall" || capturedSlotForDemolish < 0) return;
+                if (building == null || building.id == "council" || capturedSlotForDemolish < 0) return;
                 actions.Add(("拆除建築（返還 50% 銀與建材）", "拆除此建築並清空地格，返還一半銀兩與建材", () =>
                 {
                     int[] cells = state.FootprintCells(capturedSlotForDemolish, building);
@@ -558,23 +558,31 @@ namespace Wuxia
             {
                 var action = state.Data.Actions.FirstOrDefault(entry => entry.id == id);
                 if (action != null)
-                    actions.Add(($"【臨時加派】{ActionLabel(action)}", ActionPreview(action), CanUseAp(action) ? () => RunAction(action) : null));
+                {
+                    bool runnable = CanUseAp(action) && state.CanPay(action.cost);
+                    actions.Add(($"【臨時加派】{ActionLabel(action)}", ActionPreview(action), runnable ? () => RunAction(action) : null));
+                }
             }
             if (building.id == "library")
                 actions.Add(("開啟門派傳承", $"已研習 {state.TechCount}／{GameState.TechTree.Length}：劍宗・外功・內功輕功・百工", ShowTechTree));
             int level = state.BuildingLevel(building.id);
-            if (building.id == "council" && level < 3)
+            if (GameState.IsUpgradeableBuilding(building.id) && level > 0 && level < 3)
             {
-                int silver = state.BuildSilver(18 * level);
-                bool mayUpgrade = state.ActionPoints >= 1 && state.Silver >= silver;
-                actions.Add(($"擴建　行動力 1／銀 {silver}", $"升為 {level + 1} 級：每月行動力上限再 +1", mayUpgrade ? () =>
+                var upCost = state.BuildingUpgradeCost(building.id);
+                bool mayUpgrade = state.ActionPoints >= 1 && state.CanPay(upCost);
+                string lack = state.ActionPoints < 1 ? "（行動力不足）"
+                    : state.Silver < upCost.silver ? "（銀兩不足）"
+                    : state.Materials < upCost.materials ? "（材料不足）" : "";
+                actions.Add(($"升級至 {level + 1} 級　行動力 1／銀 {upCost.silver}／材 {upCost.materials}{lack}",
+                    GameState.BuildingUpgradeSummary(building.id, level + 1), mayUpgrade ? () =>
                 {
-                    ui.ChooseAssignment(state, "擴建議事堂", "build", 1, party =>
+                    ui.ChooseAssignment(state, $"升級{building.name}", "build", 1, party =>
                     {
-                        state.UpgradeCouncil(party[0]);
+                        if (state.UpgradeBuilding(building.id, party[0]))
+                            ui.Message($"【{building.name}】已升至 {state.BuildingLevel(building.id)} 級！");
                         ui.Refresh(state);
                         ShowCommands();
-                        ShowBuilding(building);
+                        ShowBuilding(building, capturedSlotForDemolish);
                     });
                 } : null));
             }
@@ -691,51 +699,63 @@ namespace Wuxia
 
             choosingBuilding = true;
             buildAction = action;
-            // M6: pre-select the first available building and light the empty plots immediately.
-            buildChoice = state.Data.Buildings.FirstOrDefault(building => building.name == tutorial?.RecommendedBuilding && state.IsAvailable(building)) // v1126c PC3 #11
-                ?? state.Data.Buildings.FirstOrDefault(state.IsAvailable);
+            bool CanPickNow(BuildingData b) => state.IsAvailable(b) && (tutorial?.CanFund("build_any") == true || state.CanPay(BuildTotal(b)));
+            // M6 / v1129: pre-select only a building that is both available AND currently affordable.
+            buildChoice = state.Data.Buildings.FirstOrDefault(building => building.name == tutorial?.RecommendedBuilding && CanPickNow(building))
+                ?? state.Data.Buildings.FirstOrDefault(CanPickNow);
             ui.CloseBuilding();
             ui.CloseDialogue();
             string aid = TutorialBuildAid();
-            world.HighlightPlots(true);
+            world.HighlightPlots(buildChoice != null);
             ShowBuildMenu();
-            ui.Message(aid + (buildChoice == null ? "沒有可建的屋舍。" : $"已選【{buildChoice.name}】，點擊金框空地動工"));
+            ui.Message(aid + (buildChoice == null ? "目前銀兩或材料不足，尚無可直接興建的屋舍。" : $"已選【{buildChoice.name}】，點擊金框空地動工"));
         }
 
         private Cost BuildTotal(BuildingData building) => new Cost
         {
             silver = state.BuildSilver(building.cost.silver + buildAction.cost.silver),
-            food = building.cost.food + buildAction.cost.food
+            food = building.cost.food + buildAction.cost.food,
+            materials = building.cost.materials + buildAction.cost.materials
         };
 
-        /// <summary>Build menu: every available building as a card (cost, purpose / yield), the current pick marked 【已選】.</summary>
+        /// <summary>Build menu: every available &amp; affordable building as a card; unaffordable buildings are locked upfront.</summary>
         private void ShowBuildMenu()
         {
             var options = new List<(string, string, System.Action, bool)>
             {
                 ("‹ 返回指令", "取消建造，回到門派事務（右鍵亦可）", CancelBuild, false)
             };
-            options.Add(("擴建山門 ›", $"{GameState.Scales[state.SectScale].name}　用地 {state.LandUsed}／{state.LandCapacity}　材料 {state.Materials}",
+            options.Add(("擴建山門 ›", $"{GameState.Scales[state.SectScale].name}　議事堂 {state.BuildingLevel("council")} 級　用地 {state.LandUsed}／{state.LandCapacity}　材料 {state.Materials}",
                 ShowSectExpansion, false));
             foreach (var building in state.Data.Buildings.OrderByDescending(building => building.resource))
             {
                 var total = BuildTotal(building);
-                string cost = $"銀 {total.silver}" + (total.food > 0 ? $"・糧 {total.food}" : "") +
-                    (buildAction.apCost > 0 ? $"・行動力 {buildAction.apCost}" : ""); // v1125 #8: no 「行動力 0」
+                string cost = $"銀 {total.silver}" +
+                    (total.materials > 0 ? $"・材 {total.materials}" : "") +
+                    (total.food > 0 ? $"・糧 {total.food}" : "") +
+                    (buildAction.apCost > 0 ? $"・行動力 {buildAction.apCost}" : "");
                 bool picked = building == buildChoice;
                 string kind = building.resource ? "資源" : "特殊";
                 string plot = $"{kind}・占地 {GameState.Footprint(building)}・{building.size[0]:0.#} × {building.size[2]:0.#} 丈";
-                var available = state.IsAvailable(building);
-                string reason = available ? "" : building.scale > state.SectScale ? $"　須{GameState.Scales[building.scale].name}"
-                    : state.BuildingCount(building) >= state.BuildingLimit(building) ? "　已達棟數上限" : "　用地不足";
-                options.Add(($"{(picked ? "【已選】" : "")}{building.name}\n{cost}", $"{plot}{reason}\n{building.summary ?? building.description}", available ? (System.Action)(() =>
+                bool available = state.IsAvailable(building);
+                bool canAfford = tutorial?.CanFund("build_any") == true || state.CanPay(total);
+                bool selectable = available && canAfford;
+                string reason = !available
+                    ? (building.scale > state.SectScale ? $"　【須{GameState.Scales[building.scale].name}】"
+                        : state.BuildingCount(building) >= state.BuildingLimit(building) ? "　【已達棟數上限】" : "　【用地不足】")
+                    : !canAfford
+                        ? (state.Silver < total.silver ? $"　【銀不足（缺 {total.silver - state.Silver}）】"
+                            : state.Materials < total.materials ? $"　【材不足（缺 {total.materials - state.Materials}）】"
+                            : "　【糧不足】")
+                        : "";
+                options.Add(($"{(picked && selectable ? "【已選】" : "")}{building.name}\n{cost}", $"{plot}{reason}\n{building.summary ?? building.description}", selectable ? (System.Action)(() =>
                 {
                     buildChoice = building;
                     string aid = TutorialBuildAid();
                     world.HighlightPlots(true);
                     ShowBuildMenu();
                     ui.Message($"{aid}已選【{building.name}】，點擊金框空地動工");
-                }) : null, picked));
+                }) : null, picked && selectable));
             }
             ui.ShowCommands("建造", options);
             ui.MarkBlueprint(tutorial?.RecommendedBuilding); // v1126c PC3 #11
@@ -743,7 +763,7 @@ namespace Wuxia
 
         /// <summary>
         /// Tutorial softlock guard: while 「擴建院落」 (build_any) is pending, top AP up to the build cost and silver /
-        /// food up to the chosen building's price.
+        /// food / materials up to the chosen building's price.
         /// </summary>
         private string TutorialBuildAid()
         {
@@ -751,8 +771,13 @@ namespace Wuxia
                 return "";
             int ap = Mathf.Max(0, buildAction.apCost - state.ActionPoints);
             var total = buildChoice == null ? new Cost() : BuildTotal(buildChoice);
-            var grant = new Yield { silver = Mathf.Max(0, total.silver - state.Silver), food = Mathf.Max(0, total.food - state.Food) };
-            if (ap == 0 && grant.silver == 0 && grant.food == 0)
+            var grant = new Yield
+            {
+                silver = Mathf.Max(0, total.silver - state.Silver),
+                food = Mathf.Max(0, total.food - state.Food),
+                materials = Mathf.Max(0, total.materials - state.Materials)
+            };
+            if (ap == 0 && grant.silver == 0 && grant.food == 0 && grant.materials == 0)
                 return "";
             state.GrantAp(ap);
             state.Apply(grant);
@@ -1088,14 +1113,20 @@ namespace Wuxia
             if (action.type == "recruit")
                 return CanUseAp(action) ? $"{action.name}　›" : $"{action.name}　行動力不足";
             int silver = action.cost.silver;
-            string resources = silver == 0 && action.cost.food == 0 ? "" : $"\n{CostText(silver, action.cost.food)}";
-            string reason = CanUseAp(action) ? "" : "（行動力不足）";
+            string resources = silver == 0 && action.cost.food == 0 && action.cost.materials == 0 ? "" : $"\n{CostText(silver, action.cost.food, action.cost.materials)}";
+            string reason = !CanUseAp(action) ? "（行動力不足）" : (!state.CanPay(action.cost) ? "（資源不足）" : "");
             string ap = action.apCost > 0 ? $"　行動力 {action.apCost}" : "";
             return $"{action.name}{(opensPage ? "　›" : ap)}{reason}{resources}";
         }
 
-        private static string CostText(int silver, int food) =>
-            food == 0 ? $"銀\u00A0{silver}" : $"銀\u00A0{silver}／糧\u00A0{food}";
+        private static string CostText(int silver, int food, int materials = 0)
+        {
+            var parts = new List<string>();
+            if (silver > 0) parts.Add($"銀\u00A0{silver}");
+            if (food > 0) parts.Add($"糧\u00A0{food}");
+            if (materials > 0) parts.Add($"材\u00A0{materials}");
+            return string.Join("／", parts);
+        }
 
         internal static string Changes(Yield effect)
         {

@@ -28,7 +28,7 @@ namespace Wuxia
         internal (string source, int value)[] MonthlyResourceBreakdown(int resource, bool includePatron = true)
         {
             var rows = new List<(string, int)>();
-            var (silver, food, reputation, _, upkeep, service) = BuildingMonth();
+            var (silver, food, reputation, materials, upkeep, service) = BuildingMonth();
             int techSilver = silver, techFood = food;
             M6MonthIncome(ref techSilver, ref techFood, null);
             var (heldSilver, heldFood) = MonthlyHoldingIncome;
@@ -65,17 +65,25 @@ namespace Wuxia
             }
             if (resource == 2)
             {
+                int bMat = materials > 0 ? Mathf.Max(1, Mathf.RoundToInt(materials / 3f)) : 0;
+                rows.Add(("建築每旬產出", bMat));
+                int resMat = RegionalResources.Where(r => PlayerOwnsResource(r.id)).Sum(r => r.materialsPerXun);
+                Add("附屬資源點", resMat);
+                rows.Add(("用途：營造屋舍・升級建築・擴建山門・鍛造兵甲", 0));
+            }
+            if (resource == 3)
+            {
                 rows.Add(("建築產出", reputation));
                 Add("銀兩不足", Silver + MonthlyResourceBreakdown(0, false).Sum(row => row.value) < 0 ? -1 : 0);
                 Add("糧食不足", Food + MonthlyResourceBreakdown(1, false).Sum(row => row.value) < 0 ? -1 : 0);
             }
-            if (resource == 3)
+            if (resource == 4)
             {
                 rows.Add(("現有門人（含軍師）", Disciples.Count));
                 rows.Add(("弟子廂房總床位", Beds));
                 rows.Add(("尚餘空床位", Mathf.Max(0, Beds - Disciples.Count)));
             }
-            if (resource == 4)
+            if (resource == 5)
             {
                 rows.Add(("旬末重置當旬餘額", -ActionPoints));
                 rows.Add(("次旬行動力上限", ApMax));

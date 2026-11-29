@@ -4,6 +4,7 @@
   "month": 1,
   "silver": 64,
   "food": 42,
+  "materials": 24,
   "reputation": 5,
   "recruitCost": 12,
   "foodPerDisciple": 1,
@@ -16,7 +17,7 @@
     {
       "x": 0,
       "z": 10,
-      "buildingId": "hall"
+      "buildingId": "council"
     },
     {
       "x": 10,

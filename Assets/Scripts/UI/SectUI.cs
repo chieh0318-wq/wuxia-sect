@@ -26,7 +26,7 @@ namespace Wuxia
         private readonly Text sectScaleBadge;
         private readonly RawImage heroCrestPortrait;
         private readonly RawImage apArcRing;
-        private readonly Text[] resourceLabels = new Text[4];
+        private readonly Text[] resourceLabels = new Text[5];
         private RectTransform titleScreen;
         private readonly Text apDisplay;
         private readonly ApHud apHud;
@@ -114,26 +114,26 @@ namespace Wuxia
             date.font = UiKit.Font("Names", font);
             Anchor(date.rectTransform, new(0, 1), new(0, 1), new(126, -90), new(520, -54));
 
-            // ── Koei Shinsei Top-Center: Frameless Deep-Indigo Resource Strip ──
+            // ── Koei Shinsei Top-Center: Frameless Deep-Indigo Resource Strip (5 resources incl. Materials) ──
             var counters = Rect("門派資源", canvas);
-            Anchor(counters, new(0.5f, 1), new(0.5f, 1), new(-355, -80), new(355, -14));
+            Anchor(counters, new(0.5f, 1), new(0.5f, 1), new(-420, -80), new(420, -14));
             var countersBg = counters.gameObject.AddComponent<Image>();
             countersBg.color = KoeiUiKit.IndigoDeep;
             countersBg.raycastTarget = false;
             KoeiUiKit.AddKoeiCorners(counters, 14, 2f, KoeiUiKit.GoldAntique);
 
-            string[] icons = { "Silver", "Food", "Reputation", "Disciples" };
+            string[] icons = { "Silver", "Food", "Materials", "Reputation", "Disciples" };
             for (int index = 0; index < icons.Length; index++)
             {
                 var cell = Rect(icons[index], counters);
-                Anchor(cell, new(index * .25f, 0), new((index + 1) * .25f, 1), new(6, 6), new(-6, -6));
+                Anchor(cell, new(index * .20f, 0), new((index + 1) * .20f, 1), new(5, 6), new(-5, -6));
                 var cellHit = cell.gameObject.AddComponent<Image>();
                 cellHit.color = new Color(0.12f, 0.17f, 0.25f, 0.38f);
-                HudIcon(cell, icons[index], 10);
-                var value = Label(cell, "", 22, TextAnchor.MiddleLeft);
+                HudIcon(cell, icons[index], 8);
+                var value = Label(cell, "", 20, TextAnchor.MiddleLeft);
                 value.color = KoeiUiKit.Ivory;
                 value.font = UiKit.Font("Numbers", font);
-                Anchor(value.rectTransform, Vector2.zero, Vector2.one, new(52, 0), new(-6, 0));
+                Anchor(value.rectTransform, Vector2.zero, Vector2.one, new(48, 0), new(-4, 0));
                 resourceLabels[index] = value;
                 BindResourceBreakdown(cell, index);
             }
@@ -195,7 +195,7 @@ namespace Wuxia
             pipRow.childForceExpandWidth = pipRow.childForceExpandHeight = true;
             apHud.Initialize(apDisplay, sourceList, apTrack);
             targets["ap"] = ap;
-            BindResourceBreakdown(ap, 4);
+            BindResourceBreakdown(ap, 5);
 
             // ── Koei Shinsei Left Command Rail (floating translucent indigo) ──
             var commands = Panel("Commands", canvas, new Vector2(0, 1), new Vector2(0, 1),
@@ -296,6 +296,7 @@ namespace Wuxia
             {
                 "Silver" => "hud_silver",
                 "Food" => "hud_food",
+                "Materials" => "skill_construction",
                 "Reputation" => "hud_rep",
                 "Disciples" => "hud_disciple",
                 "Month" => "attr_luk",
@@ -339,8 +340,9 @@ namespace Wuxia
             resourceState = state;
             resourceLabels[0].text = $"銀兩 {state.Silver}";
             resourceLabels[1].text = $"糧食 {state.Food}";
-            resourceLabels[2].text = $"聲望 {state.Reputation}";
-            resourceLabels[3].text = $"門人 {state.Disciples.Count}";
+            resourceLabels[2].text = $"材料 {state.Materials}";
+            resourceLabels[3].text = $"聲望 {state.Reputation}";
+            resourceLabels[4].text = $"門人 {state.Disciples.Count}";
             if (questPanel != null) { questState = state; RefreshQuestPanel(); } // v1126 #8
         }
 

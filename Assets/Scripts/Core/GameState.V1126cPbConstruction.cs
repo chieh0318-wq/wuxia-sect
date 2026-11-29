@@ -232,10 +232,14 @@ namespace Wuxia
                 if (specialist == HeroId)
                     output *= 1f + SkillMastery.ProductionBonus(skillId, Protagonist.skills, Protagonist.skillLevels);
             }
+            float levelMult = 1f + Mathf.Max(0, BuildingLevel(building.id) - 1) * 0.25f;
+            output *= levelMult;
             float upkeep = building.upkeep;
             int age = ConstructionMonth - (record?.builtMonth ?? 1) + 1;
             int service = age > 0 && age % ServiceInterval == 0 ? Mathf.RoundToInt(upkeep) : 0;
-            return (building.income.silver * output, building.income.food * output, building.income.reputation * output,
+            float extraRep = building.id == "library" ? Mathf.Max(0, BuildingLevel("library") - 1) * 3f : 0f;
+            return (building.income.silver * output, building.income.food * output,
+                building.income.reputation * output + extraRep,
                 building.income.materials * output, upkeep, service);
         }
 

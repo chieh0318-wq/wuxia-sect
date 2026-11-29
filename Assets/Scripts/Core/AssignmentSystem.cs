@@ -135,7 +135,7 @@ namespace Wuxia
                 "treat" or "medicine" => ("medicine", "wit"),
                 "farming" or "feast" => ("farming", "con"),
                 "build" or "build_plot" or "gather_materials" => ("construction", "wit"),
-                "commerce" or "recruit" or "host" or "diplomacy" or "patronage" => ("commerce", "cha"),
+                "commerce" or "teahouse_trade" or "recruit" or "host" or "diplomacy" or "patronage" => ("commerce", "cha"),
                 "train" or "lecture" or "study" => ("teaching", "wit"),
                 "seclusion" => ("neigong", "qi"),
                 "gather_rumors" => ("commerce", "cha"),

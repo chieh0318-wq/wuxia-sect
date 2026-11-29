@@ -77,7 +77,7 @@ namespace Wuxia
         {
             var arr = new string[Buildings.Length];
             // Every stronghold starts with a core hall/headquarters + quarters + 2-3 characteristic structures
-            if (arr.Length > 1) arr[1] = "hall";
+            if (arr.Length > 1) arr[1] = "council";
             if (arr.Length > 3) arr[3] = "quarters";
             if (arr.Length > 4) arr[4] = "yard";
             if (arr.Length > 6) arr[6] = "field";
@@ -129,10 +129,10 @@ namespace Wuxia
             if (slot < 0 || slot >= Buildings.Length || Buildings[slot] == null)
                 return (false, 0, 0, "此處無可拆除建築。");
             var b = Buildings[slot];
-            if (b.id == "hall")
-                return (false, 0, 0, "祖師殿為山門根本，不可拆除。");
+            if (b.id == "council")
+                return (false, 0, 0, "議事堂為據點政務核心，不可拆除。");
             int refundSilver = Mathf.Max(2, Mathf.RoundToInt(b.cost.silver * 0.5f));
-            int refundMat = Mathf.Max(1, Mathf.RoundToInt(Footprint(b) * 2));
+            int refundMat = Mathf.Max(1, Mathf.RoundToInt(Mathf.Max(b.cost.materials, Footprint(b) * 2) * 0.5f));
             Buildings[slot] = null;
             // Remove any pending construction record at this slot
             if (Story.constructionPb != null)

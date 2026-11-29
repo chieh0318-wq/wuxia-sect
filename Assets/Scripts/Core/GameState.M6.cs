@@ -255,9 +255,9 @@ namespace Wuxia
                 mastered.Insight + Story.insightChance);
         }
 
-        /// <summary>Beds across all 弟子廂房 (sect.bedsPerQuarters each, plus 山門營造法式's bonus).</summary>
+        /// <summary>Beds across all 弟子廂房 (sect.bedsPerQuarters each + quarters upgrade level*2 + 山門營造法式's bonus).</summary>
         internal int Beds => Buildings.Count(building => building != null && building.actions.Contains("lodge")) *
-            (BalanceV1126c.Sect.bedsPerQuarters + Mathf.RoundToInt(TechValue("craft3", n => n.value2)));
+            (BalanceV1126c.Sect.bedsPerQuarters + Mathf.Max(0, BuildingLevel("quarters") - 1) * 2 + Mathf.RoundToInt(TechValue("craft3", n => n.value2)));
 
         /// <summary>Month-end extras: tech building income, the 奇門經商總策 boost, held strongholds, faster healing.</summary>
         private void M6MonthIncome(ref int silver, ref int food, MonthlyReport report)

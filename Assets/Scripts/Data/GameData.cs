@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Wuxia
 {
-    [Serializable] public class Cost { public int silver, food; }
+    [Serializable] public class Cost { public int silver, food, materials; }
     [Serializable] public class Yield { public int silver, food, reputation, materials; }
     [Serializable] public class BuildingData
     {
@@ -68,7 +68,7 @@ namespace Wuxia
     [Serializable] public class StartData
     {
         public string sectName;
-        public int year, month, silver, food, reputation, recruitCost, foodPerDisciple;
+        public int year, month, silver, food, materials, reputation, recruitCost, foodPerDisciple;
         public SlotData[] slots;
     }
 
@@ -140,7 +140,7 @@ namespace Wuxia
         public static GameData Load() => new GameData();
 
         private static bool HasText(string value) => !string.IsNullOrWhiteSpace(value);
-        private static bool ValidCost(Cost cost) => cost != null && cost.silver >= 0 && cost.food >= 0;
+        private static bool ValidCost(Cost cost) => cost != null && cost.silver >= 0 && cost.food >= 0 && cost.materials >= 0;
 
         private static bool ValidIds<T>(T[] items, Func<T, string> id) where T : class =>
             items != null && items.Length > 0 && items.All(item => item != null && HasText(id(item))) &&

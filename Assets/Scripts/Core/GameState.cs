@@ -85,22 +85,48 @@ namespace Wuxia
         internal int BuildingLevel(string id) => Buildings != null && Buildings.Any(building => building?.id == id)
             ? (Story.buildingLevels.FirstOrDefault(entry => entry.id == id)?.value ?? 1) : 0;
 
-        internal void UpgradeCouncil(string worker = HeroId)
+        internal static bool IsUpgradeableBuilding(string id) => id is "council" or "quarters" or "library" or "infirmary"
+            or "teahouse" or "workshop" or "smithy" or "field" or "mine" or "logging" or "kitchen" or "hall";
+
+        internal Cost BuildingUpgradeCost(string id)
         {
-            if (AssignmentSystem.Block(this, worker) != null) return;
-            int level = BuildingLevel("council");
-            if (level is <= 0 or >= 3)
-                return;
+            int level = System.Math.Max(1, BuildingLevel(id));
+            if (id == "council")
+                return new Cost { silver = BuildSilver(18 * level), materials = 8 * level };
+            return new Cost { silver = BuildSilver(14 * level), materials = 6 * level };
+        }
+
+        internal static string BuildingUpgradeSummary(string id, int nextLevel) => id switch
+        {
+            "council" => $"升為 {nextLevel} 級：每旬行動力上限 +1，並解鎖更高階段門派擴張條件",
+            "quarters" => $"升為 {nextLevel} 級：每座弟子廂房床位再 +2",
+            "library" => $"升為 {nextLevel} 級：藏經閣每旬額外聲望 +1，門派底蘊更深",
+            "infirmary" => $"升為 {nextLevel} 級：藥廬產出 +25%，療傷照護更見起色",
+            "hall" => $"升為 {nextLevel} 級：祖師殿香火更盛，聲望產出 +25%",
+            _ => $"升為 {nextLevel} 級：此建築每旬產出 +25%"
+        };
+
+        internal bool UpgradeBuilding(string id, string worker = HeroId)
+        {
+            if (!IsUpgradeableBuilding(id) || AssignmentSystem.Block(this, worker) != null) return false;
+            int level = BuildingLevel(id);
+            if (level is <= 0 or >= 3) return false;
             float quality = AssignmentSystem.Predict(this, "build", worker).Quality;
-            int silver = UnityEngine.Mathf.CeilToInt(BuildSilver(18 * level) / System.Math.Max(1, quality));
-            var cost = new Cost { silver = silver };
-            if (!CanPay(cost) || !TrySpendAp(1, "council_upgrade"))
-                return;
+            var baseCost = BuildingUpgradeCost(id);
+            var cost = new Cost
+            {
+                silver = UnityEngine.Mathf.CeilToInt(baseCost.silver / System.Math.Max(1, quality)),
+                materials = baseCost.materials
+            };
+            if (!CanPay(cost) || !TrySpendAp(1, "upgrade_" + id)) return false;
             Pay(cost);
-            SetValue(ref Story.buildingLevels, "council", level + 1, false);
+            SetValue(ref Story.buildingLevels, id, level + 1, false);
             AssignmentSystem.Commit(this, new[] { worker }, "build");
             AssignmentSystem.Credit(this, worker, 2);
+            return true;
         }
+
+        internal void UpgradeCouncil(string worker = HeroId) => UpgradeBuilding("council", worker);
 
         internal void ToggleDelegate(DiscipleData disciple)
         {
@@ -131,6 +157,7 @@ namespace Wuxia
             Silver = data.Start.silver;
             Food = data.Start.food;
             Reputation = data.Start.reputation;
+            Story.materials = data.Start.materials > 0 ? data.Start.materials : 24;
             // Creation base: the sect's sword line starts C / B, every other line D / C; picks then stack on top.
             Protagonist.lines = RankSystem.ProtagonistSeed();
             Disciples = data.Disciples.Where(d => d.startInSect).Select(CloneDisciple).ToList();
@@ -157,12 +184,13 @@ namespace Wuxia
         public bool IsAvailable(BuildingData building) => building != null && building.scale <= SectScale &&
             LandUsed + Footprint(building) <= LandCapacity && BuildingCount(building) < BuildingLimit(building);
         public bool CanPay(Cost cost, int extraSilver = 0) =>
-            Silver >= cost.silver && Silver - cost.silver >= extraSilver && Food >= cost.food;
+            Silver >= cost.silver && Silver - cost.silver >= extraSilver && Food >= cost.food && Story.materials >= cost.materials;
 
         public void Pay(Cost cost, int extraSilver = 0)
         {
             Silver -= cost.silver + extraSilver;
             Food -= cost.food;
+            Story.materials = System.Math.Max(0, Story.materials - cost.materials);
         }
 
         public void Apply(Yield effect)

@@ -173,13 +173,14 @@
     {
       "id": "forge_gear",
       "name": "鍛造兵甲",
-      "description": "開爐鍛打，為主角打造一件兵器或護具。",
-      "summary": "隨機打造武器／護腕／飾品／冠帽／衣袍／履靴，自動裝備或存入門派裝備庫",
+      "description": "開爐鍛打，消耗銀兩與材料為主角打造一件兵器或護具。",
+      "summary": "消耗材料隨機打造武器／護腕／飾品／冠帽／衣袍／履靴，自動裝備或存入門派裝備庫",
       "type": "generic",
       "apCost": 1,
       "cost": {
         "silver": 8,
-        "food": 0
+        "food": 0,
+        "materials": 3
       },
       "effect": {
         "silver": 0,
@@ -281,6 +282,21 @@
       },
       "effect": {
         "silver": 5
+      }
+    },
+    {
+      "id": "teahouse_trade",
+      "name": "茶寮營生",
+      "description": "派人照料山門茶寮、招攬崤函道往來客商，即時賺取銀兩。",
+      "summary": "消耗 1 行動力照料茶寮招攬茶客，立即賺取銀兩（依商賈能力加成）",
+      "type": "generic",
+      "apCost": 1,
+      "cost": {
+        "silver": 0,
+        "food": 0
+      },
+      "effect": {
+        "silver": 6
       }
     }
   ]

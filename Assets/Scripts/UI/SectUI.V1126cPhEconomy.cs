@@ -9,10 +9,10 @@ namespace Wuxia
     public sealed partial class SectUI
     {
         private GameState resourceState;
-        private readonly RectTransform[] resourceCells = new RectTransform[5];
+        private readonly RectTransform[] resourceCells = new RectTransform[6];
         private RectTransform resourceTooltip;
         private Text resourceTooltipTitle, resourceTooltipBody;
-        private static readonly string[] MonthlyResourceLabels = { "銀兩", "糧食", "聲望", "門人", "行動力" };
+        private static readonly string[] MonthlyResourceLabels = { "銀兩", "糧食", "材料", "聲望", "門人", "行動力" };
 
         private void BindResourceBreakdown(RectTransform cell, int index)
         {
@@ -21,10 +21,10 @@ namespace Wuxia
                 resourceCells[index] = cell;
             if (cell.TryGetComponent<Graphic>(out var graphic))
                 graphic.raycastTarget = true;
-            if (index == 4 && cell.TryGetComponent<ApHud>(out var hud))
+            if (index == 5 && cell.TryGetComponent<ApHud>(out var hud))
             {
                 hud.UseExternalBreakdown = true;
-                hud.Inspected += () => ShowResourceBreakdown(4);
+                hud.Inspected += () => ShowResourceBreakdown(5);
                 hud.Exited += HideResourceBreakdown;
                 return;
             }
@@ -49,7 +49,7 @@ namespace Wuxia
             var rows = resourceState.MonthlyResourceBreakdown(index);
             var lines = new List<string> { $"預估淨變動　{rows.Sum(row => row.value):+0;-0;0}" };
             lines.AddRange(rows.Select(row => $"{row.source}　{row.value:+0;-0;0}"));
-            if (index == 4 && !string.IsNullOrWhiteSpace(resourceState.ApDescription))
+            if (index == 5 && !string.IsNullOrWhiteSpace(resourceState.ApDescription))
             {
                 lines.Add("");
                 lines.Add("每旬行動力來源");

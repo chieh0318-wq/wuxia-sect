@@ -9,6 +9,8 @@ namespace Wuxia
         private Text label, sourceList;
         private RectTransform pips;
         internal event System.Action Inspected;
+        internal event System.Action Exited;
+        internal bool UseExternalBreakdown;
         private float pulseStart = -1;
         private int current = -1;
 
@@ -57,10 +59,23 @@ namespace Wuxia
 
         public void OnPointerEnter(PointerEventData eventData)
         {
-            sourceList.transform.parent.gameObject.SetActive(true);
+            if (!UseExternalBreakdown && sourceList != null)
+                sourceList.transform.parent.gameObject.SetActive(true);
             Inspected?.Invoke();
         }
 
-        public void OnPointerExit(PointerEventData eventData) => sourceList.transform.parent.gameObject.SetActive(false);
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            if (!UseExternalBreakdown && sourceList != null)
+                sourceList.transform.parent.gameObject.SetActive(false);
+            Exited?.Invoke();
+        }
+
+        private void OnDisable()
+        {
+            if (!UseExternalBreakdown && sourceList != null)
+                sourceList.transform.parent.gameObject.SetActive(false);
+            Exited?.Invoke();
+        }
     }
 }

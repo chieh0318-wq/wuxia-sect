@@ -1,0 +1,252 @@
+{
+  "heroMaxTalents": 8,
+  "discipleMaxTalents": 5,
+  "commonLearn": [
+    {
+      "talentId": "trade_skill",
+      "skillId": "commerce", "minRank": "B",
+      "activity": "commerce", "minCount": 5,
+      "hint": "經商達 B 階，且經商／招賢歷練滿 5 次",
+      "quote": "銀貨往來久了，市井門道與人心冷暖自能一眼看穿。"
+    },
+    {
+      "talentId": "handy_builder",
+      "skillId": "construction", "minRank": "B",
+      "activity": "construction", "minCount": 3,
+      "hint": "營造達 B 階，且督造歷練滿 3 次",
+      "quote": "幾番親手起屋架樑，榫卯尺度已在掌中了然於胸。"
+    },
+    {
+      "talentId": "inspect_iron",
+      "skillId": "forging", "minRank": "C",
+      "activity": "forging", "minCount": 3,
+      "hint": "鍛造達 C 階，且鍛造歷練滿 3 次",
+      "quote": "看過千百回爐火青紅，如今單憑敲擊聲便能辨出鐵料良莠。"
+    },
+    {
+      "talentId": "pure_forge",
+      "skillId": "forging", "minRank": "B",
+      "activity": "forging", "minCount": 6,
+      "hint": "鍛造達 B 階，且鍛造歷練滿 6 次",
+      "quote": "百煉方成鋼，這回淬火之候終是拿捏得恰到好處。"
+    },
+    {
+      "talentId": "read_harvest",
+      "skillId": "farming", "minRank": "B",
+      "activity": "farming", "minCount": 5,
+      "hint": "耕作達 B 階，且農務歷練滿 5 次",
+      "quote": "觀雲色、捻土氣，來年收成豐歉已在心頭有數。"
+    },
+    {
+      "talentId": "patient_teacher",
+      "skillId": "teaching", "minRank": "B",
+      "activity": "teaching", "minCount": 5,
+      "hint": "教導達 B 階，且傳授／演武歷練滿 5 次",
+      "quote": "因材施教、點破迷津，看著同門長進自己也多了一層領悟。"
+    },
+    {
+      "talentId": "sure_promise",
+      "attrKey": "cha", "minAttr": 13,
+      "activity": "diplomacy", "minCount": 4,
+      "hint": "魅力達 13，且外交／說項歷練滿 4 次",
+      "quote": "江湖走動講究一諾千金，言出必行方能教各方折服。"
+    },
+    {
+      "talentId": "iron_shirt",
+      "attrKey": "con", "minAttr": 13,
+      "activity": "combat", "minCount": 6,
+      "hint": "根骨達 13，且修練／實戰歷練滿 6 次",
+      "quote": "日復一日抗擊打磨，筋骨皮膜漸如鐵石般堅韌。"
+    },
+    {
+      "talentId": "stone_body",
+      "attrKey": "con", "minAttr": 14,
+      "activity": "combat", "minCount": 8,
+      "hint": "根骨達 14，且修練／實戰歷練滿 8 次",
+      "quote": "站樁如松、氣血渾厚，尋常拳腳已難撼動分毫。"
+    },
+    {
+      "talentId": "broad_qi",
+      "skillId": "neigong", "minRank": "B",
+      "activity": "combat", "minCount": 6,
+      "hint": "內功達 B 階，且修練／實戰歷練滿 6 次",
+      "quote": "丹田吐納日久，真氣綿長如深淵流水、生生不息。"
+    },
+    {
+      "talentId": "swift_feet",
+      "skillId": "qinggong", "minRank": "C",
+      "activity": "travel", "minCount": 4,
+      "hint": "輕功達 C 階，且探險／外派歷練滿 4 次",
+      "quote": "山道奔走慣了，起落騰挪間自然快人半步。"
+    },
+    {
+      "talentId": "wind_speed",
+      "skillId": "qinggong", "minRank": "B",
+      "activity": "travel", "minCount": 7,
+      "hint": "輕功達 B 階，且探險／外派歷練滿 7 次",
+      "quote": "身形起落如風掠林梢，未等對手抬手我已搶占先機。"
+    },
+    {
+      "talentId": "keen_eye",
+      "skillId": "any_combat", "minRank": "B",
+      "activity": "combat", "minCount": 6,
+      "hint": "任一戰鬥武學達 B 階，且修練／實戰滿 6 次",
+      "quote": "對敵拆招多了，對手肩肘微動便知其破綻所在。"
+    },
+    {
+      "talentId": "side_step",
+      "attrKey": "agi", "minAttr": 14,
+      "activity": "combat", "minCount": 6,
+      "hint": "身法達 14，且修練／實戰歷練滿 6 次",
+      "quote": "臨陣不慌，側身半寸便能卸去來鋒。"
+    },
+    {
+      "talentId": "needle_gap",
+      "skillId": "any_combat", "minRank": "A",
+      "activity": "combat", "minCount": 9,
+      "hint": "任一戰鬥武學達 A 階，且修練／實戰滿 9 次",
+      "quote": "於電光石火間直取要害，一招見血方為上乘。"
+    },
+    {
+      "talentId": "brute_force",
+      "attrKey": "str", "minAttr": 13,
+      "activity": "combat", "minCount": 5,
+      "hint": "武力達 13，且修練／實戰歷練滿 5 次",
+      "quote": "揮兵舉石久成習慣，臂力沉重更勝往昔。"
+    },
+    {
+      "talentId": "heavy_force",
+      "attrKey": "str", "minAttr": 15,
+      "activity": "combat", "minCount": 9,
+      "hint": "武力達 15，且修練／實戰歷練滿 9 次",
+      "quote": "氣貫雙臂、勢大力沉，每一擊皆有開碑裂石之威。"
+    },
+    {
+      "talentId": "weighted_strike",
+      "skillId": "any_combat", "minRank": "B",
+      "activity": "combat", "minCount": 5,
+      "hint": "任一戰鬥武學達 B 階，且修練／實戰滿 5 次",
+      "quote": "沉肩墜肘、發力於腰，尋常平招亦能打出重手。"
+    }
+  ],
+  "rareInsight": [
+    {
+      "talentId": "diamond_body",
+      "minWit": 13, "minLuk": 12, "minCombatRank": "A+",
+      "chancePct": 10,
+      "quote": "生死一線間橫練氣機貫通，筋骨宛若金剛不壞！"
+    },
+    {
+      "talentId": "perfect_recall",
+      "minWit": 15, "minLuk": 10, "minCombatRank": "A",
+      "chancePct": 11,
+      "quote": "翻閱古卷忽覺靈台豁然開朗，過目之招皆歷歷在目！"
+    },
+    {
+      "talentId": "travel_light",
+      "minWit": 12, "minLuk": 13, "minCombatRank": "B",
+      "chancePct": 12,
+      "quote": "翻山越嶺如履平地，行旅之間竟悟出縮地成寸的步韻！"
+    }
+  ],
+  "upgrades": [
+    {
+      "fromId": "inspect_iron", "toId": "pure_forge",
+      "skillId": "forging", "minRank": "B", "activity": "forging", "minCount": 5,
+      "hint": "鍛造達 B 階、鍛造歷練滿 5 次",
+      "quote": "由相鐵辨材步入爐火純青，鍛造火候已臻化境！"
+    },
+    {
+      "fromId": "swift_feet", "toId": "wind_speed",
+      "skillId": "qinggong", "minRank": "B", "activity": "travel", "minCount": 6,
+      "hint": "輕功達 B 階、探險／外派歷練滿 6 次",
+      "quote": "足下生風，昔日捷足之勢已化作迅捷如風！"
+    },
+    {
+      "fromId": "brute_force", "toId": "heavy_force",
+      "attrKey": "str", "minAttr": 15, "activity": "combat", "minCount": 8,
+      "hint": "武力達 15、修練／實戰滿 8 次",
+      "quote": "蠻力歸於勁道，化作勢大力沉的真正剛猛！"
+    },
+    {
+      "fromId": "iron_shirt", "toId": "diamond_body",
+      "attrKey": "con", "minAttr": 16, "skillId": "any_combat", "minRank": "A+", "activity": "combat", "minCount": 12,
+      "hint": "根骨達 16、任一武學達 A+、實戰修練滿 12 次",
+      "quote": "鐵布衫底子歷經千錘百鍊，終成金剛不壞之軀！"
+    },
+    {
+      "fromId": "jianxin", "toId": "jianchi",
+      "skillId": "sword", "minRank": "A", "activity": "combat", "minCount": 10,
+      "hint": "劍法達 A 階、修練／實戰滿 10 次",
+      "quote": "劍心初萌化作人劍合一，至此方知何謂劍癡！"
+    },
+    {
+      "fromId": "daoke", "toId": "daohun",
+      "skillId": "blade", "minRank": "A", "activity": "combat", "minCount": 10,
+      "hint": "刀法達 A 階、修練／實戰滿 10 次",
+      "quote": "橫刀在手殺氣自生，刀意凝鍊已成刀魂！"
+    },
+    {
+      "fromId": "quanjiao", "toId": "tiezhang",
+      "skillId": "fist", "minRank": "A", "activity": "combat", "minCount": 10,
+      "hint": "拳掌達 A 階、修練／實戰滿 10 次",
+      "quote": "拳風剛烈、掌力沉雄，雙掌已煉成鐵掌之威！"
+    },
+    {
+      "fromId": "qiangbang", "toId": "bawang",
+      "skillId": "polearm", "minRank": "A", "activity": "combat", "minCount": 10,
+      "hint": "槍棍達 A 階、修練／實戰滿 10 次",
+      "quote": "大槍如龍破陣無雙，丈八之勇響徹江湖！"
+    },
+    {
+      "fromId": "lieyan", "toId": "feizhen",
+      "skillId": "hidden", "minRank": "A", "activity": "combat", "minCount": 10,
+      "hint": "暗器達 A 階、修練／實戰滿 10 次",
+      "quote": "百步穿楊、指尖飛針，暗器手法已登神手之境！"
+    },
+    {
+      "fromId": "qingling", "toId": "lingxu",
+      "skillId": "qinggong", "minRank": "A", "activity": "travel", "minCount": 8,
+      "hint": "輕功達 A 階、探險／外派歷練滿 8 次",
+      "quote": "踏雪無痕、御風凌虛，身法已超脫凡俗！"
+    },
+    {
+      "fromId": "tuna", "toId": "lingtai",
+      "skillId": "neigong", "minRank": "A", "activity": "combat", "minCount": 10,
+      "hint": "內功達 A 階、修練／實戰滿 10 次",
+      "quote": "周天圓融、萬念俱寂，丹田終臻靈台清明之境！"
+    }
+  ],
+  "cleanseNegative": [
+    {
+      "flawId": "jiushang",
+      "attrKey": "con", "minAttr": 13, "activity": "combat", "minCount": 4,
+      "hint": "根骨達 13 且調養／修練滿 4 次",
+      "quote": "長年調息養傷、強健筋骨，昔日舊傷暗疾終得痊癒！"
+    },
+    {
+      "flawId": "dunwu",
+      "skillId": "any_combat", "minRank": "A",
+      "hint": "任一戰鬥武學修至 A 階",
+      "quote": "勤能補拙、水滴石穿，多年苦練終破駑鈍之障！"
+    },
+    {
+      "flawId": "kouzhuo",
+      "attrKey": "cha", "minAttr": 13, "activity": "diplomacy", "minCount": 3,
+      "hint": "魅力達 13 或外交歷練滿 3 次",
+      "quote": "歷經諸多江湖折衝，如今言談舉止已從容有度！"
+    },
+    {
+      "flawId": "choujia",
+      "minReputation": 45,
+      "hint": "門派聲望達 45（或化解太行宿怨）",
+      "quote": "山門聲威日隆、恩怨漸清，昔日仇家已不敢再輕易犯境！"
+    },
+    {
+      "flawId": "jiatu",
+      "minSilver": 250,
+      "hint": "門派銀兩累積達 250",
+      "quote": "庫藏豐盈、生計無虞，早年家徒四壁的窘境已成過往！"
+    }
+  ]
+}

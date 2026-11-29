@@ -244,6 +244,7 @@ namespace Wuxia
             string breakthrough = CheckMartialPath(true);
             if (!string.IsNullOrEmpty(breakthrough))
                 report.Lines.Add(breakthrough);
+            EvaluateTalentGrowth(report);
             RecoverInjuries();
             AdvanceDispatches(report);
             EvaluateQuestlines();

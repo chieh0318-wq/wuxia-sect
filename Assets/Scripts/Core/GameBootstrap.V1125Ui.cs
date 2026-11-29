@@ -284,7 +284,11 @@ namespace Wuxia
             int pills = LegacySystem.GetInventory(state.Story, "item_jinchuang") + LegacySystem.GetInventory(state.Story, "item_jiuzhuan");
             int arts = hero.arts?.Length ?? 0;
             ui.AddModalAction($"秘笈與丹藥　›\n秘笈 {arts}・丹藥 {pills}", ShowManuals, first: true);
-            ui.FitModalButtons(1300);
+            int ownedCount = state.OwnedTalentsOf(GameState.HeroId).Length;
+            bool hasPending = !string.IsNullOrEmpty(state.PendingHeroTalentId);
+            ui.AddModalAction(hasPending ? $"天賦修行　›\n【新悟待替換】" : $"天賦修行　›\n已握 {ownedCount}／{GameState.TalentGrowth.heroMaxTalents}",
+                () => ui.ShowTalentGrowth(state, ShowProtagonist), first: true);
+            ui.FitModalButtons(1380);
         }
 
         private void ShowArmoury()
@@ -480,5 +484,38 @@ namespace Wuxia
         }
 
         private int RankWeight(DiscipleData member) => AssignmentSystem.Grade(state, member.id);
+
+        private bool SaveFromSystem()
+        {
+            if (state == null) return false;
+            bool saved = state.Save();
+            ui.Message(saved ? $"已儲存進度（{state.Date}）" : "儲存失敗");
+            return saved;
+        }
+
+        private void LoadSavedGame(Action onFailure)
+        {
+            GameState saved = GameState.LoadSave(data);
+            if (saved == null)
+            {
+                ui.ShowModal("讀取存檔", new[] { "存檔已損毀或版本不符，無法讀取。" }, closed: onFailure);
+                return;
+            }
+            if (choosingBuilding) CancelBuild();
+            openBuilding = null;
+            selectedCourtyardPerson = null;
+            campaignOpen = false;
+            candidates = null;
+            expeditionParty = null;
+            tutorial = null;
+            if (map != null && map.IsOpen) map.Close();
+            ui.CloseStoryBeat();
+            ui.CloseDialogue();
+            ui.CloseBuilding();
+            ui.CloseTalk(false);
+            ui.CloseQuestBook();
+            ui.CloseModal(force: true);
+            EnterCourtyard(saved, false);
+        }
     }
 }

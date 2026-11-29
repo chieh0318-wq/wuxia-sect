@@ -766,11 +766,15 @@ namespace Wuxia
         public void ShowModal(string title, IEnumerable<string> lines,
             IEnumerable<(string label, Action run)> buttons = null, bool dismissible = true, Action closed = null)
         {
+            HideResourceBreakdown();
+            HideAttributeTip();
             CloseTalk(false); // v1125 #4: a page never opens under a lingering portrait talk
             ResetCreationLayout();
             UiKit.Skin(modalCard.GetComponent<Image>(), "Xuan");
-            Anchor(modalButtons, Vector2.zero, Vector2.right, new Vector2(30, 22), new Vector2(-30, 72)); // v1125 #1
-            modalButtons.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(); // v1126c PF: undo the pinned 繼續 gap
+            Anchor(modalButtons, Vector2.zero, Vector2.right, new(30, 22), new(-30, 72)); // v1125 #1
+            var actionsLayout = modalButtons.GetComponent<HorizontalLayoutGroup>();
+            actionsLayout.enabled = true;
+            actionsLayout.padding = new RectOffset(); // v1126c PF: undo the pinned 繼續 gap
             Clear(modalList);
             foreach (Transform child in modalButtons)
             {
@@ -942,6 +946,8 @@ namespace Wuxia
         private void CloseModalFromMenu() => CloseModal();
 
         internal Action ReturnToTitleFromSystem;
+        internal Func<bool> SaveFromSystem;
+        internal Action LoadFromSystem;
 
         internal void ShowSystemMenu() => ShowAudioOptions(true);
 
@@ -953,20 +959,51 @@ namespace Wuxia
                 ? new (string, Action)[]
                 {
                     ("繼續遊戲", CloseModalFromMenu),
+                    ("儲存遊戲", () => SaveFromSystem?.Invoke()),
+                    ("讀取存檔", () => ConfirmLoadSave(ShowSystemMenu)),
                     ("門派志向 ›", GoalsFromSystem),
                     ("回到主選單", () => ConfirmReturnToTitle(ShowSystemMenu)),
                     ("退出遊戲", () => ConfirmExit(ShowSystemMenu))
                 }
                 : null);
             Anchor(modalCard, Vector2.one * .5f, Vector2.one * .5f,
-                system ? new(-410, -234) : new(-352, -234), system ? new(410, 234) : new(352, 234));
-            Anchor((RectTransform)modalList.parent, Vector2.zero, Vector2.one, new(30, 82), new(-30, -26));
+                system ? new(-410, -264) : new(-352, -234), system ? new(410, 264) : new(352, 234));
+            Anchor((RectTransform)modalList.parent, Vector2.zero, Vector2.one,
+                new(30, system ? 146 : 82), new(-30, -26));
             if (system)
             {
                 AddLine(modalList, "音量", 24);
+                Anchor(modalButtons, Vector2.zero, Vector2.right, new(30, 22), new(-30, 134));
+                modalButtons.GetComponent<HorizontalLayoutGroup>().enabled = false;
+                Button loadButton = null;
+                var buttons = new List<RectTransform>();
                 foreach (Transform action in modalButtons)
-                    if (action.gameObject.activeSelf && action.name is "繼續遊戲" or "回到主選單")
+                {
+                    if (!action.gameObject.activeSelf) continue;
+                    buttons.Add((RectTransform)action);
+                    if (action.name is "繼續遊戲" or "回到主選單")
                         UiKit.Skin(action.GetComponent<Image>(), "Wood");
+                    if (action.name == "讀取存檔")
+                    {
+                        loadButton = action.GetComponent<Button>();
+                        if (loadButton != null) loadButton.interactable = GameState.HasSave;
+                    }
+                }
+                for (int i = 0; i < buttons.Count; i++)
+                {
+                    int col = i % 3, row = i / 3;
+                    Anchor(buttons[i], new(col / 3f, row == 0 ? 0.54f : 0f), new((col + 1) / 3f, row == 0 ? 1f : 0.46f),
+                        new(col == 0 ? 0 : 8, 0), new(col == 2 ? 0 : -8, 0));
+                }
+                if (buttons.Count >= 2)
+                {
+                    var saveBtn = buttons[1].GetComponent<Button>();
+                    if (saveBtn != null)
+                        saveBtn.onClick.AddListener(() =>
+                        {
+                            if (loadButton != null) loadButton.interactable = GameState.HasSave;
+                        });
+                }
             }
             AddVolume("主音量", GameAudioPrefs.MasterVolume, value => GameAudioPrefs.Master = value);
             AddVolume("音樂", GameAudioPrefs.Music, value => GameAudioPrefs.Music = value);
@@ -1040,6 +1077,24 @@ namespace Wuxia
                 if (action.gameObject.activeSelf && action.name == "取消") UiKit.Skin(action.GetComponent<Image>(), "Wood");
         }
 
+        internal void ConfirmLoadSave(Action cancel)
+        {
+            ShowModal("讀取存檔", new[] { "未儲存的進度將遺失，確定讀取？" },
+                new (string, Action)[]
+                {
+                    ("取消", CloseModalFromMenu),
+                    ("確認讀取", () =>
+                    {
+                        modalClosed = null;
+                        CloseModal(force: true);
+                        LoadFromSystem?.Invoke();
+                    })
+                }, closed: cancel);
+            Anchor(modalCard, Vector2.one * .5f, Vector2.one * .5f, new(-338, -146), new(338, 146));
+            foreach (Transform action in modalButtons)
+                if (action.gameObject.activeSelf && action.name == "取消") UiKit.Skin(action.GetComponent<Image>(), "Wood");
+        }
+
         internal bool ActivateMenuAction(string label)
         {
             foreach (Transform action in modalButtons)
@@ -1076,6 +1131,7 @@ namespace Wuxia
         {
             if (ModalOpen && !modalDismissible && !force)
                 return;
+            HideResourceBreakdown();
             HideAttributeTip();
             modal.gameObject.SetActive(false);
             var callback = modalClosed;

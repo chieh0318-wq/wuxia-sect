@@ -89,7 +89,11 @@ namespace Wuxia
                     record.used = 0;
                 }
                 record.used++;
-                if (action != null) state.PracticeWork(id, Relevance(action).Skill);
+                if (action != null)
+                {
+                    state.PracticeWork(id, Relevance(action).Skill);
+                    state.RecordTalentActivity(id, action);
+                }
             }
             return true;
         }
@@ -142,6 +146,58 @@ namespace Wuxia
                 _ => (null, "wit")
             };
 
+        internal readonly struct QualityBreakdown
+        {
+            internal readonly string SkillId, SkillLabel, AttrName, TalentKey;
+            internal readonly int SkillRank, AttrValue, AttrBasis;
+            internal readonly float BaseQuality, SkillBonus, AttrBonus, Unclamped, ClampedBase, TalentPct, TalentDelta, TotalQuality;
+
+            internal QualityBreakdown(string skillId, string skillLabel, int skillRank, string attrName, int attrValue, int attrBasis,
+                float baseQuality, float skillBonus, float attrBonus, float unclamped, float clampedBase,
+                string talentKey, float talentPct, float talentDelta, float totalQuality)
+            {
+                SkillId = skillId;
+                SkillLabel = skillLabel;
+                SkillRank = skillRank;
+                AttrName = attrName;
+                AttrValue = attrValue;
+                AttrBasis = attrBasis;
+                BaseQuality = baseQuality;
+                SkillBonus = skillBonus;
+                AttrBonus = attrBonus;
+                Unclamped = unclamped;
+                ClampedBase = clampedBase;
+                TalentKey = talentKey;
+                TalentPct = talentPct;
+                TalentDelta = talentDelta;
+                TotalQuality = totalQuality;
+            }
+        }
+
+        internal static string TalentKeyFor(string actionId, string skill) =>
+            actionId is "diplomacy" or "patronage" ? "diplomacy" : skill == "forging" ? "forge" : skill;
+
+        internal static QualityBreakdown PredictBreakdown(GameState state, string actionId, string id)
+        {
+            var (skill, attribute) = Relevance(actionId);
+            int rank = skill == null ? RankSystem.Index("D") : Skill(state, id, skill);
+            int value = attribute == "cha" ? Eloquence(state, id) : Attribute(state, id, attribute);
+            int basis = attribute == "cha" ? 15 : 10;
+            float baseQ = 0.85f;
+            float skillBonus = 0.09f * rank;
+            float attrBonus = (value - basis) * AttributeSystem.CraftPerPoint;
+            float unclamped = baseQ + skillBonus + attrBonus;
+            float clamped = AttributeSystem.WorkQuality(rank, value, basis);
+            string talentKey = TalentKeyFor(actionId, skill);
+            float talentPct = talentKey == null ? 0f : state.TalentValue(id, talentKey, 20);
+            float total = clamped * (1f + talentPct / 100f);
+            string skillLabel = skill == null ? $"基礎（{RankSystem.At(rank)}）" : $"{EffectText.LineName(skill)} {RankSystem.At(rank)}";
+            int attrIdx = AttributeSystem.Index(attribute);
+            string attrName = attribute == "cha" ? "口才" : attrIdx >= 0 ? AttributeSystem.Names[attrIdx] : attribute;
+            return new QualityBreakdown(skill, skillLabel, rank, attrName, value, basis,
+                baseQ, skillBonus, attrBonus, unclamped, clamped, talentKey, talentPct, total - clamped, total);
+        }
+
         internal static (float Success, float Quality, string Detail) Predict(GameState state, string actionId, string id)
         {
             var (skill, attribute) = Relevance(actionId);
@@ -149,7 +205,7 @@ namespace Wuxia
             int value = attribute == "cha" ? Eloquence(state, id) : Attribute(state, id, attribute);
             int basis = attribute == "cha" ? 15 : 10;
             float quality = AttributeSystem.WorkQuality(rank, value, basis);
-            string talentKey = actionId is "diplomacy" or "patronage" ? "diplomacy" : skill == "forging" ? "forge" : skill;
+            string talentKey = TalentKeyFor(actionId, skill);
             quality *= 1 + (talentKey == null ? 0 : state.TalentValue(id, talentKey, 20)) / 100f;
             float success = actionId switch
             {

@@ -21,6 +21,7 @@ namespace Wuxia
             catalog ??= M2Data.Load<TalentCatalog>("talents").talents ?? Array.Empty<CreationOption>();
 
         internal static CreationOption Find(string id) => Catalog.FirstOrDefault(option => option?.id == id);
+        internal static string Name(string id) => Find(id)?.name ?? id ?? "";
 
         internal static string Rarity(CreationOption option) => option.cost < 0 ? "負面" : option.rarity switch
         {

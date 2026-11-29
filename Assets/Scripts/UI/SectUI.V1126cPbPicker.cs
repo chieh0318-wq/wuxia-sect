@@ -26,12 +26,13 @@ namespace Wuxia
             internal IComparable[] keys;
             internal bool selected;
             internal Action toggle;
+            internal string qualityTip, talentTip;
         }
 
         private static readonly string[] PickerColumns = {
             "姓名", "身分", "餘次", "相關技能", "相關屬性", "成功率", "品質", "相關專長"
         };
-        private static readonly float[] PickerShares = { .17f, .09f, .07f, .155f, .105f, .09f, .215f, .105f };
+        private static readonly float[] PickerShares = { .16f, .085f, .065f, .145f, .105f, .085f, .20f, .155f };
 
         private float PickerWidth()
         {
@@ -60,14 +61,15 @@ namespace Wuxia
             int grade = RankSystem.Order(line?.rank);
             int attr = attribute == "cha" ? AssignmentSystem.Eloquence(state, id) : AssignmentSystem.Attribute(state, id, attribute);
             string attrName = attribute == "cha" ? "口才" : AttributeSystem.Names[AttributeSystem.Index(attribute)];
-            string talentKey = action is "diplomacy" or "patronage" ? "diplomacy" : skill == "forging" ? "forge" : skill;
-            bool specialist = (talentKey != null && state.TalentValue(id, talentKey, 20) > 0) || grade >= RankSystem.Index("B");
+            string talentKey = AssignmentSystem.TalentKeyFor(action, skill);
+            var (matchedText, talentTip, talentBonus) = MatchedTalents(state, id, talentKey);
             int buildQuality = GameState.ConstructionQuality(prediction.Quality);
             float success = chance ?? prediction.Success;
             string quality = action == "build_plot" ? PickerBuildQuality(buildQuality)
                 : spar ? state.StudyLabel(id, compact: true)
                 : campaign ? $"統領 {SectCampaign.CommandCapacity(state, id)} 兵"
                 : $"{prediction.Quality:P0}";
+            string qualityTip = BuildQualityTip(state, id, action, matchedText);
             string skillText = line == null ? "—" : $"{EffectText.LineName(line.id)} {line.rank}";
             if (!spar && line != null && !RankSystem.IsCombat(line.id))
                 skillText += $"\n{state.WorkPractice(id, line.id)?.xp ?? 0}／{GameState.LifeProgressMax}";
@@ -79,13 +81,99 @@ namespace Wuxia
                     (blocked == null ? "" : "\n" + blocked), rank.Name, $"{remaining}／{rank.Monthly}",
                     skillText, spar ? $"戰力 {state.SparPower(id):0}" : $"{attrName} {attr}",
                     blocked != null || (spar || campaign || action == "secret_realm") && !variableOdds ? "—" : $"{success:P0}",
-                    quality, specialist ? "○" : "—" },
+                    quality, matchedText },
                 keys = new IComparable[] { state.SparName(id), AssignmentSystem.Grade(state, id), remaining,
                     grade, spar ? state.SparPower(id) : attr, success, spar ? line?.progress ?? -1 :
-                        campaign ? SectCampaign.CommandCapacity(state, id) : action == "build_plot" ? buildQuality : prediction.Quality, specialist },
+                        campaign ? SectCampaign.CommandCapacity(state, id) : action == "build_plot" ? buildQuality : prediction.Quality, talentBonus },
                 selected = prefix.Length > 0,
-                toggle = blocked == null ? toggle : null
+                toggle = blocked == null ? toggle : null,
+                qualityTip = qualityTip,
+                talentTip = talentTip
             };
+        }
+
+        private static (string cellText, string tipText, float totalBonus) MatchedTalents(GameState state, string id, string talentKey)
+        {
+            if (string.IsNullOrEmpty(talentKey)) return ("—", null, 0f);
+            var matched = new List<(CreationOption opt, float bonus)>();
+            foreach (string tid in state.TalentsOf(id))
+            {
+                var opt = TalentTips.Find(tid);
+                if (opt?.modifiers == null) continue;
+                float val = opt.modifiers.Where(e => e != null && e.key == talentKey).Sum(e => e.value);
+                if (val != 0f) matched.Add((opt, val));
+            }
+            if (matched.Count == 0) return ("—", null, 0f);
+            string cellText = string.Join("\n", matched.Select(m => $"{m.opt.name} {m.bonus:+0.#;-0.#;0}%"));
+            string tipText = string.Join("\n", matched.Select(m => TalentTips.Text(m.opt)));
+            float total = state.TalentValue(id, talentKey, 20);
+            return (cellText, tipText, total);
+        }
+
+        private static string BuildQualityTip(GameState state, string id, string action, string matchedText)
+        {
+            if (action == "campaign")
+            {
+                var rank = AssignmentSystem.RankOf(state, id);
+                int wit = AssignmentSystem.Attribute(state, id, "wit");
+                int cha = AssignmentSystem.Attribute(state, id, "cha");
+                int cmd = (wit + cha) / 2;
+                int cap = SectCampaign.CommandCapacity(state, id);
+                return string.Join("\n", new[]
+                {
+                    "【統領兵力構成】",
+                    $"基礎（身分 {rank.Name}）：{rank.Troops} 兵",
+                    "相關技能階位：無（領兵不計技藝）",
+                    $"相關屬性（統率 (悟性 {wit}＋魅力 {cha})÷2 = {cmd}）：×{60 + 4 * cmd}%",
+                    "天賦加成：無",
+                    "其他：無",
+                    $"= 總品質：{cap} 兵"
+                });
+            }
+            if (action == "sparring")
+            {
+                var line = state.CurrentStudyLine(id);
+                int wit = AssignmentSystem.Attribute(state, id, "wit");
+                float studyFactor = AttributeSystem.StudyFactor(wit);
+                return string.Join("\n", new[]
+                {
+                    "【演武修習說明】",
+                    $"基礎：目前修習 {state.StudyLabel(id, compact: true)}",
+                    $"相關技能階位：{(line == null ? "無" : $"{EffectText.LineName(line.id)} {RankSystem.FormatKnown(line.rank, line.cap)}")}",
+                    $"相關屬性（悟性 {wit}）：修練效率 ×{studyFactor:0.##}",
+                    "天賦加成：依門人修練天賦另計",
+                    "其他：對練可額外累積實戰進度",
+                    $"= 總品質：{state.StudyLabel(id)}"
+                });
+            }
+            var b = AssignmentSystem.PredictBreakdown(state, action, id);
+            bool isBuild = action == "build_plot";
+            float clampDelta = b.ClampedBase - b.Unclamped;
+            var otherParts = new List<string>();
+            if (Mathf.Abs(clampDelta) >= 0.005f)
+                otherParts.Add($"基礎上下限（60%～180%）{clampDelta:+0%;-0%}");
+            if (isBuild)
+            {
+                int rawPct = Mathf.RoundToInt(b.TotalQuality * 100f);
+                int buildPct = GameState.ConstructionQuality(b.TotalQuality);
+                if (buildPct != rawPct)
+                    otherParts.Add($"施工上下限（{BalanceV1126c.BuildQuality.minQualityPct}%～{BalanceV1126c.BuildQuality.maxQualityPct}%）{buildPct - rawPct:+0%;-0%}");
+            }
+            string otherText = otherParts.Count == 0 ? "無" : string.Join("；", otherParts);
+            string talentDetail = b.TalentPct != 0f
+                ? $"{matchedText.Replace("\n", "、")}（實效 ×{1f + b.TalentPct / 100f:0.##}，{b.TalentDelta:+0%;-0%;+0%}）"
+                : "無（+0%）";
+            string totalText = isBuild ? $"{GameState.ConstructionQuality(b.TotalQuality)}%" : $"{b.TotalQuality:P0}";
+            return string.Join("\n", new[]
+            {
+                isBuild ? "【施工品質構成】" : "【品質構成明細】",
+                $"基礎：{b.BaseQuality:P0}",
+                $"相關技能階位（{b.SkillLabel}）：{b.SkillBonus:+0%;-0%;+0%}",
+                $"相關屬性（{b.AttrName} {b.AttrValue}，基準 {b.AttrBasis}）：{b.AttrBonus:+0%;-0%;+0%}",
+                $"天賦加成：{talentDetail}",
+                $"其他：{otherText}",
+                $"= 總品質：{totalText}"
+            });
         }
 
         private static IEnumerable<PickerRow> SortRows(IEnumerable<PickerRow> rows, PickerSort sort)
@@ -110,7 +198,7 @@ namespace Wuxia
             }
         }
 
-        private static Button PickerBody(RectTransform parent, float width, float height, PickerRow row)
+        private Button PickerBody(RectTransform parent, float width, float height, PickerRow row)
         {
             var button = MapUi.Button(parent, "", 2, 1, width - 4, height - 2,
                 row.toggle ?? (() => { }), row.selected ? MapUi.Red : null);
@@ -119,8 +207,18 @@ namespace Wuxia
             for (int column = 0; column < row.cells.Length; column++)
             {
                 float cellWidth = width * PickerShares[column];
+                bool hasTalent = column == 7 && row.cells[column] != "—";
                 MapUi.Text(button.transform, row.cells[column], x + 2, 2, cellWidth - 7, height - 4,
-                    column == 7 ? 24 : 19, column == 7 || row.selected ? MapUi.Gold : MapUi.Paper, TextAnchor.MiddleCenter);
+                    column == 7 ? 18 : 19, hasTalent || row.selected ? MapUi.Gold : MapUi.Paper, TextAnchor.MiddleCenter);
+                string tip = column == 6 ? row.qualityTip : column == 7 ? row.talentTip : null;
+                if (!string.IsNullOrEmpty(tip))
+                {
+                    var hit = MapUi.Rect(button.transform, $"CellTip_{column}", x + 2, 2, cellWidth - 7, height - 4);
+                    var hitImg = hit.gameObject.AddComponent<Image>();
+                    hitImg.color = Color.clear;
+                    hitImg.raycastTarget = true;
+                    TalentChip(hit, () => tip, false);
+                }
                 x += cellWidth;
             }
             return button;

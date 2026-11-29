@@ -201,13 +201,14 @@ namespace Wuxia
 
         private static void Edge(RectTransform parent, string name, Vector2 min, Vector2 max, Vector2 oMin, Vector2 oMax, Color color)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             var r = go.GetComponent<RectTransform>();
             r.SetParent(parent, false);
             r.anchorMin = min;
             r.anchorMax = max;
             r.offsetMin = oMin;
             r.offsetMax = oMax;
+            go.GetComponent<LayoutElement>().ignoreLayout = true;
             var img = go.GetComponent<Image>();
             img.color = color;
             img.raycastTarget = false;

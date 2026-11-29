@@ -69,11 +69,11 @@ namespace Wuxia
                 Add("銀兩不足", Silver + MonthlyResourceBreakdown(0, false).Sum(row => row.value) < 0 ? -1 : 0);
                 Add("糧食不足", Food + MonthlyResourceBreakdown(1, false).Sum(row => row.value) < 0 ? -1 : 0);
             }
-            if (resource == 3) rows.Add(("每月固定增減", 0));
+            if (resource == 3) rows.Add(("每旬固定增減", 0));
             if (resource == 4)
             {
-                rows.Add(("月底重置當月餘額", -ActionPoints));
-                rows.Add(("次月行動力上限", ApMax));
+                rows.Add(("旬末重置當旬餘額", -ActionPoints));
+                rows.Add(("次旬行動力上限", ApMax));
             }
             if (includePatron && resource is 0 or 1 && Patron is { } patron && Patronage(patron) is { } terms)
             {

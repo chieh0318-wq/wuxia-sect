@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -102,6 +103,212 @@ namespace Wuxia
             string TopLines(bool martial) => string.Join("・", candidate.lines.Where(line => RankSystem.IsCombat(line.id) == martial)
                 .OrderByDescending(line => RankSystem.Index(line.rank)).ThenByDescending(line => RankSystem.Index(line.cap)).Take(2)
                 .Select(line => $"{RankSystem.Categories.First(category => category.id == line.id).name} {RankSystem.Format(line.rank, line.cap)}"));
+        }
+
+        internal void PoachChoiceCard(StoryCharacter person, MapFaction faction, int giftSilver, int chancePct,
+            string blockNote, Action inspect)
+        {
+            var host = CreationRow("挖角目標", 136);
+            var card = Button(host, "", inspect);
+            Fill(card);
+            var img = card.GetComponent<Image>();
+            img.sprite = null;
+            img.type = Image.Type.Simple;
+            img.color = KoeiUiKit.IndigoButton;
+            KoeiUiKit.AddKoeiCorners(card, 12, 1.8f, KoeiUiKit.GoldLine);
+
+            var pFrame = Rect("PortraitFrame", card);
+            Anchor(pFrame, new(0, 0.5f), new(0, 0.5f), new(14, -56), new(98, 56));
+            var pFrameImg = pFrame.gameObject.AddComponent<Image>();
+            pFrameImg.color = KoeiUiKit.GoldAntique;
+            pFrameImg.raycastTarget = false;
+            var pInner = Rect("Portrait", pFrame);
+            Anchor(pInner, Vector2.zero, Vector2.one, new(2, 2), new(-2, -2));
+            var pTex = PortraitService.Resolve(person.portrait ?? person.id, person.gender);
+            var pRaw = pInner.gameObject.AddComponent<RawImage>();
+            pRaw.texture = pTex;
+            pRaw.raycastTarget = false;
+            if (pTex != null) FitCover(pRaw, pTex, 80f / 108f);
+
+            string title = $"{person.name}（{faction.Label}・{person.title}）";
+            if (!string.IsNullOrEmpty(blockNote)) title += $"　{blockNote}";
+            var nameLbl = Label(card, title, 21, TextAnchor.MiddleLeft);
+            nameLbl.font = UiKit.Font("Names", font);
+            nameLbl.color = KoeiUiKit.GoldBright;
+            Anchor(nameLbl.rectTransform, new(0, 1), new(1, 1), new(114, -38), new(-120, -6));
+
+            var arrowLbl = Label(card, "查看詳情 ›", 18, TextAnchor.MiddleRight);
+            arrowLbl.color = KoeiUiKit.GoldBright;
+            Anchor(arrowLbl.rectTransform, new(1, 1), new(1, 1), new(-116, -38), new(-16, -6));
+
+            string descText = $"{person.personality}\n若成功：改投本門並與{faction.Label}關係 −25；若失敗：損失厚禮且關係 −15。";
+            var descLbl = Label(card, descText, 17, TextAnchor.UpperLeft);
+            descLbl.color = KoeiUiKit.IvoryMuted;
+            descLbl.resizeTextForBestFit = false;
+            descLbl.horizontalOverflow = HorizontalWrapMode.Wrap;
+            descLbl.verticalOverflow = VerticalWrapMode.Truncate;
+            Anchor(descLbl.rectTransform, new(0, 0), new(1, 1), new(114, 40), new(-18, -38));
+
+            string statsLine = $"武學 {RankSystem.FormatKnown(person.rank, person.cap)}　｜　成功率約 {chancePct}%　｜　厚禮銀 {giftSilver} 兩（需行動力 2）";
+            var statsLbl = Label(card, statsLine, 18, TextAnchor.MiddleLeft);
+            statsLbl.color = KoeiUiKit.Ivory;
+            Anchor(statsLbl.rectTransform, new(0, 0), new(1, 0), new(114, 8), new(-18, 38));
+        }
+
+        internal void ShowPoachDetail(GameState state, StoryCharacter person, MapFaction faction, string leaderName,
+            string seatName, int strength, int relShift, int attitude, int giftSilver, int chancePct,
+            string poachLabel, bool canPoach, Action onPoach, Action onOpenMap, Action onBack)
+        {
+            ShowCreation($"私下挖角・{person.name}", Array.Empty<string>(), new (string, Action)[]
+            {
+                ("返回", onBack),
+                ("前往江湖地圖查看該派", onOpenMap),
+                (poachLabel, canPoach ? onPoach : null)
+            }, null);
+
+            foreach (Transform child in modalButtons)
+            {
+                if (!child.gameObject.activeSelf) continue;
+                var rect = (RectTransform)child;
+                bool isPoach = child.name == poachLabel;
+                StyleKoeiButton(rect, isPoach && canPoach);
+                if (isPoach && !canPoach)
+                {
+                    var btn = child.GetComponent<Button>();
+                    if (btn != null) btn.interactable = false;
+                    var caption = child.GetComponentInChildren<Text>();
+                    if (caption != null) caption.color = KoeiUiKit.IvoryMuted;
+                }
+            }
+
+            characterDecoration = Rect("挖角詳情裝飾", modalCard);
+            Fill(characterDecoration);
+
+            var leftCard = Panel("挖角人物卡", characterDecoration, Vector2.zero, Vector2.up,
+                new(36, 88), new(410, -112), false);
+            var leftImg = leftCard.GetComponent<Image>();
+            leftImg.sprite = null;
+            leftImg.type = Image.Type.Simple;
+            leftImg.color = KoeiUiKit.IndigoDeep;
+            KoeiUiKit.AddKoeiCorners(leftCard, 14, 2f, KoeiUiKit.GoldAntique);
+
+            // 3:4 Portrait
+            var pFrame = Rect("肖像裱框", leftCard);
+            Anchor(pFrame, new(.5f, 1), new(.5f, 1), new(-100, -282), new(100, -14));
+            var pBorder = pFrame.gameObject.AddComponent<Image>();
+            pBorder.color = KoeiUiKit.GoldAntique;
+            pBorder.raycastTarget = false;
+            var pInner = Rect("人物肖像", pFrame);
+            Fill(pInner, 3);
+            var pTex = PortraitService.Resolve(person.portrait ?? person.id, person.gender);
+            var pRaw = AddImage(pInner, pTex);
+            if (pTex != null) FitCover(pRaw, pTex, 194f / 262f);
+
+            string displayName = string.IsNullOrEmpty(person.courtesy) ? person.name : $"{person.name}　字 {person.courtesy}";
+            var nameLbl = Label(leftCard, displayName, 26, TextAnchor.MiddleCenter);
+            nameLbl.font = UiKit.Font("Names", font);
+            nameLbl.fontStyle = FontStyle.Bold;
+            nameLbl.color = KoeiUiKit.GoldBright;
+            Anchor(nameLbl.rectTransform, Vector2.up, Vector2.one, new(16, -324), new(-16, -288));
+
+            var titleLbl = Label(leftCard, $"{faction.Label}・{person.title ?? "精英弟子"}", 19, TextAnchor.MiddleCenter);
+            titleLbl.color = KoeiUiKit.IvoryMuted;
+            Anchor(titleLbl.rectTransform, Vector2.up, Vector2.one, new(16, -354), new(-16, -326));
+
+            var rankLbl = Label(leftCard, "武學　" + RankSystem.FormatKnown(person.rank, person.cap), 21, TextAnchor.MiddleCenter);
+            rankLbl.color = KoeiUiKit.GoldBright;
+            Anchor(rankLbl.rectTransform, Vector2.up, Vector2.one, new(16, -388), new(-16, -358));
+
+            var costBox = Panel("挖角概要", leftCard, Vector2.zero, Vector2.one, new(16, 16), new(-16, -396), false);
+            var costImg = costBox.GetComponent<Image>();
+            costImg.sprite = null;
+            costImg.type = Image.Type.Simple;
+            costImg.color = KoeiUiKit.IndigoPanel;
+            KoeiUiKit.AddKoeiCorners(costBox, 8, 1.5f, KoeiUiKit.GoldLine);
+
+            string costSummary =
+                $"預估成功率：約 {chancePct}%（視使者口才微調）\n" +
+                $"所需厚禮：銀 {giftSilver} 兩　｜　行動力 2 點\n" +
+                $"本門現有：銀 {state.Silver} 兩・行動力 {state.ActionPoints}/{state.ApMax}\n" +
+                $"本門床位：弟子 {state.Disciples.Count}／{(state.Beds > 0 ? state.Beds.ToString() : "無限制")}";
+            var costLbl = Label(costBox, costSummary, 18, TextAnchor.UpperLeft);
+            costLbl.color = KoeiUiKit.Ivory;
+            costLbl.horizontalOverflow = HorizontalWrapMode.Wrap;
+            costLbl.verticalOverflow = VerticalWrapMode.Overflow;
+            costLbl.resizeTextForBestFit = false;
+            costLbl.lineSpacing = 1.15f;
+            Fill(costLbl.rectTransform, 12);
+
+            var rightCard = Panel("挖角情報區", characterDecoration, Vector2.zero, Vector2.one,
+                new(428, 88), new(-36, -112), false);
+            var rightImg = rightCard.GetComponent<Image>();
+            rightImg.sprite = null;
+            rightImg.type = Image.Type.Simple;
+            rightImg.color = KoeiUiKit.IndigoDeep;
+            KoeiUiKit.AddKoeiCorners(rightCard, 14, 2f, KoeiUiKit.GoldAntique);
+
+            var viewport = (RectTransform)modalList.parent;
+            Anchor(viewport, Vector2.zero, Vector2.one, new(448, 104), new(-64, -128));
+            AttachScrollbar(viewport, characterDecoration, Vector2.right, new(-56, 104), new(-44, -128));
+
+            void Heading(string text)
+            {
+                AddLine(modalList, text, 24);
+                var lbl = modalList.GetChild(modalList.childCount - 1).GetComponent<Text>();
+                if (lbl != null)
+                {
+                    lbl.font = UiKit.Font("Titles", font);
+                    lbl.fontStyle = FontStyle.Bold;
+                    lbl.color = KoeiUiKit.GoldBright;
+                }
+            }
+
+            void InfoLine(string text, Color? color = null)
+            {
+                if (string.IsNullOrWhiteSpace(text)) return;
+                AddLine(modalList, text, 19);
+                var lbl = modalList.GetChild(modalList.childCount - 1).GetComponent<Text>();
+                if (lbl != null)
+                {
+                    lbl.color = color ?? KoeiUiKit.Ivory;
+                    lbl.lineSpacing = 1.12f;
+                }
+            }
+
+            Heading("【人物情報】");
+            InfoLine(string.Join("　", new[]
+            {
+                person.name,
+                person.title,
+                person.gender,
+                person.age > 0 ? $"{person.age} 歲" : ""
+            }.Where(s => !string.IsNullOrWhiteSpace(s))), KoeiUiKit.GoldBright);
+            if (!string.IsNullOrWhiteSpace(person.personality))
+                InfoLine($"性情　{person.personality}");
+            string knownLines = string.Join("　", (person.lines ?? Array.Empty<SkillLine>())
+                .Where(l => l != null && !string.IsNullOrEmpty(l.id))
+                .Select(l => $"{EffectText.LineName(l.id)} {RankSystem.FormatKnown(l.rank, l.cap)}"));
+            if (!string.IsNullOrEmpty(knownLines))
+                InfoLine($"專長武學　{knownLines}");
+            if (person.signatureSkills?.Length > 0)
+                InfoLine($"拿手絕藝　{string.Join("、", person.signatureSkills)}");
+            if (!string.IsNullOrWhiteSpace(person.background))
+                InfoLine($"身世　{person.background}", KoeiUiKit.IvoryMuted);
+            if (!string.IsNullOrWhiteSpace(person.relation))
+                InfoLine($"交誼　{person.relation}", KoeiUiKit.IvoryMuted);
+            InfoLine($"挖角成敗影響　若成功改投本門（忠誠 52），{faction.Label}關係 −25；若失敗損失厚禮銀 {giftSilver} 兩，關係 −15。",
+                KoeiUiKit.GoldBright);
+
+            Heading("【所屬門派情報】");
+            InfoLine($"門派　{faction.Label}（{faction.TypeName}）　｜　據點　{seatName}", KoeiUiKit.GoldBright);
+            string leaderRank = string.IsNullOrEmpty(faction.leaderRank) ? "" : $"（{RankSystem.FormatKnown(faction.leaderRank, faction.leaderCap)}）";
+            InfoLine($"首領　{leaderName}{leaderRank}");
+            InfoLine($"門派規模　門下人馬約 {faction.disciples:N0} 人　｜　江湖聲望 {faction.reputation}　｜　綜合戰力 {strength}　｜　庫銀 {faction.money:N0}");
+            if (!string.IsNullOrWhiteSpace(faction.Arts))
+                InfoLine($"鎮派絕學　{faction.Arts}");
+            InfoLine($"與本門關係　{faction.RelationWith(relShift)}（初始立場：{faction.Relation}・關係變動 {relShift:+0;-0;0}・總態度 {attitude:+0;-0;0}）");
+            if (!string.IsNullOrWhiteSpace(faction.desc))
+                InfoLine($"門派簡介　{faction.desc}", KoeiUiKit.IvoryMuted);
         }
     }
 }

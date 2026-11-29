@@ -99,16 +99,7 @@ namespace Wuxia
                 GameState.HasSave ? ContinueGame : null);
         }
 
-        private void ContinueGame()
-        {
-            GameState saved = GameState.LoadSave(data);
-            if (saved == null)
-            {
-                ui.ShowModal("讀取存檔", new[] { "存檔已損毀或版本不符，無法讀取。" }, closed: ShowTitle);
-                return;
-            }
-            EnterCourtyard(saved, false);
-        }
+        private void ContinueGame() => LoadSavedGame(ShowTitle);
 
         private void EnterCourtyard(GameState next, bool startTutorial)
         {
@@ -116,6 +107,8 @@ namespace Wuxia
             ui.CreationCancel = null;
             ui.GoalsFromSystem = () => ui.ShowSectGoals(next, ui.ShowSystemMenu);
             ui.ReturnToTitleFromSystem = ReturnToTitle;
+            ui.SaveFromSystem = SaveFromSystem;
+            ui.LoadFromSystem = () => LoadSavedGame(ui.ShowSystemMenu);
             if (!capturing)
             {
                 state.ChooseEnvoy = (action, faction, selected) => ui.ChooseDiplomaticAssignment(state, action, faction, selected);
@@ -984,6 +977,24 @@ namespace Wuxia
             ShowMonthReport("門派月報", report.Lines, before, () =>
             {
                 ReadReport();
+                if (state.RecentInsights.Count > 0 && !capturing && !ui.ModalOpen)
+                {
+                    var ins = state.RecentInsights[0];
+                    state.RecentInsights.RemoveAt(0);
+                    string heading = ins.kind switch
+                    {
+                        "upgrade" => "天賦進階",
+                        "cleanse" => "洗除舊疾",
+                        "pending_replace" => "靈光乍現",
+                        _ => "歷練頓悟"
+                    };
+                    ui.ShowActionReport(heading, ins.memberName, ins.memberId == GameState.HeroId ? "掌門" : "本門弟子",
+                        ins.portraitId, ins.gender, ins.quote, ins.summary, new[] { ins.summary }, () =>
+                        {
+                            if (state.FactionWorld.envoy != null) ShowFactionEnvoy();
+                        });
+                    return;
+                }
                 if (state.FactionWorld.envoy != null) ShowFactionEnvoy();
             }); // v1125 #20: scroll + 軍師 + new-month opener
         }

@@ -52,6 +52,20 @@ namespace Wuxia
             },
             new()
             {
+                id = "leg_fuchen", name = "玄玉拂塵", category = "武器裝備", icon = "item_manual_qi", cost = 20, maxQty = 1,
+                desc = "終南道門流傳的玉柄拂塵，以內息催動如臂使指，專為內家高手打造。",
+                statsText = "武器（內功）・內功 +14・內力 +30・回氣 +1",
+                gear = new GearItem { slot = "武器", name = "玄玉拂塵", grade = "精良", qiPower = 14, qi = 30, qiRegen = 1 }
+            },
+            new()
+            {
+                id = "leg_flute", name = "紫竹玉笛", category = "武器裝備", icon = "skill_neigong", cost = 20, maxQty = 1,
+                desc = "寒玉嵌節的紫竹鐵笛，既是雅物亦是內家兵刃，運氣輕靈、先發制人。",
+                statsText = "武器（內功）・內功 +12・先手 +4・命中 +3%・內防 +4",
+                gear = new GearItem { slot = "武器", name = "紫竹玉笛", grade = "精良", qiPower = 12, speed = 4, hit = 0.03f, innerDefense = 4 }
+            },
+            new()
+            {
                 id = "leg_bracer", name = "玄鐵護腕", category = "武器裝備", icon = "item_bracer", cost = 15, maxQty = 1,
                 desc = "以關中玄鐵鑲皮製成的護腕，格擋兵刃時穩若磐石。",
                 statsText = "護腕・外功 +6・外防 +5・氣血 +25",
@@ -82,26 +96,26 @@ namespace Wuxia
             // ── 丹藥與糧食 ──
             new()
             {
-                id = "item_jinchuang", name = "金創靈藥", category = "丹藥糧食", icon = "act_item", cost = 10, maxQty = 5,
+                id = "item_jinchuang", name = "金創靈藥", category = "丹藥糧食", icon = "act_item", cost = 4, maxQty = 5,
                 desc = "崤山藥廬秘製外傷良藥，回合戰鬥中可立即回復大量氣血（+90 氣血）。",
                 statsText = "戰鬥道具・回復 90 氣血"
             },
             new()
             {
-                id = "item_jiuzhuan", name = "九轉回元丹", category = "丹藥糧食", icon = "item_pill_hp", cost = 15, maxQty = 3,
+                id = "item_jiuzhuan", name = "九轉回元丹", category = "丹藥糧食", icon = "item_pill_hp", cost = 6, maxQty = 3,
                 desc = "以終南山靈芝煉就的丹藥，戰鬥中服用可同時回復氣血與內力（+120 氣血、+60 內力）。",
                 statsText = "戰鬥道具・回復 120 氣血與 60 內力"
             },
             new()
             {
-                id = "item_rations", name = "行軍乾糧袋", category = "丹藥糧食", icon = "item_rations", cost = 8, maxQty = 3,
+                id = "item_rations", name = "行軍乾糧袋", category = "丹藥糧食", icon = "item_rations", cost = 3, maxQty = 3,
                 desc = "耐放的胡餅與肉乾，開局為門派多備 40 份糧食，度過荒年無憂。",
                 statsText = "開局糧食 +40",
                 food = 40
             },
             new()
             {
-                id = "item_wine", name = "汾州青梅酒", category = "丹藥糧食", icon = "item_wine", cost = 10, maxQty = 3,
+                id = "item_wine", name = "汾州青梅酒", category = "丹藥糧食", icon = "item_wine", cost = 4, maxQty = 3,
                 desc = "江湖豪客最愛的陳年佳釀，開局帶入可提振門派聲望並添置銀兩。",
                 statsText = "開局聲望 +8・銀兩 +35",
                 reputation = 8, silver = 35
@@ -131,7 +145,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "book_silver", name = "長安櫃坊憑帖", category = "武學秘笈", icon = "hud_silver", cost = 15, maxQty = 2,
+                id = "book_silver", name = "長安櫃坊憑帖", category = "武學秘笈", icon = "hud_silver", cost = 6, maxQty = 2,
                 desc = "可於兩京兌換的銀票憑帖，開局立即為山門注入 100 兩資金。",
                 statsText = "開局銀兩 +100",
                 silver = 100

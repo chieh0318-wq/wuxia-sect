@@ -196,7 +196,8 @@ namespace Wuxia
             RankSystem.Shift(line, entry.capDelta, true);
             if (entry.oneTime)
                 Protagonist.breakthroughs = Protagonist.breakthroughs.Append(id).ToArray();
-            return $"突破：{entry.name}　{line.rank}／{line.cap}" + RecordArt(entry.art);
+            string rare = TryRareInsight(HeroId, entry.name);
+            return $"突破：{entry.name}　{line.rank}／{line.cap}" + RecordArt(entry.art) + (string.IsNullOrEmpty(rare) ? "" : "　" + rare);
         }
 
         private string CheckMartialPath(bool monthEnd)

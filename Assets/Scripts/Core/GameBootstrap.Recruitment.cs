@@ -128,23 +128,55 @@ namespace Wuxia
         {
             var targets = PoachableTargets();
             ui.ShowCreation("私下挖角・他派門人",
-                new[] { $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　｜　挖角須耗行動力 2 與厚禮，成敗皆會使對方門派好感大幅下降。" },
+                new[] { $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　｜　點選人物查看詳情與所屬門派情報；挖角須耗行動力 2 與厚禮。" },
                 new[] { ("返回招賢", (Action)(() => OpenRecruitment(recruitmentAction))) }, null);
+            if (targets.Length == 0)
+            {
+                ui.CreationChoice("暫無可挖角目標", "尚無已結識之他派精英門人。", null, null);
+                return;
+            }
+            int beds = state.Beds;
+            bool full = beds > 0 && state.Disciples.Count >= beds;
             foreach (var (person, faction, gift, chance) in targets)
             {
-                int beds = state.Beds;
-                bool full = beds > 0 && state.Disciples.Count >= beds;
-                bool ok = !full && state.ActionPoints >= 2 && state.Silver >= gift;
                 string block = full ? "【床位已滿】" : state.ActionPoints < 2 ? "【行動力不足】" : state.Silver < gift ? "【銀兩不足】" : "";
-                string title = $"{person.name}（{faction.Label}・{person.title}）　武學 {person.rank}／上限 {person.cap}　成功率約 {chance}%　厚禮銀 {gift} {block}";
-                string detail = $"{person.personality}\n若成功：改投本門並與{faction.Label}關係 −25；若失敗：損失厚禮且關係 −15。";
                 var capturedPerson = person;
                 var capturedFaction = faction;
                 int capturedGift = gift;
                 int capturedChance = chance;
-                ui.CreationChoice(title, detail, capturedPerson.portrait ?? capturedPerson.id,
-                    ok ? () => ConfirmPoach(capturedPerson, capturedFaction, capturedGift, capturedChance) : null);
+                ui.PoachChoiceCard(capturedPerson, capturedFaction, capturedGift, capturedChance, block,
+                    () => OpenPoachDetail(capturedPerson, capturedFaction, capturedGift, capturedChance));
             }
+        }
+
+        private void OpenPoachDetail(StoryCharacter target, MapFaction faction, int giftSilver, int chancePct)
+        {
+            int beds = state.Beds;
+            bool full = beds > 0 && state.Disciples.Count >= beds;
+            var missing = new System.Collections.Generic.List<string>();
+            if (full) missing.Add("廂房床位");
+            if (state.ActionPoints < 2) missing.Add("行動力");
+            if (state.Silver < giftSilver) missing.Add("銀兩");
+            bool canPoach = missing.Count == 0;
+            string poachLabel = canPoach ? "遣使挖角" : $"遣使挖角（尚缺{string.Join("、", missing)}）";
+
+            var leader = FactionLeader(faction);
+            string leaderName = leader?.name ?? faction.leader ?? "不詳";
+            string seatName = WorldMapData.Load().NodeLabel(faction.seat);
+            int relShift = state.RelationShift(faction.id);
+            int attitude = state.Attitude(faction);
+            int strength = Diplomacy.Strength(faction);
+
+            ui.ShowPoachDetail(state, target, faction, leaderName, seatName, strength, relShift, attitude,
+                giftSilver, chancePct, poachLabel, canPoach,
+                () => ConfirmPoach(target, faction, giftSilver, chancePct),
+                () =>
+                {
+                    ui.CloseModal(force: true);
+                    OpenWorldMap();
+                    map.FocusFaction(faction);
+                },
+                OpenPoachRecruitment);
         }
 
         private void ConfirmPoach(StoryCharacter target, MapFaction faction, int giftSilver, int chancePct)
@@ -152,7 +184,7 @@ namespace Wuxia
             if (capturing) { ExecutePoach(target, faction, giftSilver, chancePct, GameState.HeroId); return; }
             ui.ChooseAssignment(state, $"私下說項・{target.name}", "diplomacy", 1,
                 party => ExecutePoach(target, faction, giftSilver, chancePct, party[0]),
-                OpenPoachRecruitment);
+                () => OpenPoachDetail(target, faction, giftSilver, chancePct));
         }
 
         private void ExecutePoach(StoryCharacter target, MapFaction faction, int giftSilver, int chancePct, string envoyId)

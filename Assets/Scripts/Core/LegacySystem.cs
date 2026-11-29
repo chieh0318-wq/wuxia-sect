@@ -52,14 +52,14 @@ namespace Wuxia
             },
             new()
             {
-                id = "leg_fuchen", name = "玄玉拂塵", category = "武器裝備", icon = "item_manual_qi", cost = 20, maxQty = 1,
+                id = "leg_fuchen", name = "玄玉拂塵", category = "武器裝備", icon = "item_fuchen", cost = 20, maxQty = 1,
                 desc = "終南道門流傳的玉柄拂塵，以內息催動如臂使指，專為內家高手打造。",
                 statsText = "武器（內功）・內功 +14・內力 +30・回氣 +1",
                 gear = new GearItem { slot = "武器", name = "玄玉拂塵", grade = "精良", qiPower = 14, qi = 30, qiRegen = 1 }
             },
             new()
             {
-                id = "leg_flute", name = "紫竹玉笛", category = "武器裝備", icon = "skill_neigong", cost = 20, maxQty = 1,
+                id = "leg_flute", name = "紫竹玉笛", category = "武器裝備", icon = "item_flute", cost = 20, maxQty = 1,
                 desc = "寒玉嵌節的紫竹鐵笛，既是雅物亦是內家兵刃，運氣輕靈、先發制人。",
                 statsText = "武器（內功）・內功 +12・先手 +4・命中 +3%・內防 +4",
                 gear = new GearItem { slot = "武器", name = "紫竹玉笛", grade = "精良", qiPower = 12, speed = 4, hit = 0.03f, innerDefense = 4 }

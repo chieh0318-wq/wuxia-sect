@@ -99,7 +99,40 @@ namespace Wuxia
                 GameState.HasSave ? ContinueGame : null);
         }
 
-        private void ContinueGame() => LoadSavedGame(ShowTitle);
+        private void ContinueGame() => ShowLoadSlots(ShowTitle);
+
+        private void ShowSaveSlots(Action back)
+        {
+            ui.ShowSaveSlots(true, GameState.ReadSlotInfo, slot =>
+            {
+                if (state == null) return;
+                bool ok = state.SaveToSlot(slot);
+                ui.Message(ok ? $"已儲存至【{GameState.SlotLabel(slot)}】（{state.Date}）" : "儲存失敗，請稍後再試。");
+                ShowSaveSlots(back);
+            }, slot =>
+            {
+                GameState.DeleteSlot(slot);
+                ShowSaveSlots(back);
+            }, back);
+        }
+
+        private void ShowLoadSlots(Action back)
+        {
+            ui.ShowSaveSlots(false, GameState.ReadSlotInfo, slot =>
+            {
+                GameState saved = GameState.LoadFromSlot(data, slot);
+                if (saved == null)
+                {
+                    ui.ShowModal("讀取存檔", new[] { "此存檔已損毀或版本不符，無法讀取。" }, closed: () => ShowLoadSlots(back));
+                    return;
+                }
+                EnterCourtyard(saved, false);
+            }, slot =>
+            {
+                GameState.DeleteSlot(slot);
+                ShowLoadSlots(back);
+            }, back);
+        }
 
         private void EnterCourtyard(GameState next, bool startTutorial)
         {
@@ -109,6 +142,8 @@ namespace Wuxia
             ui.ReturnToTitleFromSystem = ReturnToTitle;
             ui.SaveFromSystem = SaveFromSystem;
             ui.LoadFromSystem = () => LoadSavedGame(ui.ShowSystemMenu);
+            ui.OpenSaveSlotsMenu = () => ShowSaveSlots(ui.ShowSystemMenu);
+            ui.OpenLoadSlotsMenu = () => ShowLoadSlots(ui.ShowSystemMenu);
             if (!capturing)
             {
                 state.ChooseEnvoy = (action, faction, selected) => ui.ChooseDiplomaticAssignment(state, action, faction, selected);
@@ -634,7 +669,7 @@ namespace Wuxia
             string aid = TutorialBuildAid();
             world.HighlightPlots(true);
             ShowBuildMenu();
-            ui.Message(aid + (buildChoice == null ? "沒有可建的屋舍。" : $"已選【{buildChoice.name}】，點擊亮綠色空地動工"));
+            ui.Message(aid + (buildChoice == null ? "沒有可建的屋舍。" : $"已選【{buildChoice.name}】，點擊金框空地動工"));
         }
 
         private Cost BuildTotal(BuildingData building) => new Cost
@@ -669,7 +704,7 @@ namespace Wuxia
                     string aid = TutorialBuildAid();
                     world.HighlightPlots(true);
                     ShowBuildMenu();
-                    ui.Message($"{aid}已選【{building.name}】，點擊亮綠色空地動工");
+                    ui.Message($"{aid}已選【{building.name}】，點擊金框空地動工");
                 }) : null, picked));
             }
             ui.ShowCommands("建造", options);
@@ -709,6 +744,7 @@ namespace Wuxia
             }
 
             if (capturing) { CompleteConstruction(index, GameState.HeroId); return; }
+            SectUI.ActiveBuildChoice = buildChoice;
             ui.ChooseAssignment(state, $"興建{buildChoice.name}", "build_plot", 1, party => CompleteConstruction(index, party[0]));
         }
 

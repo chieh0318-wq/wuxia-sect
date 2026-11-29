@@ -40,8 +40,15 @@ namespace Wuxia
             return ((RectTransform)modalList.parent).rect.width - 12;
         }
 
-        private static string PickerBuildQuality(int speedPct)
+        internal static BuildingData ActiveBuildChoice;
+
+        private static string PickerBuildQuality(GameState state, string id, int speedPct)
         {
+            if (ActiveBuildChoice != null)
+            {
+                int xun = state.CalcBuildMonths(ActiveBuildChoice, id);
+                return $"施工速度 {speedPct}%\n約 {xun * 10} 天完工（{xun} 旬）";
+            }
             float spd = Mathf.Max(0.7f, speedPct / 100f);
             int fastSimple = Mathf.Max(2, Mathf.RoundToInt(4f / spd));
             int fastBig = Mathf.Max(6, Mathf.RoundToInt(12f / spd));
@@ -65,7 +72,7 @@ namespace Wuxia
             var (matchedText, talentTip, talentBonus) = MatchedTalents(state, id, talentKey);
             int buildQuality = GameState.ConstructionQuality(prediction.Quality);
             float success = chance ?? prediction.Success;
-            string quality = action == "build_plot" ? PickerBuildQuality(buildQuality)
+            string quality = action == "build_plot" ? PickerBuildQuality(state, id, buildQuality)
                 : spar ? state.StudyLabel(id, compact: true)
                 : campaign ? $"統領 {SectCampaign.CommandCapacity(state, id)} 兵"
                 : $"{prediction.Quality:P0}";

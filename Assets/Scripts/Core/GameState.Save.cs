@@ -5,10 +5,33 @@ using UnityEngine;
 
 namespace Wuxia
 {
+    internal sealed class SaveSlotInfo
+    {
+        public int slot;
+        public bool exists;
+        public string label, heroName, dateText, savedAt;
+        public int silver, food, disciples;
+    }
+
     public sealed partial class GameState
     {
         private const int SaveVersion = 1;
-        private static string SavePath => Path.Combine(Application.persistentDataPath, "save_slot1.json");
+        internal const int ManualSaveSlots = 5;
+        private static string SavePath => SlotPath(0);
+
+        internal static string SlotPath(int slot) =>
+            Path.Combine(Application.persistentDataPath, slot <= 0 ? "save_auto.json" : $"save_slot{slot}.json");
+
+        internal static string SlotLabel(int slot) => slot switch
+        {
+            0 => "自動存檔",
+            1 => "存檔一",
+            2 => "存檔二",
+            3 => "存檔三",
+            4 => "存檔四",
+            5 => "存檔五",
+            _ => $"存檔 {slot}"
+        };
 
         [Serializable]
         private sealed class SaveData
@@ -20,9 +43,60 @@ namespace Wuxia
             public StoryProgress story;
         }
 
-        public static bool HasSave => File.Exists(SavePath);
+        public static bool HasSave => Enumerable.Range(0, ManualSaveSlots + 1).Any(s => File.Exists(SlotPath(s)));
 
-        public bool Save() => Save(SavePath);
+        public bool Save() => SaveToSlot(0);
+
+        internal bool SaveToSlot(int slot) => Save(SlotPath(slot));
+
+        internal static bool DeleteSlot(int slot)
+        {
+            try
+            {
+                string path = SlotPath(slot);
+                if (File.Exists(path)) File.Delete(path);
+                return true;
+            }
+            catch (Exception error)
+            {
+                Debug.LogWarning($"[SaveDelete] {error.Message}");
+                return false;
+            }
+        }
+
+        internal static SaveSlotInfo ReadSlotInfo(int slot)
+        {
+            var info = new SaveSlotInfo { slot = slot, label = SlotLabel(slot) };
+            string path = SlotPath(slot);
+            if (!File.Exists(path)) return info;
+            try
+            {
+                var snap = JsonUtility.FromJson<SaveData>(File.ReadAllText(path));
+                if (snap == null || snap.version != SaveVersion) return info;
+                info.exists = true;
+                info.heroName = snap.protagonist?.name ?? "無名掌門";
+                int xun = snap.story != null ? Mathf.Clamp(ValueOf(snap.story.flags, "xun_index"), 0, 2) : 0;
+                string xunName = xun == 0 ? "上旬" : xun == 1 ? "中旬" : "下旬";
+                info.dateText = $"開元{Numeral(snap.year)}年 {MonthName(snap.month)}{xunName}";
+                info.silver = snap.silver;
+                info.food = snap.food;
+                info.disciples = snap.disciples?.Length ?? 0;
+                info.savedAt = File.GetLastWriteTime(path).ToString("yyyy/MM/dd HH:mm");
+            }
+            catch
+            {
+                info.exists = false;
+            }
+            return info;
+        }
+
+        private static string MonthName(int m) => m switch
+        {
+            1 => "正月", 2 => "二月", 3 => "三月", 4 => "四月", 5 => "五月", 6 => "六月",
+            7 => "七月", 8 => "八月", 9 => "九月", 10 => "十月", 11 => "十一月", _ => "臘月"
+        };
+
+        private static string Numeral(int n) => n <= 1 ? "元" : n.ToString();
 
         internal bool Save(string path)
         {
@@ -78,7 +152,17 @@ namespace Wuxia
             Story.sameGenderChildhoodFriend = false;
         }
 
-        public static GameState LoadSave(GameData data) => LoadSave(data, SavePath);
+        public static GameState LoadSave(GameData data)
+        {
+            string latest = Enumerable.Range(0, ManualSaveSlots + 1)
+                .Select(SlotPath)
+                .Where(File.Exists)
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .FirstOrDefault();
+            return string.IsNullOrEmpty(latest) ? null : LoadSave(data, latest);
+        }
+
+        internal static GameState LoadFromSlot(GameData data, int slot) => LoadSave(data, SlotPath(slot));
 
         internal static GameState LoadSave(GameData data, string path)
         {

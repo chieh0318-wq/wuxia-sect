@@ -27,8 +27,9 @@ namespace Wuxia
         {
             if (raidAlert == null) return;
             var raid = state.Story.sectRaid;
-            raidAlert.gameObject.SetActive(raid != null);
-            if (raid == null) return;
+            bool active = raid != null && raid.troops > 0 && !string.IsNullOrEmpty(raid.faction);
+            raidAlert.gameObject.SetActive(active);
+            if (!active) return;
             string foe = GameState.FindFaction(raid.faction)?.Label ?? raid.faction;
             string eta = state.RaidReady ? "已抵山門" : $"距抵達尚有 {raid.due - state.MonthStamp} 月";
             string next = state.RaidReady ? "迎戰" : raid.guards?.Length > 0 ? "查看守備" : "指派守將";

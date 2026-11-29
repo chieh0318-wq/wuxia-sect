@@ -959,8 +959,8 @@ namespace Wuxia
                 ? new (string, Action)[]
                 {
                     ("繼續遊戲", CloseModalFromMenu),
-                    ("儲存遊戲", () => SaveFromSystem?.Invoke()),
-                    ("讀取存檔", () => ConfirmLoadSave(ShowSystemMenu)),
+                    ("儲存遊戲", () => { if (OpenSaveSlotsMenu != null) OpenSaveSlotsMenu(); else SaveFromSystem?.Invoke(); }),
+                    ("讀取存檔", () => { if (OpenLoadSlotsMenu != null) OpenLoadSlotsMenu(); else ConfirmLoadSave(ShowSystemMenu); }),
                     ("門派志向 ›", GoalsFromSystem),
                     ("回到主選單", () => ConfirmReturnToTitle(ShowSystemMenu)),
                     ("退出遊戲", () => ConfirmExit(ShowSystemMenu))

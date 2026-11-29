@@ -466,8 +466,11 @@ namespace Wuxia
             int ready = HallCatalog.Data.halls.Count(hall => state.HallLevel(hall.id) == 0 && state.HallUnlocked(hall));
             var categories = new (string name, string detail, (string label, string detail, System.Action run, bool selected)[] entries)[]
             {
-                ("建造", "興建宗門設施", Matching(action => action.type == "build").Append(("擴建山門 ›", "查看規模與擴建條件", (System.Action)ShowSectExpansion, false)).Append(
-                    ("山門堂口　›", $"已建 {halls}／{HallCatalog.Data.halls.Length}，{ready} 處可興建", (System.Action)OpenHalls, ready > 0)).ToArray()),
+                ("建造", "興建宗門設施", Matching(action => action.type == "build")
+                    .Append(("擴建山門 ›", "查看規模與擴建條件", (System.Action)ShowSectExpansion, false))
+                    .Append(("山門堂口　›", $"已建 {halls}／{HallCatalog.Data.halls.Length}，{ready} 處可興建", (System.Action)OpenHalls, ready > 0))
+                    .Append(("據點分舵與資源點 ›", "切換轄下據點庭院、移駐掌門、或奪取外圍資源點", (System.Action)OpenStrongholdsAndResources, false))
+                    .ToArray()),
                 ("人事", "招募弟子、查閱門派與主角資料", Matching(action => action.type == "recruit").Concat(new[]
                 {
                     ("門派專職總覽 ›", state.UnassignedSpecialistCount() > 0
@@ -486,7 +489,8 @@ namespace Wuxia
                 }),
                 ("征伐", "前往江湖地圖調兵行軍", new[]
                 {
-                    ("開啟江湖地圖　›", "點選據點查看路線與出兵條件", (System.Action)ToggleWorldMap, false)
+                    ("開啟江湖地圖　›", "點選據點查看路線與出兵條件", (System.Action)ToggleWorldMap, false),
+                    ("據點分舵與資源點 ›", "檢視轄下據點、移駐掌門，或奇襲削弱敵派資源點", (System.Action)OpenStrongholdsAndResources, false)
                 }),
                 ("修練", "研習藏經閣功法，或在山門切磋", new[]
                 {
@@ -509,10 +513,30 @@ namespace Wuxia
             if (slot < 0) slot = Array.IndexOf(state.Buildings, building);
             var actions = new List<(string, string, System.Action)>();
             bool buildingNow = state.IsUnderConstruction(slot);
+            int capturedSlotForDemolish = slot;
+            void AddDemolishOption()
+            {
+                if (building == null || building.id == "hall" || capturedSlotForDemolish < 0) return;
+                actions.Add(("拆除建築（返還 50% 銀與建材）", "拆除此建築並清空地格，返還一半銀兩與建材", () =>
+                {
+                    int[] cells = state.FootprintCells(capturedSlotForDemolish, building);
+                    var res = state.DemolishBuilding(capturedSlotForDemolish);
+                    if (res.ok)
+                    {
+                        world?.RemoveBuilding(capturedSlotForDemolish, cells);
+                        ui.CloseBuilding();
+                        ui.Refresh(state);
+                        ShowCommands();
+                    }
+                    ui.Message(res.msg);
+                }));
+            }
+
             if (buildingNow)
             {
                 var rec = state.ConstructionRecord(slot, building);
                 actions.Add(($"【施工中】尚餘 {GameState.FormatDuration(rec?.monthsLeft ?? 1)}", "完工後即可啟用此建築之事務與常駐專職。", null));
+                AddDemolishOption();
                 ui.ShowBuilding(building, actions, state.BuildingLevel(building.id), state.BuildingQualityTooltip(building, slot));
                 return;
             }
@@ -554,6 +578,7 @@ namespace Wuxia
                     });
                 } : null));
             }
+            AddDemolishOption();
             ui.ShowBuilding(building, actions, level, state.BuildingQualityTooltip(building, slot));
         }
 
@@ -1080,6 +1105,74 @@ namespace Wuxia
             if (effect.materials != 0) changes.Add($"材料 {effect.materials:+0;-0}");
             if (effect.reputation != 0) changes.Add($"聲望 {effect.reputation:+0;-0}");
             return string.Join("、", changes);
+        }
+
+        // ── v1129 #9 & #14: Multi-Stronghold Courtyards, Hero Relocation, and Regional Resource Raids ──
+
+        private void OpenStrongholdsAndResources()
+        {
+            var mapData = WorldMapData.Load();
+            ui.ShowStrongholdsAndResources(state,
+                nodeId =>
+                {
+                    if (state.SwitchActiveStronghold(nodeId))
+                    {
+                        if (world != null && world.Alive) world.Destroy();
+                        courtyardReady = BootStep("courtyard", BuildCourtyard);
+                        ui.CloseModal(force: true);
+                        ui.Refresh(state);
+                        ShowCommands();
+                        ui.Message($"已切入「{mapData.NodeLabel(nodeId)}」據點庭院，可獨立興建或拆除屋舍。");
+                    }
+                },
+                nodeId =>
+                {
+                    state.RelocateHero(nodeId);
+                    ui.Refresh(state);
+                    OpenStrongholdsAndResources();
+                    ui.Message($"掌門已移駐「{mapData.NodeLabel(nodeId)}」。");
+                },
+                res => RaidResourceNode(res),
+                () => ui.CloseModal(force: true));
+        }
+
+        private void RaidResourceNode(RegionalResourceNode res)
+        {
+            if (res == null) return;
+            if (state.ActionPoints < 1)
+            {
+                ui.Message("行動力不足，須至少 1 點行動力方能奇襲資源點。");
+                return;
+            }
+            ui.CloseModal(force: true);
+            ui.ChooseAssignment(state, $"奇襲「{res.name}」（削弱敵派實力）", "combat", 4, party =>
+            {
+                if (party == null || party.Length == 0) return;
+                if (!state.TrySpendAp(1, "raid_resource")) return;
+                var parentFac = GameState.FindFaction(res.parentFaction);
+                string foeName = parentFac != null ? $"{parentFac.Label}守衛" : "資源點守衛";
+                int baseStr = parentFac != null ? state.EffectiveFactionStrength(parentFac) : 65;
+                var request = BattleRequest.MapAssault(foeName, $"{res.name}守將", parentFac?.PortraitId ?? "",
+                    Mathf.Clamp(baseStr * 2, 100, 320), 0.75f);
+                request.ground = BattleGround.Road;
+                request.expeditionParty = party;
+                request.onComplete = won =>
+                {
+                    if (won)
+                    {
+                        state.SetResourceOwnerPlayer(res.id, true);
+                        if (parentFac != null) state.ShiftAttitude(parentFac, -10);
+                        ui.Message($"奇襲大勝！奪下「{res.name}」，每旬自動進貢且免派人駐守，並削弱 {parentFac?.Label ?? "敵派"} 勢力實力！");
+                    }
+                    else
+                    {
+                        ui.Message($"奇襲「{res.name}」受挫撤返，守軍尚未動搖。");
+                    }
+                    ui.Refresh(state);
+                    ShowCommands();
+                };
+                ui.StartTurnBattle(state, request, this);
+            });
         }
     }
 }

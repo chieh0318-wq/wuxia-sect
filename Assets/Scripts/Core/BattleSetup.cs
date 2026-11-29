@@ -30,7 +30,7 @@ namespace Wuxia
         /// <summary>v1124 C14: slot ("skill" / "ultimate") → battle_skills.json id from the arts this fighter knows.</summary>
         public Dictionary<string, string> moves = new();
         public string[] knownMoves = Array.Empty<string>();
-        public bool personalArts;
+        public bool personalArts, isInstrument;
         public readonly Dictionary<string, int> statuses = new();
         public bool Alive => hp > 0;
     }
@@ -161,7 +161,7 @@ namespace Wuxia
                     attack = Mathf.RoundToInt((req.IsBoss ? partyHp * .055f : Offense(stats) * .52f) * diff),
                     speed = Math.Max(10, stats.Speed - 4 + i),
                     defense = Math.Max(5, Offense(stats) / 5),
-                    enemyProfile = minionProfiles[i - 1],
+                    enemyProfile = minionProfiles[(i - 1) % minionProfiles.Length],
                     dodge = 0.06f
                 });
             }
@@ -203,6 +203,10 @@ namespace Wuxia
         private static BattleCombatant Hero(GameState state, BattleCatalog catalog)
         {
             var stats = state.HeroStats;
+            bool instrument = SkillMoveCatalog.IsInstrumentName(state.Equipped("武器")?.name);
+            var baseMoves = MartialArts.KnownMoves(state.ProtagonistArts, state.Protagonist.major, catalog.Skills.ContainsKey);
+            var bookMoves = SkillMoveCatalog.RegisterCombatantMoves(catalog, "hero", state.Protagonist.skillLevels, state.Protagonist.lines, instrument);
+            var allMoves = bookMoves.Concat(baseMoves).Distinct().Take(6).ToArray();
             return state.ApplyBattleTalents(GameState.HeroId, new BattleCombatant
             {
                 // v1124 B10/A5: the battle HUD names the protagonist, never 「三師兄／三師姐」.
@@ -214,6 +218,7 @@ namespace Wuxia
                 portraitId = state.Protagonist.portrait ?? state.Protagonist.lookId,
                 gender = state.Protagonist.gender,
                 isPlayer = true,
+                isInstrument = instrument,
                 level = 10 + state.Year * 2 + state.TechCount,
                 hp = stats.MaxHp, maxHp = stats.MaxHp,
                 qi = stats.MaxQi, maxQi = stats.MaxQi,
@@ -225,7 +230,7 @@ namespace Wuxia
                 hit = stats.Hit, crit = stats.Crit, qiRegen = stats.QiRegen,
                 internalAttack = InnerAttack(stats.QiPower),
                 personalArts = true,
-                knownMoves = MartialArts.KnownMoves(state.ProtagonistArts, state.Protagonist.major, catalog.Skills.ContainsKey),
+                knownMoves = allMoves,
                 moves = MartialArts.Moves(state.ProtagonistArts,
                     RankSystem.Major(state.Protagonist.lines, state.Protagonist.major)?.id, catalog.Skills.ContainsKey)
             });
@@ -237,6 +242,10 @@ namespace Wuxia
                 ? d.lines
                 : RankSystem.Seed(null, d.rank, d.cap, RankSystem.BaseCap, RankSystem.BaseRank);
             var derived = AttributeSystem.Derive(state.DiscipleAttributes(d), lines, state.WeaponRankDelta(d.weapon));
+            var baseMoves = MartialArts.KnownMoves(state.ArtsOf(d), RankSystem.BestCombat(lines)?.id, catalog.Skills.ContainsKey);
+            bool inst = SkillMoveCatalog.IsInstrumentName(d.weapon);
+            var bookMoves = SkillMoveCatalog.RegisterCombatantMoves(catalog, d.id ?? d.name, null, lines, inst);
+            var allMoves = bookMoves.Concat(baseMoves).Distinct().Take(6).ToArray();
             return state.ApplyBattleTalents(d.id, new BattleCombatant
             {
                 name = d.name,
@@ -244,6 +253,7 @@ namespace Wuxia
                 portraitId = PortraitService.IdOrDefault(d.portrait, d.id),
                 gender = d.gender,
                 isPlayer = ally,
+                isInstrument = inst,
                 level = 8 + state.Year,
                 hp = derived.MaxHp, maxHp = derived.MaxHp, qi = derived.MaxQi, maxQi = derived.MaxQi,
                 attack = derived.Attack,
@@ -254,7 +264,7 @@ namespace Wuxia
                 hit = derived.Hit, crit = derived.Crit, qiRegen = derived.QiRegen,
                 internalAttack = InnerAttack(derived.QiPower),
                 personalArts = true,
-                knownMoves = MartialArts.KnownMoves(state.ArtsOf(d), RankSystem.BestCombat(lines)?.id, catalog.Skills.ContainsKey),
+                knownMoves = allMoves,
                 moves = MartialArts.Moves(state.ArtsOf(d), RankSystem.BestCombat(lines)?.id, catalog.Skills.ContainsKey)
             });
         }

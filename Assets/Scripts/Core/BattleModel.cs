@@ -8,9 +8,9 @@ namespace Wuxia
     internal sealed class BattleSkill
     {
         public string id, label, element, status;
-        public int qi, restoreQi;
+        public int qi, restoreQi, heal;
         public float power;
-        public bool all, telegraph;
+        public bool all, telegraph, allyTarget, inner;
     }
 
     [Serializable]
@@ -47,7 +47,9 @@ namespace Wuxia
 
     internal sealed class BattleModel
     {
+        public const int MaxActivePerSide = 4;
         private readonly List<BattleCombatant> party, enemies;
+        private readonly Queue<BattleCombatant> partyReserve = new(), enemyReserve = new();
         private readonly BattleCatalog catalog;
         private readonly Random random;
         private readonly Func<bool> hasMedicine;
@@ -58,9 +60,11 @@ namespace Wuxia
         private int cursor;
 
         public int Round { get; private set; }
+        public int PartyReserveCount => partyReserve.Count;
+        public int EnemyReserveCount => enemyReserve.Count;
         public BattleCombatant Actor => Finished ? null : order[cursor];
-        public bool Won => !enemies.Any(u => u.Alive);
-        public bool Finished => Won || !party.Any(u => u.Alive);
+        public bool Won => !enemies.Any(u => u.Alive) && enemyReserve.Count == 0;
+        public bool Finished => Won || (!party.Any(u => u.Alive) && partyReserve.Count == 0);
         public bool NeedsCommand => Actor is { isPlayer: true } actor &&
             !Effects(actor).Any(status => status.skip) && actor.hp > TurnDamage(actor);
 
@@ -69,6 +73,16 @@ namespace Wuxia
         {
             this.party = party;
             this.enemies = enemies;
+            while (this.party.Count > MaxActivePerSide)
+            {
+                partyReserve.Enqueue(this.party[MaxActivePerSide]);
+                this.party.RemoveAt(MaxActivePerSide);
+            }
+            while (this.enemies.Count > MaxActivePerSide)
+            {
+                enemyReserve.Enqueue(this.enemies[MaxActivePerSide]);
+                this.enemies.RemoveAt(MaxActivePerSide);
+            }
             this.catalog = catalog;
             this.hasMedicine = hasMedicine;
             this.useMedicine = useMedicine;
@@ -124,7 +138,8 @@ namespace Wuxia
         /// v1126e #1: inner-art moves (and enemy 截脈手／黑松崩山) are inner strikes; a plain 普攻 follows the fighter's
         /// stronger figure, so a 內功 master's palm meets 內防 with 內功威力 instead of a weak 外功.
         /// </summary>
-        private bool IsInnerStrike(BattleCombatant actor, BattleSkill move) => catalog.IsInner(move) ||
+        private bool IsInnerStrike(BattleCombatant actor, BattleSkill move) =>
+            move.inner || actor.isInstrument || catalog.IsInner(move) ||
             (!AttributeSystem.LegacyV1126d && move.id == "attack" && actor.internalAttack > actor.attack);
 
         public string Reason(string id, BattleCombatant target)
@@ -326,10 +341,37 @@ namespace Wuxia
         private void Use(BattleCombatant actor, BattleSkill move, BattleCombatant target)
         {
             actor.qi = Math.Clamp(actor.qi - move.qi + move.restoreQi, 0, actor.maxQi);
-            if (move.power == 0)
+            if (move.allyTarget || move.heal > 0 || move.power == 0)
             {
-                Apply(actor, move.status);
-                Emit($"{actor.name} 施展{move.label}。", target: actor, floating: move.label, cue: "page", skill: move);
+                var ownSide = (actor.isPlayer ? party : enemies).Where(u => u.Alive).ToArray();
+                BattleCombatant[] recipients = move.all && (move.allyTarget || move.heal > 0)
+                    ? ownSide
+                    : move.allyTarget || move.heal > 0
+                        ? new[] { ownSide.OrderBy(u => (float)u.hp / Math.Max(1, u.maxHp)).FirstOrDefault() ?? actor }
+                        : new[] { actor };
+                foreach (var ally in recipients)
+                {
+                    if (move.heal > 0)
+                    {
+                        int healAmt = Math.Max(15, (int)Math.Round(move.heal + actor.internalAttack * 0.45f));
+                        int gained = Math.Min(ally.maxHp - ally.hp, healAmt);
+                        ally.hp = Math.Min(ally.maxHp, ally.hp + healAmt);
+                        Emit($"{actor.name}・{move.label} → {ally.name} 回復 {gained} 氣血。",
+                            actor, ally, $"+{gained} 氣血", cue: "page", skill: move, recovery: true);
+                    }
+                    if (move.restoreQi > 0 && ally != actor)
+                    {
+                        ally.qi = Math.Min(ally.maxQi, ally.qi + move.restoreQi);
+                        Emit($"{ally.name} 內力回復 +{move.restoreQi}。", actor, ally, $"+{move.restoreQi} 內力", recovery: true);
+                    }
+                    if (!string.IsNullOrEmpty(move.status))
+                        Apply(ally, move.status);
+                }
+                if (move.heal <= 0)
+                {
+                    string scope = recipients.Length > 1 ? "全隊" : recipients[0].name;
+                    Emit($"{actor.name} 施展{move.label}（{scope}）。", actor, recipients[0], move.label, cue: "page", skill: move, recovery: true);
+                }
                 return;
             }
 
@@ -365,8 +407,12 @@ namespace Wuxia
                 string damageType = critical ? "暴擊" : "傷害";
                 Emit($"{actor.name}・{move.label} → {victim.name} {amount} {damageType}。{element}",
                     actor, victim, $"-{amount}{element}", hit: true, skill: move, critical: critical);
-                if (!victim.Alive) victim.intent = null;
-                if (!victim.Alive) continue;
+                if (!victim.Alive)
+                {
+                    victim.intent = null;
+                    ReinforceFallen(victim);
+                    continue;
+                }
                 if (move.id == "interrupt" && victim.intent != null)
                 {
                     Emit($"{victim.name} 的{victim.intent.label}被打斷！");
@@ -376,9 +422,23 @@ namespace Wuxia
             }
         }
 
+        private void ReinforceFallen(BattleCombatant fallen)
+        {
+            var active = fallen.isPlayer ? party : enemies;
+            var reserve = fallen.isPlayer ? partyReserve : enemyReserve;
+            if (reserve.Count == 0) return;
+            int idx = active.IndexOf(fallen);
+            if (idx < 0) return;
+            var next = reserve.Dequeue();
+            active[idx] = next;
+            if (!order.Contains(next)) order.Add(next);
+            Emit($"◆ 援軍補位！{next.name} 躍入戰陣接戰（尚餘候補 {reserve.Count} 人）！", next, next, "援軍上陣！", recovery: true);
+        }
+
         private void Apply(BattleCombatant target, string id)
         {
-            if (!string.IsNullOrEmpty(id)) target.statuses[id] = catalog.Statuses[id].turns;
+            if (!string.IsNullOrEmpty(id) && catalog.Statuses.TryGetValue(id, out var st))
+                target.statuses[id] = st.turns;
         }
 
         private static int Counter(string attack, string defense)

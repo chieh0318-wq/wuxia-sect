@@ -187,7 +187,7 @@ namespace Wuxia
             BuildLegend();
             if (data.Nodes.Count == 0) status.text = "地圖資料尚未載入。";
             intel = new IntelPanel(frame,data,FocusFaction);
-            diplomacy = new DiplomacyPanel(frame,data,UpdateAp);
+            diplomacy = new DiplomacyPanel(frame,data,UpdateAp,FocusFaction);
             diplomacy.Closed += () =>
             {
                 UpdateAp();
@@ -221,8 +221,40 @@ namespace Wuxia
         /// <summary>On-screen icon width per node type (before the gentle zoom growth).</summary>
         private static float IconWidth(string type) => type switch
         {
-            "capital" => 78, "city" => 56, "sect" => 54, "mountain" => 44, "pass" => 48, _ => 42
+            "capital" => 78, "city" => 62, "sect" => 50, "mountain" => 44, "pass" => 48, _ => 38
         };
+
+        /// <summary>
+        /// v1129 #12/#13: Differentiate grand Tang cities > major sects > small gangs > bandit stockades,
+        /// and visibly scale up player-owned strongholds as the sect expands.
+        /// </summary>
+        private Texture2D IconFor(MapNode node)
+        {
+            if (node == null) return Icon("town");
+            if (host is GameState gs && gs.OwnedStrongholds().Contains(node.id))
+                return Icon(node.type is "capital" or "city" ? "city" : "sect");
+            var fac = data?.Factions?.FirstOrDefault(f => f.seat == node.id);
+            if (fac != null)
+            {
+                if (Diplomacy.Group(fac) == "bandit") return Icon("town");
+                if (fac.reputation < 75 && fac.disciples < 120 && node.type is not ("capital" or "city")) return Icon("town");
+            }
+            return Icon(node.type);
+        }
+
+        private float IconWidthFor(MapNode node)
+        {
+            if (node == null) return 38;
+            if (host is GameState gs && gs.OwnedStrongholds().Contains(node.id))
+                return 46f + gs.SectScale * 8f;
+            var fac = data?.Factions?.FirstOrDefault(f => f.seat == node.id);
+            if (fac != null)
+            {
+                if (Diplomacy.Group(fac) == "bandit") return 30f;
+                if (fac.reputation < 75 && fac.disciples < 120 && node.type is not ("capital" or "city")) return 36f;
+            }
+            return IconWidth(node.type);
+        }
 
         private static string TypeName(string type) => type switch
         {
@@ -286,8 +318,8 @@ namespace Wuxia
         private void AddNode(MapNode node)
         {
             Vector2 p = Position(node);
-            var texture = Icon(node.type);
-            float width = IconWidth(node.type);
+            var texture = IconFor(node);
+            float width = IconWidthFor(node);
             float height = texture == null ? width * .6f : width * texture.height / texture.width;
             // The icon's foot (bottom-centre) stands on the node's map coordinate.
             var button = MapUi.Button(iconLayer, "", p.x, p.y, width, height, () => ShowNode(node), Color.clear);
@@ -459,7 +491,7 @@ namespace Wuxia
                 float width = Mathf.Clamp(label.text.Length * (label.fontSize + 1) + 16, 48, 180);
                 plate.sizeDelta = new Vector2(width,30);
                 Vector2 marker = point*zoom+offset;
-                float icon = IconWidth(node.type) * iconScale;
+                float icon = IconWidthFor(node) * iconScale;
                 Vector2[] candidates = {
                     new(-width/2, 10), new(icon/2, -12), new(-width-icon/2, -12), new(-width/2, -icon*.62f - 26)
                 };

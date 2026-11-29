@@ -119,6 +119,29 @@ namespace Wuxia
             }
             Part("Water vat", PrimitiveType.Cylinder, root, new(8.5f, .35f, -16.6f), new(.91f, .35f, .91f), Tint("#554A42"), "Timber");
             Part("Water surface", PrimitiveType.Cylinder, root, new(8.5f, .705f, -16.6f), new(.72f, .012f, .72f), Tint("#56675E"));
+
+            // #12 Visual Expansion: higher sect scales visibly add grand corner watch-towers & wing lanterns along expanded walls.
+            if (scale >= 1)
+            {
+                float wx = yardWidth * 0.5f - 1.2f;
+                foreach (float sx in new[] { -wx, wx })
+                foreach (float sz in new[] { -19.5f, 19.5f })
+                {
+                    Part("Corner tower plinth", PrimitiveType.Cube, root, new(sx, .65f, sz), new(2.2f, 1.3f, 2.2f), Tint("#8D8779"), "Paving");
+                    Part("Corner tower body", PrimitiveType.Cube, root, new(sx, 1.9f, sz), new(1.8f, 1.4f, 1.8f), Tint("#B89E7E"), "Plaster");
+                    var roof = new GameObject("Corner tower roof").transform;
+                    roof.SetParent(root, false);
+                    roof.localPosition = new(sx, 0, sz);
+                    halls.Roof(roof, 2.5f, 2.5f, 2.6f, .75f, true);
+                }
+            }
+            if (scale >= 2)
+            {
+                // Grand honorific archway (山門牌樓) framing the main central avenue
+                foreach (float px in new[] { 2.6f, 7.4f })
+                    Part("Arch pillar", PrimitiveType.Cylinder, root, new(px, 1.8f, -12.5f), new(.22f, 1.8f, .22f), Tint("#7E2E24"), "Timber");
+                Part("Arch lintel", PrimitiveType.Cube, root, new(5f, 3.35f, -12.5f), new(5.6f, .42f, .48f), Tint("#C9A45A"), "Timber");
+            }
             StaticBatchingUtility.Combine(root.gameObject);
         }
 
@@ -281,6 +304,27 @@ namespace Wuxia
             Part("Stone stack", PrimitiveType.Cube, parent, new(w * .24f, .44f, -d * .20f),
                 new(.46f, .28f, .38f), Tint("#A6A092"), "Paving");
             return scafH + .85f;
+        }
+
+        public void RemoveBuilding(int index, int[] cells)
+        {
+            if (placedBuildings.TryGetValue(index, out var prev))
+            {
+                foreach (var c in prev.colliders) slotTargets.Remove(c);
+                if (prev.go != null)
+                {
+                    ui.RemoveWorldLabel(prev.go.transform);
+                    buildingLabels.Remove(prev.go.transform);
+                    prev.go.SetActive(false);
+                    Object.Destroy(prev.go);
+                }
+                placedBuildings.Remove(index);
+            }
+            foreach (int cell in cells ?? System.Array.Empty<int>())
+            {
+                if (cell >= 0 && cell < plots.Length && plots[cell] != null)
+                    plots[cell].transform.parent.gameObject.SetActive(true);
+            }
         }
 
         public void SpawnDisciple(DiscipleData data, Texture2D standee = null)

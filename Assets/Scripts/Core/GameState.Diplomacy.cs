@@ -142,7 +142,7 @@ namespace Wuxia
         internal int Attitude(MapFaction faction) =>
             Mathf.Clamp(Diplomacy.BaseAttitude(faction) + RelationShift(faction.id), -100, 100);
 
-        private void ShiftAttitude(MapFaction faction, int delta)
+        internal void ShiftAttitude(MapFaction faction, int delta)
         {
             if (faction == null || delta == 0) return;
             Story.relations ??= Array.Empty<StoryValue>();
@@ -213,9 +213,10 @@ namespace Wuxia
             return best;
         }
 
-        /// <summary>本派聲威: reputation, a fifth of the sect's martial power and five per sworn ally.</summary>
-        internal int Prestige => Reputation + SectPower / 5 +
-            5 * (Story.ties ?? Array.Empty<DiploTie>()).Count(tie => tie != null && (tie.status & Diplomacy.Alliance) != 0);
+        /// <summary>本派聲威: humble at founding (~32), scales with reputation, sect scale, martial power, allies &amp; holdings.</summary>
+        internal int Prestige => Reputation + SectPower / 25 + SectScale * 15
+            + 8 * (Story.ties ?? Array.Empty<DiploTie>()).Count(tie => tie != null && (tie.status & Diplomacy.Alliance) != 0)
+            + 4 * (Story.heldNodes?.Length ?? 0);
 
         /// <summary>+8% sect power per defence pact or sworn alliance, at most +40%.</summary>
         internal float DiplomacyPowerBonus => Mathf.Min(.4f, (Story.ties ?? Array.Empty<DiploTie>())

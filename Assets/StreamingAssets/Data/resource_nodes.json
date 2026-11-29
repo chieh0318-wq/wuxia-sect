@@ -1,0 +1,88 @@
+{
+  "nodes": [
+    {
+      "id": "res_emei_lumber", "name": "峨眉山下・古木林場", "kind": "lumber",
+      "parentNode": "emei", "parentFaction": "emei",
+      "silverPerXun": 2, "foodPerXun": 0, "materialsPerXun": 4, "healBonus": 0, "neigongPct": 0,
+      "guardDifficulty": 0.95, "guardCount": 3,
+      "desc": "峨眉山麓千年楠木林，每旬自動向所屬據點輸送大量木石建材並縮短工期。"
+    },
+    {
+      "id": "res_funiu_iron", "name": "伏牛山麓・精鐵礦山", "kind": "mine",
+      "parentNode": "funiu", "parentFaction": "funiu",
+      "silverPerXun": 6, "foodPerXun": 0, "materialsPerXun": 3, "healBonus": 0, "neigongPct": 0,
+      "guardDifficulty": 0.90, "guardCount": 3,
+      "desc": "伏牛山南坡老鐵礦，每旬穩定產出銀兩與鍛造用精鐵建材。"
+    },
+    {
+      "id": "res_huashan_spring", "name": "華陰山谷・寒玉靈泉", "kind": "spring",
+      "parentNode": "huashan", "parentFaction": "huayue",
+      "silverPerXun": 2, "foodPerXun": 0, "materialsPerXun": 0, "healBonus": 1, "neigongPct": 12,
+      "guardDifficulty": 1.05, "guardCount": 3,
+      "desc": "華山深谷天然靈泉，所屬勢力門人每旬自動加速療傷，並提升內功修習進度 +12%。"
+    },
+    {
+      "id": "res_zhongnan_herbs", "name": "終南山・百草藥谷", "kind": "herbs",
+      "parentNode": "zhongnan", "parentFaction": "louguan",
+      "silverPerXun": 4, "foodPerXun": 3, "materialsPerXun": 1, "healBonus": 1, "neigongPct": 5,
+      "guardDifficulty": 0.95, "guardCount": 3,
+      "desc": "終南山秘谷盛產當歸靈芝，穩定供應銀糧並助門人療養調息。"
+    },
+    {
+      "id": "res_hongzhou_tea", "name": "洪州西山・名茶園", "kind": "tea",
+      "parentNode": "hongzhou", "parentFaction": "nongchao",
+      "silverPerXun": 7, "foodPerXun": 2, "materialsPerXun": 0, "healBonus": 0, "neigongPct": 0,
+      "guardDifficulty": 0.85, "guardCount": 3,
+      "desc": "江南名茶產地，每旬為所屬據點帶來豐厚茶稅銀兩。"
+    },
+    {
+      "id": "res_luoyang_silver", "name": "洛陽近郊・官銀礦", "kind": "mine",
+      "parentNode": "luoyang", "parentFaction": "henan_fu",
+      "silverPerXun": 9, "foodPerXun": 0, "materialsPerXun": 2, "healBonus": 0, "neigongPct": 0,
+      "guardDifficulty": 1.15, "guardCount": 4,
+      "desc": "東都外圍銀礦場，銀兩產量冠絕中原，守衛森嚴。"
+    },
+    {
+      "id": "res_yangzhou_salt", "name": "揚州運河・淮南鹽場", "kind": "salt",
+      "parentNode": "yangzhou", "parentFaction": "yanbang",
+      "silverPerXun": 10, "foodPerXun": 2, "materialsPerXun": 0, "healBonus": 0, "neigongPct": 0,
+      "guardDifficulty": 1.05, "guardCount": 4,
+      "desc": "漕運咽喉鹽場，每旬產出巨額銀兩，為揚州鹽幫命脈。"
+    },
+    {
+      "id": "res_wudang_pine", "name": "武當山麓・古松木材廠", "kind": "lumber",
+      "parentNode": "wudang", "parentFaction": "wulong",
+      "silverPerXun": 2, "foodPerXun": 1, "materialsPerXun": 4, "healBonus": 0, "neigongPct": 0,
+      "guardDifficulty": 0.95, "guardCount": 3,
+      "desc": "武當山下良木密布，每旬穩定輸送大量營造建材。"
+    },
+    {
+      "id": "res_tiantai_spring", "name": "天台山・雲霧溫泉", "kind": "spring",
+      "parentNode": "tiantai", "parentFaction": "chicheng",
+      "silverPerXun": 3, "foodPerXun": 0, "materialsPerXun": 0, "healBonus": 1, "neigongPct": 12,
+      "guardDifficulty": 1.05, "guardCount": 3,
+      "desc": "赤城劍閣外圍溫泉勝地，常年霧氣氤氳，最利療傷與吐納內功。"
+    },
+    {
+      "id": "res_hengshan_copper", "name": "衡山・赤銅礦脈", "kind": "mine",
+      "parentNode": "hengshan", "parentFaction": "zhurong",
+      "silverPerXun": 6, "foodPerXun": 0, "materialsPerXun": 3, "healBonus": 0, "neigongPct": 0,
+      "guardDifficulty": 1.00, "guardCount": 3,
+      "desc": "南嶽衡山赤銅礦，奪下可大幅削弱祝融門財力並充實本門鍛爐。"
+    },
+    {
+      "id": "res_taihang_iron", "name": "太行山・黑鐵礦坑", "kind": "mine",
+      "parentNode": "taihang", "parentFaction": "taihang",
+      "silverPerXun": 5, "foodPerXun": 0, "materialsPerXun": 4, "healBonus": 0, "neigongPct": 0,
+      "guardDifficulty": 0.90, "guardCount": 3,
+      "desc": "太行十八寨私採鐵礦，先奪此礦可斷其兵甲來源、削弱山寨防務。"
+    },
+    {
+      "id": "res_shaolin_fields", "name": "嵩山山麓・千畝良田", "kind": "farm",
+      "parentNode": "shaolin", "parentFaction": "shaolin",
+      "silverPerXun": 2, "foodPerXun": 8, "materialsPerXun": 0, "healBonus": 0, "neigongPct": 0,
+      "guardDifficulty": 1.10, "guardCount": 4,
+      "desc": "嵩山腳下肥沃良田，每旬自動向所屬山門輸送豐沛糧食。"
+    }
+  ]
+}

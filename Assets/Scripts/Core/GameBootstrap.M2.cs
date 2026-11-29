@@ -143,11 +143,16 @@ namespace Wuxia
         private void StartMapAssaultBattle(BattleRequest encounter, System.Action<bool> done)
         {
             if (state == null || ui.BattleOpen) return;
+            if (encounter.expeditionParty is { Length: > 0 })
+            {
+                StartAssignedAssault(encounter, done);
+                return;
+            }
             if (!capturing && state.ChooseMapParty != null)
             {
-                state.ChooseMapParty("率眾攻討", party =>
+                state.ChooseMapParty("率眾攻討（不限人數）", party =>
                 {
-                    if (state.ActionPoints < 2 || !AssignmentSystem.Commit(state, party)) return;
+                    if (state.ActionPoints < 2 || !AssignmentSystem.Commit(state, party, "combat")) return;
                     encounter.expeditionParty = party;
                     StartAssignedAssault(encounter, done);
                 });

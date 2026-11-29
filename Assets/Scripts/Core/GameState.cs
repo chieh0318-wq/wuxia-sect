@@ -245,6 +245,7 @@ namespace Wuxia
             if (!string.IsNullOrEmpty(breakthrough))
                 report.Lines.Add(breakthrough);
             EvaluateTalentGrowth(report);
+            ApplyRegionalResourceTurn(report);
             RecoverInjuries();
             AdvanceDispatches(report);
             EvaluateQuestlines();
@@ -254,6 +255,7 @@ namespace Wuxia
                 RaidMonth(report);
                 FactionMonth(report);
                 PatronMonth(report);
+                SandboxAiMonth(report);
             }
             report.Lines.Add($"行動力已恢復 {ActionPoints}／{ApMax}。");
             report.Lines.Add($"本旬結餘　銀兩 {Silver}、糧食 {Food}、聲望 {Reputation}");

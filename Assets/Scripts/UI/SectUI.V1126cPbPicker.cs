@@ -72,9 +72,11 @@ namespace Wuxia
             var (matchedText, talentTip, talentBonus) = MatchedTalents(state, id, talentKey);
             int buildQuality = GameState.ConstructionQuality(prediction.Quality);
             float success = chance ?? prediction.Success;
+            bool adventure = action is "explore" or "secret_realm" or "map_party";
             string quality = action == "build_plot" ? PickerBuildQuality(state, id, buildQuality)
                 : spar ? state.StudyLabel(id, compact: true)
-                : campaign ? $"統領 {SectCampaign.CommandCapacity(state, id)} 兵"
+                : campaign ? $"戰力 {state.SparPower(id):0}"
+                : adventure ? $"戰力 {state.SparPower(id):0}\n歷練收穫 {prediction.Quality:P0}"
                 : $"{prediction.Quality:P0}";
             string qualityTip = BuildQualityTip(state, id, action, matchedText);
             string skillText = line == null ? "—" : $"{EffectText.LineName(line.id)} {line.rank}";

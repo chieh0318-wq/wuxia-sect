@@ -16,6 +16,7 @@ namespace Wuxia
         private static readonly Color Soft = new(.83f, .72f, .55f), Jade = new(.20f, .39f, .28f);
         private readonly WorldMapData data;
         private readonly Action changed;
+        private readonly Action<MapFaction> focusOnMap;
         private readonly RectTransform root, listView, rows, detail, side, wide, overlay;
         private readonly Text header;
         private readonly Button factionsTab, specialTab, victoryTab;
@@ -31,10 +32,11 @@ namespace Wuxia
         internal bool TalkCommitted => talk?.Committed == true;
         internal event Action Closed;
 
-        internal DiplomacyPanel(Transform parent, WorldMapData data, Action changed)
+        internal DiplomacyPanel(Transform parent, WorldMapData data, Action changed, Action<MapFaction> focusOnMap = null)
         {
             this.data = data;
             this.changed = changed;
+            this.focusOnMap = focusOnMap;
             root = MapUi.Docket(parent, "外交折衝", 0, 0, 1600, 900, false);
             var masthead = MapUi.Kit(root, "刊首", 12, 8, 1576, 80, "Wood");
             MapUi.Text(masthead, "外交折衝", 27, 6, 250, 68, 36, MapUi.Paper);
@@ -194,7 +196,8 @@ namespace Wuxia
                 MapUi.Panel(rect, "旗色", 6, 8, 8, RowHeight - 22, faction.Tint).GetComponent<Image>().raycastTarget = false;
                 MapUi.Text(rect, faction.Label, 70, 2, 164, 30, 21, chosen ? MapUi.Red : MapUi.Ink, TextAnchor.MiddleLeft, "Names");
                 string tags = ties != 0 ? "・" + string.Join("・", Diplomacy.TieNames(ties).Split('・').Take(2)) : "";
-                MapUi.Text(rect, (known ? Diplomacy.GroupName(faction) : "未探明") + tags, 70, 32, 176, 26, 18,
+                string distTag = DistanceTag(faction.seat);
+                MapUi.Text(rect, (known ? Diplomacy.GroupName(faction) : "未探明") + (distTag.Length > 0 ? "・" + distTag : "") + tags, 70, 32, 230, 26, 17,
                     (ties & (Diplomacy.Alliance | Diplomacy.Vassal | Diplomacy.Merged)) != 0 ? Jade : MapUi.Red);
                 MapUi.Text(rect, known ? $"{Diplomacy.AttitudeLabel(attitude)} {attitude:+0;-0;0}" : "態度 ？", 238, 2, 190, 30, 19,
                     known ? Diplomacy.AttitudeColor(attitude) : MapUi.Ink, TextAnchor.MiddleRight, "Numbers");
@@ -215,6 +218,34 @@ namespace Wuxia
             MapUi.Panel(parent, "中線", x + half - 1, y - 3, 2, height + 6, MapUi.Ink).GetComponent<Image>().raycastTarget = false;
         }
 
+        private string DistanceTag(string targetSeat)
+        {
+            if (state == null || string.IsNullOrEmpty(targetSeat)) return "";
+            string home = state.Story?.mapNode;
+            if (string.IsNullOrEmpty(home)) return "";
+            if (home == targetSeat) return "同城";
+            var q = new Queue<(string id, int hops)>();
+            var seen = new HashSet<string> { home };
+            q.Enqueue((home, 0));
+            while (q.Count > 0)
+            {
+                var (cur, h) = q.Dequeue();
+                if (h >= 12) continue;
+                foreach (var edge in data.Roads)
+                {
+                    string next = edge.a == cur ? edge.b : edge.b == cur ? edge.a : null;
+                    if (next == null || !seen.Add(next)) continue;
+                    if (next == targetSeat)
+                    {
+                        string zone = h + 1 <= 2 ? "近鄰" : h + 1 <= 4 ? "周邊" : "遠方";
+                        return $"{zone}・{h + 1}站";
+                    }
+                    q.Enqueue((next, h + 1));
+                }
+            }
+            return "遠方";
+        }
+
         // ---- Selected faction ------------------------------------------------------------------
 
         private void DrawDetail()
@@ -226,11 +257,14 @@ namespace Wuxia
             int attitude = state.Attitude(faction), ties = state.Ties(faction.id);
             MapUi.Portrait(detail, known ? PortraitService.Resolve(faction.PortraitId) : null, 0, 4, 120, 156);
             if (!known) MapUi.Text(detail, "？", 0, 4, 120, 156, 54, MapUi.Paper, TextAnchor.MiddleCenter);
-            MapUi.Text(detail, faction.Label, 136, 0, 360, 46, 31, MapUi.Ink, TextAnchor.MiddleLeft, "Names");
+            MapUi.Text(detail, faction.Label, 136, 0, 300, 46, 31, MapUi.Ink, TextAnchor.MiddleLeft, "Names");
+            if (focusOnMap != null && !string.IsNullOrEmpty(faction.seat))
+                MapUi.Button(detail, "地圖查看 ›", 446, 4, 118, 38, () => { Close(); focusOnMap(faction); }, MapUi.Red, 18);
             var flag = MapUi.Panel(detail, "勢力旗", 574, 0, 50, 70, faction.Tint);
             flag.GetComponent<Image>().raycastTarget = false;
             MapUi.Text(flag, faction.Label.Substring(0, 1), 0, 4, 50, 56, 32, MapUi.Paper, TextAnchor.MiddleCenter, "Names");
-            MapUi.Text(detail, $"{Diplomacy.GroupName(faction)}・{faction.TypeName}　{data.NodeLabel(faction.seat)}", 136, 48, 430, 28, 19, MapUi.Red);
+            string dist = DistanceTag(faction.seat);
+            MapUi.Text(detail, $"{Diplomacy.GroupName(faction)}・{faction.TypeName}　{data.NodeLabel(faction.seat)}{(dist.Length > 0 ? $"（{dist}）" : "")}", 136, 48, 430, 28, 19, MapUi.Red);
             MapUi.Text(detail, known ? $"首領　{faction.leader ?? "不詳"}" : "首領　尚待打探（可遣使拜訪）", 136, 78, 494, 28, 19, MapUi.Ink);
             MapUi.Text(detail, "態度", 136, 110, 70, 30, 20, MapUi.Ink);
             MapUi.Text(detail, known ? $"{Diplomacy.AttitudeLabel(attitude)}　{attitude:+0;-0;0}" : "？", 206, 110, 260, 30, 22,

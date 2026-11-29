@@ -18,6 +18,7 @@ namespace Wuxia
         internal readonly List<MonthlyReport> PendingReports = new();
         internal Action<string, Action<string[]>> ChooseMapParty;
         private string[] travellingMembers;
+        internal string[] ArrivedMapParty => travellingMembers;
 
         internal bool CommitMapTravel(IEnumerable<string> party, int ap, string destination)
         {

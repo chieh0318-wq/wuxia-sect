@@ -116,27 +116,68 @@ namespace Wuxia
 
         private void StartOffensiveCampaign(MapNode node, MapFaction foe, Action<string> finished)
         {
-            if (campaignOpen) return;
+            if (campaignOpen || ui.BattleOpen) return;
             if (state.CampaignBlock(node, foe) is string blocked) { finished(blocked); return; }
-            ui.ChooseCampaignAssignment(state, $"調兵攻取{node.Label}", party =>
+
+            // Strictly use arrived world-map expedition party at this node if present (no teleporting home disciples).
+            var arrived = state.PartyNode == node.id && state.ArrivedMapParty is { Length: > 0 }
+                ? state.ArrivedMapParty.Distinct().ToArray()
+                : Array.Empty<string>();
+
+            void LaunchMartialAssault(string[] party)
             {
-                int troops = Mathf.Clamp(foe.disciples / 2, 200, 3200);
-                OpenCampaign(new SectCampaign(state, party, foe, troops, support: state.CampaignSupport),
-                    $"門派戰役　{node.Label}攻防", foe, 2,
-                    () => state.CampaignBlock(node, foe) == null
-                        && AssignmentSystem.Commit(state, party) && state.TrySpendAp(2, "campaign:" + node.id), won =>
+                if (party == null || party.Length == 0) { finished("無可用出戰人員。"); return; }
+                if (state.CampaignBlock(node, foe) is string blk) { finished(blk); return; }
+                if (!AssignmentSystem.Commit(state, party, "combat") || !state.TrySpendAp(2, "campaign:" + node.id))
+                {
+                    finished("行動力或出勤次數不足。");
+                    return;
+                }
+                int strength = state.EffectiveFactionStrength(foe);
+                int enemyTotal = Mathf.Clamp(3 + strength / 22, 4, 10);
+                float diff = Mathf.Clamp(0.85f + strength / 160f, 0.85f, 1.45f);
+                var req = new BattleRequest
+                {
+                    encounter = BattleEncounter.Boss,
+                    ground = BattleGround.MountainGate,
+                    expeditionParty = party,
+                    enemyCount = enemyTotal,
+                    enemyLeadName = !string.IsNullOrWhiteSpace(foe.leader) ? foe.leader : foe.Label + "掌門",
+                    enemyLeadPortrait = foe.PortraitId,
+                    leadAsStandee = true,
+                    commanderDuel = true,
+                    difficulty = diff,
+                    onComplete = won =>
                     {
                         if (won)
                         {
-                            state.Story.heldNodes = (state.Story.heldNodes ?? Array.Empty<string>()).Append(node.id).ToArray();
+                            state.Story.heldNodes = (state.Story.heldNodes ?? Array.Empty<string>()).Append(node.id).Distinct().ToArray();
+                            state.ClaimStrongholdFromAI(node.id, foe.id);
                             state.ApplyEffects(new[] { new GameEffect { key = "relation", @ref = foe.id, value = -25 } });
-                            state.Apply(new Yield { reputation = GameState.CampaignWinReputation, silver = 30, food = 20 });
+                            state.Apply(new Yield { reputation = GameState.CampaignWinReputation, silver = 35, food = 25 });
                             foreach (string id in party) AssignmentSystem.Credit(state, id, 3);
                         }
-                        else state.Apply(new Yield { reputation = -2 });
-                        finished(won ? $"攻取{node.Label}。銀兩＋30、糧食＋20、聲望＋{GameState.CampaignWinReputation}。" : $"攻取{node.Label}失利，聲望 −2。");
-                    }, null);
-            });
+                        else
+                        {
+                            state.Apply(new Yield { reputation = -2 });
+                        }
+                        ui.Refresh(state);
+                        ShowCommands();
+                        finished(won
+                            ? $"傾巢攻山大捷！我方 {party.Length} 人擊敗{foe.Label}守山眾高手，奪下{node.Label}（已可切入該據點建設或拆除原有建築）！銀兩＋35、糧食＋25、聲望＋{GameState.CampaignWinReputation}。"
+                            : $"攻山失利，{foe.Label}守山高手頑強，眾人負傷撤回（聲望 −2）。");
+                    }
+                };
+                ui.StartTurnBattle(state, req, this);
+            }
+
+            if (arrived.Length > 0)
+            {
+                LaunchMartialAssault(arrived);
+                return;
+            }
+            // No pre-staged party: allow dispatching unlimited sect members (all-out sect assault!).
+            ui.ChooseMapAssignment(state, $"舉派攻山・{node.Label}（不限人數）", LaunchMartialAssault);
         }
 
         private void OpenCampaign(SectCampaign battle, string title, MapFaction faction, int apCost, Func<bool> begin,

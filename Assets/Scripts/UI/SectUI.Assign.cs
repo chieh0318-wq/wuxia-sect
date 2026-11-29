@@ -74,8 +74,11 @@ namespace Wuxia
         internal void ChooseCampaignAssignment(GameState state, string title, Action<string[]> selected) =>
             ChooseAboveMap(state, title, "campaign", 10, selected);
 
-        internal void ChooseMapAssignment(GameState state, string title, Action<string[]> selected) =>
-            ChooseAboveMap(state, title, "secret_realm", 3, selected);
+        internal void ChooseMapAssignment(GameState state, string title, Action<string[]> selected)
+        {
+            bool assault = !string.IsNullOrEmpty(title) && (title.Contains("攻") || title.Contains("討") || title.Contains("征") || title.Contains("舉派"));
+            ChooseAboveMap(state, title, assault ? "campaign" : "secret_realm", assault ? 20 : 3, selected);
+        }
 
         private void ChooseAboveMap(GameState state, string title, string actionId, int limit,
             Action<string[]> selected, Func<string, float> chance = null,

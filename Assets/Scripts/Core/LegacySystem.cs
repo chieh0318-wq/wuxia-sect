@@ -60,9 +60,16 @@ namespace Wuxia
             new()
             {
                 id = "leg_flute", name = "紫竹玉笛", category = "武器裝備", icon = "item_flute", cost = 20, maxQty = 1,
-                desc = "寒玉嵌節的紫竹鐵笛，既是雅物亦是內家兵刃，運氣輕靈、先發制人。",
-                statsText = "武器（內功）・內功 +12・先手 +4・命中 +3%・內防 +4",
+                desc = "寒玉嵌節的紫竹鐵笛（樂器類・內功兵器），以音律內息傷敵並可奏曲振奮全隊。",
+                statsText = "樂器・內功 +12・先手 +4・命中 +3%・內防 +4",
                 gear = new GearItem { slot = "武器", name = "紫竹玉笛", grade = "精良", qiPower = 12, speed = 4, hit = 0.03f, innerDefense = 4 }
+            },
+            new()
+            {
+                id = "leg_guqin", name = "焦尾古琴", category = "武器裝備", icon = "item_flute", cost = 22, maxQty = 1,
+                desc = "名匠所斫七弦古琴（樂器類・內功兵器），弦音所至群敵震懾，亦能清心普善、調氣療傷。",
+                statsText = "樂器・內功 +16・內力 +35・回氣 +1",
+                gear = new GearItem { slot = "武器", name = "焦尾古琴", grade = "珍品", qiPower = 16, qi = 35, qiRegen = 1 }
             },
             new()
             {

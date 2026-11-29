@@ -156,13 +156,15 @@ namespace Wuxia
         }
 
         internal void ShowPoachDetail(GameState state, StoryCharacter person, MapFaction faction, string leaderName,
-            string seatName, int strength, int relShift, int attitude, int giftSilver, int chancePct,
-            string poachLabel, bool canPoach, Action onPoach, Action onOpenMap, Action onBack)
+            string seatName, int strength, int relShift, int attitude, int giftSilver, int chancePct, string breakdown,
+            string poachLabel, bool canPoach, Action onPoach,
+            string befriendLabel, bool canBefriend, Action onBefriend, Action onOpenMap, Action onBack)
         {
             ShowCreation($"私下挖角・{person.name}", Array.Empty<string>(), new (string, Action)[]
             {
                 ("返回", onBack),
                 ("前往江湖地圖查看該派", onOpenMap),
+                (befriendLabel, canBefriend ? onBefriend : null),
                 (poachLabel, canPoach ? onPoach : null)
             }, null);
 
@@ -171,8 +173,9 @@ namespace Wuxia
                 if (!child.gameObject.activeSelf) continue;
                 var rect = (RectTransform)child;
                 bool isPoach = child.name == poachLabel;
-                StyleKoeiButton(rect, isPoach && canPoach);
-                if (isPoach && !canPoach)
+                bool isBefriend = child.name == befriendLabel;
+                StyleKoeiButton(rect, (isPoach && canPoach) || (isBefriend && canBefriend));
+                if ((isPoach && !canPoach) || (isBefriend && !canBefriend))
                 {
                     var btn = child.GetComponent<Button>();
                     if (btn != null) btn.interactable = false;
@@ -227,10 +230,9 @@ namespace Wuxia
             KoeiUiKit.AddKoeiCorners(costBox, 8, 1.5f, KoeiUiKit.GoldLine);
 
             string costSummary =
-                $"預估成功率：約 {chancePct}%（視使者口才微調）\n" +
-                $"所需厚禮：銀 {giftSilver} 兩　｜　行動力 2 點\n" +
-                $"本門現有：銀 {state.Silver} 兩・行動力 {state.ActionPoints}/{state.ApMax}\n" +
-                $"本門床位：弟子 {state.Disciples.Count}／{(state.Beds > 0 ? state.Beds.ToString() : "無限制")}";
+                $"預估成功率：約 {chancePct}%（{breakdown}）\n" +
+                $"私下結交：銀 10・行動力 1（不掉門派關係，拉高勝算）\n" +
+                $"正式挖角：銀 {giftSilver}・行動力 2　｜　床位 {state.Disciples.Count}/{(state.Beds > 0 ? state.Beds.ToString() : "∞")}";
             var costLbl = Label(costBox, costSummary, 18, TextAnchor.UpperLeft);
             costLbl.color = KoeiUiKit.Ivory;
             costLbl.horizontalOverflow = HorizontalWrapMode.Wrap;

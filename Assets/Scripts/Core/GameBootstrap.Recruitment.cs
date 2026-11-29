@@ -116,12 +116,25 @@ namespace Wuxia
         {
             int cha = AssignmentSystem.Attribute(state, GameState.HeroId, "cha");
             int rel = state.RelationShift(faction.id);
+            int affinity = state.CharacterRelation(target.id);
+            float affinityBonus = Mathf.Clamp(affinity * 0.6f, 0f, 45f);
             float pct = 14f
                 + (cha - 10) * 1.6f
                 + Mathf.Min(12f, state.Reputation * 0.22f)
-                + (rel >= 20 ? 6f : rel < -10 ? -6f : 0f);
+                + (rel >= 20 ? 6f : rel < -10 ? -6f : 0f)
+                + affinityBonus;
             if (target.id is "prodigy_shaolin" or "prodigy_chicheng") pct -= 5f;
-            return Mathf.Clamp(Mathf.RoundToInt(pct), 12, 45);
+            return Mathf.Clamp(Mathf.RoundToInt(pct), 12, 75);
+        }
+
+        private string PoachBreakdownText(StoryCharacter target, MapFaction faction)
+        {
+            int cha = AssignmentSystem.Attribute(state, GameState.HeroId, "cha");
+            int chaPct = Mathf.RoundToInt((cha - 10) * 1.6f);
+            int repPct = Mathf.RoundToInt(Mathf.Min(12f, state.Reputation * 0.22f));
+            int affinity = state.CharacterRelation(target.id);
+            int affPct = Mathf.RoundToInt(Mathf.Clamp(affinity * 0.6f, 0f, 45f));
+            return $"基礎 14%・魅力 {chaPct:+0;-0;0}%・聲望 +{repPct}%・私交({affinity}) +{affPct}%";
         }
 
         private void OpenPoachRecruitment()
@@ -167,9 +180,14 @@ namespace Wuxia
             int attitude = state.Attitude(faction);
             int strength = Diplomacy.Strength(faction);
 
+            int chanceLive = PoachChancePct(target, faction);
+            bool canBefriend = state.ActionPoints >= 1 && state.Silver >= 10;
+            string befriendLabel = canBefriend ? "私下結交（行1・銀10）" : "私下結交（銀/行不足）";
+
             ui.ShowPoachDetail(state, target, faction, leaderName, seatName, strength, relShift, attitude,
-                giftSilver, chancePct, poachLabel, canPoach,
-                () => ConfirmPoach(target, faction, giftSilver, chancePct),
+                giftSilver, chanceLive, PoachBreakdownText(target, faction), poachLabel, canPoach,
+                () => ConfirmPoach(target, faction, giftSilver, chanceLive),
+                befriendLabel, canBefriend, () => BefriendPoachTarget(target, faction, giftSilver),
                 () =>
                 {
                     ui.CloseModal(force: true);
@@ -177,6 +195,26 @@ namespace Wuxia
                     map.FocusFaction(faction);
                 },
                 OpenPoachRecruitment);
+        }
+
+        private void BefriendPoachTarget(StoryCharacter target, MapFaction faction, int giftSilver)
+        {
+            if (state.ActionPoints < 1 || state.Silver < 10) return;
+            var before = ActionSnapshot();
+            if (!state.TrySpendAp(1, "befriend")) return;
+            state.Pay(new Cost { silver = 10 });
+            int cha = AssignmentSystem.Attribute(state, GameState.HeroId, "cha");
+            int gain = Mathf.Clamp(16 + (cha - 10) / 2, 14, 26);
+            state.ApplyEffects(new[] { new GameEffect { key = "charRelation", @ref = target.id, value = gain } });
+            state.RecordTalentActivity(GameState.HeroId, "diplomacy");
+            int nowAff = state.CharacterRelation(target.id);
+            int nowChance = PoachChancePct(target, faction);
+            ui.Refresh(state);
+            ShowActionResult("私下結交", before,
+                $"以茶會友、暗中往來，與{target.name}私交好感 +{gain}（現 {nowAff}），正式挖角成功率提升至約 {nowChance}%（未損及{faction.Label}關係）。",
+                () => OpenPoachDetail(target, faction, giftSilver, nowChance),
+                speakerId: target.id,
+                spokenLine: $"掌門這番切磋指點令人受益匪淺。江湖路遠，日後有空不妨再敘。");
         }
 
         private void ConfirmPoach(StoryCharacter target, MapFaction faction, int giftSilver, int chancePct)

@@ -561,8 +561,9 @@
       "desc": "炒麥、棗泥、松子和蜜搓成丸，一丸頂半日飢。",
       "effects": [
         {
-          "key": "food",
-          "value": 15
+          "key": "con",
+          "value": 1,
+          "ref": ""
         }
       ],
       "grantsRank": "B",
@@ -614,8 +615,9 @@
       "desc": "生鐵灌熟鐵，數宿成鋼。打農具、修兵器都靠它。",
       "effects": [
         {
-          "key": "silver",
-          "value": 15
+          "key": "str",
+          "value": 1,
+          "ref": ""
         }
       ],
       "grantsRank": "B",
@@ -630,11 +632,13 @@
       "effects": [
         {
           "key": "str",
-          "value": 1
+          "value": 1,
+          "ref": ""
         },
         {
-          "key": "silver",
-          "value": 25
+          "key": "studyPct",
+          "value": 15,
+          "ref": "forging"
         }
       ],
       "grantsRank": "A",
@@ -667,8 +671,9 @@
       "desc": "粟特人的記帳法，一本帳記得清三國的錢。",
       "effects": [
         {
-          "key": "silver",
-          "value": 20
+          "key": "wit",
+          "value": 1,
+          "ref": ""
         }
       ],
       "grantsRank": "B",
@@ -683,11 +688,13 @@
       "effects": [
         {
           "key": "cha",
-          "value": 1
+          "value": 1,
+          "ref": ""
         },
         {
-          "key": "silver",
-          "value": 40
+          "key": "recruitCostPct",
+          "value": -8,
+          "ref": ""
         }
       ],
       "grantsRank": "A",
@@ -702,11 +709,18 @@
       "effects": [
         {
           "key": "cha",
-          "value": 2
+          "value": 2,
+          "ref": ""
         },
         {
-          "key": "silver",
-          "value": 70
+          "key": "studyPct",
+          "value": 20,
+          "ref": "commerce"
+        },
+        {
+          "key": "recruitCostPct",
+          "value": -12,
+          "ref": ""
         }
       ],
       "grantsRank": "A",
@@ -720,8 +734,9 @@
       "desc": "掘坑深耕、集中施肥，薄田也能多收兩成。",
       "effects": [
         {
-          "key": "food",
-          "value": 20
+          "key": "con",
+          "value": 1,
+          "ref": ""
         }
       ],
       "grantsRank": "B",
@@ -736,11 +751,13 @@
       "effects": [
         {
           "key": "con",
-          "value": 1
+          "value": 1,
+          "ref": ""
         },
         {
-          "key": "food",
-          "value": 40
+          "key": "studyPct",
+          "value": 15,
+          "ref": "farming"
         }
       ],
       "grantsRank": "A",
@@ -754,12 +771,19 @@
       "desc": "田埂種桑，坡地種麻。糧食之外，還有絹帛可賣。",
       "effects": [
         {
-          "key": "food",
-          "value": 25
+          "key": "con",
+          "value": 2,
+          "ref": ""
         },
         {
-          "key": "silver",
-          "value": 20
+          "key": "wit",
+          "value": 1,
+          "ref": ""
+        },
+        {
+          "key": "studyPct",
+          "value": 20,
+          "ref": "farming"
         }
       ],
       "grantsRank": "B",

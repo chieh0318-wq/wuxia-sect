@@ -130,44 +130,87 @@ namespace Wuxia
             Func<Candidate, string> restriction, Action redraw, Action<Candidate> review)
         {
             float width = PickerWidth();
-            PickerHeader(CreationRow("候選門人欄目", 42), width, sort, redraw, false,
+            PickerHeader(CreationRow("候選門人欄目", 40), width, sort, redraw, false,
                 new[] { "姓名", "來歷", "年齡", "武學／上限", "根骨／悟性", "束脩", "入門忠誠", "天賦" });
             var rows = candidates.Select(candidate =>
             {
                 string martial = RankSystem.Martial(candidate.lines), cap = RankSystem.Martial(candidate.lines, true);
-                string status = restriction(candidate);
                 int fee = price(candidate);
                 int talentCount = candidate.talents?.Length ?? 0;
                 int bone = candidate.aptitude?.bone ?? 0, wit = candidate.aptitude?.insight ?? 0;
                 return new PickerRow
                 {
                     id = candidate.id ?? candidate.name ?? "",
-                    cells = new[] { candidate.name + (status.Length == 0 ? "" : "\n" + status),
-                        candidate.origin ?? "—", $"{candidate.age} 歲", $"{martial}／{cap}",
-                        $"{bone}／{wit}", $"銀 {fee}", $"{candidate.loyalty}／100", talentCount.ToString() },
+                    cells = Array.Empty<string>(),
                     keys = new IComparable[] { candidate.name, candidate.origin ?? "", candidate.age,
                         RankSystem.Index(martial), bone + wit, fee, candidate.loyalty, talentCount },
                     toggle = () => review(candidate)
                 };
             });
-            var byName = candidates.GroupBy(candidate => candidate.id ?? candidate.name ?? "").ToDictionary(group => group.Key, group => group.First());
+            var byId = candidates.GroupBy(candidate => candidate.id ?? candidate.name ?? "").ToDictionary(group => group.Key, group => group.First());
             foreach (var row in SortRows(rows, sort))
             {
-                var button = PickerBody(CreationRow("候選門人", 62), width, 62, row);
-                // v1126e #3: the 天賦 cell names the talents and shows their exact effects on hover (a click still opens the card).
-                if (!byName.TryGetValue(row.id ?? "", out var candidate)) continue;
-                var cell = button.GetComponentsInChildren<Text>(true).LastOrDefault();
-                if (cell == null) continue;
-                cell.text = TalentTips.Names(candidate.talents);
-                // Same size as the other cells; two names shrink to fit the 62 px row instead of spilling out.
-                cell.resizeTextMaxSize = cell.fontSize;
-                cell.resizeTextMinSize = 12;
-                cell.resizeTextForBestFit = true;
-                cell.horizontalOverflow = HorizontalWrapMode.Wrap;
-                cell.verticalOverflow = VerticalWrapMode.Truncate;
-                cell.raycastTarget = true;
+                if (!byId.TryGetValue(row.id ?? "", out var candidate)) continue;
+                string martial = RankSystem.Martial(candidate.lines), cap = RankSystem.Martial(candidate.lines, true);
+                string status = restriction(candidate);
+                int fee = price(candidate);
+                int bone = candidate.aptitude?.bone ?? 0, wit = candidate.aptitude?.insight ?? 0;
+                bool isSpecial = candidate.story != null;
+
+                var host = CreationRow("候選門人", 122);
+                var card = Button(host, "", row.toggle);
+                Fill(card);
+                var img = card.GetComponent<Image>();
+                img.sprite = null;
+                img.type = Image.Type.Simple;
+                img.color = isSpecial ? new Color(0.145f, 0.115f, 0.175f, 0.94f) : KoeiUiKit.IndigoButton;
+                KoeiUiKit.AddKoeiCorners(card, 12, 1.8f, isSpecial ? KoeiUiKit.GoldBright : KoeiUiKit.GoldLine);
+                if (isSpecial) UiKit.AccentStripe(card, KoeiUiKit.CrimsonSeal, 6);
+
+                // 3:4 Character Portrait on the left
+                var pFrame = Rect("PortraitFrame", card);
+                Anchor(pFrame, new(0, 0.5f), new(0, 0.5f), new(14, -52), new(92, 52));
+                var pFrameImg = pFrame.gameObject.AddComponent<Image>();
+                pFrameImg.color = isSpecial ? KoeiUiKit.GoldBright : KoeiUiKit.GoldAntique;
+                pFrameImg.raycastTarget = false;
+                var pInner = Rect("Portrait", pFrame);
+                Anchor(pInner, Vector2.zero, Vector2.one, new(2, 2), new(-2, -2));
+                var pTex = PortraitService.Resolve(candidate.portrait ?? candidate.id, candidate.gender);
+                var pRaw = pInner.gameObject.AddComponent<RawImage>();
+                pRaw.texture = pTex;
+                pRaw.raycastTarget = false;
+                if (pTex != null) FitCover(pRaw, pTex, 74f / 100f);
+
+                // Header: Name + Special Badge + Origin + Personality + Age
+                string badge = isSpecial ? "【奇人異士】 " : "";
+                string headerText = $"{badge}{candidate.name}　・　{candidate.origin ?? "江湖來客"}　・　{candidate.personality ?? "沉著"}　・　{candidate.age} 歲";
+                if (!string.IsNullOrEmpty(status)) headerText += $"　[{status}]";
+                var nameLbl = Label(card, headerText, 21, TextAnchor.MiddleLeft);
+                nameLbl.font = UiKit.Font("Names", font);
+                nameLbl.color = isSpecial ? KoeiUiKit.GoldBright : KoeiUiKit.Ivory;
+                Anchor(nameLbl.rectTransform, new(0, 1), new(1, 1), new(108, -38), new(-20, -6));
+
+                // 1-line Character Blurb / Story Hook
+                string blurbText = string.IsNullOrWhiteSpace(candidate.blurb) ? "聞訊前來投帖，願拜入山門習藝。" : candidate.blurb.Trim();
+                var blurbLbl = Label(card, blurbText, 17, TextAnchor.UpperLeft);
+                blurbLbl.color = KoeiUiKit.IvoryMuted;
+                blurbLbl.resizeTextForBestFit = false;
+                blurbLbl.verticalOverflow = VerticalWrapMode.Truncate;
+                Anchor(blurbLbl.rectTransform, new(0, 0), new(1, 1), new(108, 42), new(-20, -38));
+
+                // Bottom Stats Strip + Talent Hover Chip
+                string statsLine = $"武學 {martial}／上限 {cap}　｜　根骨 {bone}・悟性 {wit}　｜　入門忠誠 {candidate.loyalty}　｜　束脩 銀 {fee}";
+                var statsLbl = Label(card, statsLine, 17, TextAnchor.MiddleLeft);
+                statsLbl.color = KoeiUiKit.GoldBright;
+                Anchor(statsLbl.rectTransform, new(0, 0), new(0.68f, 0), new(108, 8), new(-8, 38));
+
+                string talentNames = TalentTips.Names(candidate.talents);
+                var talentLbl = Label(card, "天賦：" + (string.IsNullOrEmpty(talentNames) ? "無" : talentNames), 17, TextAnchor.MiddleRight);
+                talentLbl.color = new Color(0.65f, 0.92f, 0.78f);
+                talentLbl.raycastTarget = true;
+                Anchor(talentLbl.rectTransform, new(0.68f, 0), new(1, 0), new(0, 8), new(-18, 38));
                 var ids = candidate.talents;
-                TalentChip(cell.rectTransform, () => TalentTips.Text(ids), false);
+                TalentChip(talentLbl.rectTransform, () => TalentTips.Text(ids), false);
             }
         }
 

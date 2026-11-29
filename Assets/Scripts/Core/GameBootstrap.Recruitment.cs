@@ -7,7 +7,7 @@ namespace Wuxia
 {
     [Serializable] internal sealed class RecruitCatalog
     {
-        public int baseApCost = 1, refreshSilver = 5, maxAcceptPerVisit = 2;
+        public int baseApCost = 1, refreshSilver = 5, maxAcceptPerVisit = 1;
         public RecruitMethod[] methods;
         public string[] surnames, givenMale, givenFemale;
         public RecruitOrigin[] origins;
@@ -76,7 +76,7 @@ namespace Wuxia
                 new RecruitMethod { id = "search", name = "江湖尋訪", desc = "派人沿商道尋訪有心習武之人。", silverCost = 8, quality = 1, rareChance = .2f },
                 new RecruitMethod { id = "orphans", name = "收養孤兒", desc = "接納無依的孩子，給他們立身的機會。", poolSize = 3 }
             };
-            ui.ShowCreation("招收弟子", new[] { $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}" },
+            ui.ShowCreation("招收弟子", new[] { $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　（每回招賢限選 1 人；亦可私下重金挖角他派精英）" },
                 new[] { ("返回", (Action)(() => ui.CloseModal(force: true))) }, null);
             foreach (var method in methods)
             {
@@ -85,6 +85,141 @@ namespace Wuxia
                 string reason = affordable ? "" : "　行動力或銀兩不足";
                 ui.CreationChoice($"{method.name}　行動力 {method.apCost}／銀 {method.silverCost}{reason}",
                     method.desc, null, affordable ? () => Visit(method) : null);
+            }
+            var poachTargets = PoachableTargets();
+            bool canOpenPoach = poachTargets.Length > 0;
+            ui.CreationChoice(
+                $"【私下挖角】拉攏他派門人　行動力 2／厚禮 45+ 銀{(canOpenPoach ? $"（可物色 {poachTargets.Length} 人）" : "（尚無已結識之他派精英）")}",
+                "暗中遣使厚禮拜會他派精英門人，試圖勸其改投本門。成功率不高，成敗皆會損及兩派關係。",
+                null, canOpenPoach ? (Action)OpenPoachRecruitment : null);
+        }
+
+        private (StoryCharacter person, MapFaction faction, int giftSilver, int chancePct)[] PoachableTargets()
+        {
+            var factions = WorldMapData.Load().Factions;
+            var list = new System.Collections.Generic.List<(StoryCharacter, MapFaction, int, int)>();
+            foreach (var person in StoryCharacters)
+            {
+                if (person == null || string.IsNullOrEmpty(person.id) || !person.id.StartsWith("prodigy_", StringComparison.Ordinal))
+                    continue;
+                if (state.Disciples.Any(d => d.id == person.id)) continue;
+                var faction = factions.FirstOrDefault(f => f.id == person.faction);
+                if (faction == null || !state.IsFactionKnown(faction.id)) continue;
+                int gift = RankSystem.Index(person.rank) >= RankSystem.Index("A") ? 60 : 45;
+                int chance = PoachChancePct(person, faction);
+                list.Add((person, faction, gift, chance));
+            }
+            return list.ToArray();
+        }
+
+        private int PoachChancePct(StoryCharacter target, MapFaction faction)
+        {
+            int cha = AssignmentSystem.Attribute(state, GameState.HeroId, "cha");
+            int rel = state.RelationShift(faction.id);
+            float pct = 14f
+                + (cha - 10) * 1.6f
+                + Mathf.Min(12f, state.Reputation * 0.22f)
+                + (rel >= 20 ? 6f : rel < -10 ? -6f : 0f);
+            if (target.id is "prodigy_shaolin" or "prodigy_chicheng") pct -= 5f;
+            return Mathf.Clamp(Mathf.RoundToInt(pct), 12, 45);
+        }
+
+        private void OpenPoachRecruitment()
+        {
+            var targets = PoachableTargets();
+            ui.ShowCreation("私下挖角・他派門人",
+                new[] { $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　｜　挖角須耗行動力 2 與厚禮，成敗皆會使對方門派好感大幅下降。" },
+                new[] { ("返回招賢", (Action)(() => OpenRecruitment(recruitmentAction))) }, null);
+            foreach (var (person, faction, gift, chance) in targets)
+            {
+                int beds = state.Beds;
+                bool full = beds > 0 && state.Disciples.Count >= beds;
+                bool ok = !full && state.ActionPoints >= 2 && state.Silver >= gift;
+                string block = full ? "【床位已滿】" : state.ActionPoints < 2 ? "【行動力不足】" : state.Silver < gift ? "【銀兩不足】" : "";
+                string title = $"{person.name}（{faction.Label}・{person.title}）　武學 {person.rank}／上限 {person.cap}　成功率約 {chance}%　厚禮銀 {gift} {block}";
+                string detail = $"{person.personality}\n若成功：改投本門並與{faction.Label}關係 −25；若失敗：損失厚禮且關係 −15。";
+                var capturedPerson = person;
+                var capturedFaction = faction;
+                int capturedGift = gift;
+                int capturedChance = chance;
+                ui.CreationChoice(title, detail, capturedPerson.portrait ?? capturedPerson.id,
+                    ok ? () => ConfirmPoach(capturedPerson, capturedFaction, capturedGift, capturedChance) : null);
+            }
+        }
+
+        private void ConfirmPoach(StoryCharacter target, MapFaction faction, int giftSilver, int chancePct)
+        {
+            if (capturing) { ExecutePoach(target, faction, giftSilver, chancePct, GameState.HeroId); return; }
+            ui.ChooseAssignment(state, $"私下說項・{target.name}", "diplomacy", 1,
+                party => ExecutePoach(target, faction, giftSilver, chancePct, party[0]),
+                OpenPoachRecruitment);
+        }
+
+        private void ExecutePoach(StoryCharacter target, MapFaction faction, int giftSilver, int chancePct, string envoyId)
+        {
+            if (AssignmentSystem.Block(state, envoyId) != null) return;
+            var cost = new Cost { silver = giftSilver };
+            if (!state.CanPay(cost) || !state.TrySpendAp(2, "poach")) return;
+            var before = ActionSnapshot();
+            state.Pay(cost);
+            AssignmentSystem.Commit(state, new[] { envoyId }, "diplomacy");
+            AssignmentSystem.Credit(state, envoyId, 2);
+
+            int envoyCha = AssignmentSystem.Attribute(state, envoyId, "cha");
+            int finalChance = Mathf.Clamp(chancePct + Mathf.RoundToInt((envoyCha - 10) * 0.8f), 10, 50);
+            bool success = Random.Range(0, 100) < finalChance;
+            if (success)
+            {
+                var recruit = new DiscipleData
+                {
+                    id = target.id,
+                    name = target.name,
+                    gender = string.IsNullOrEmpty(target.gender) ? "男" : target.gender,
+                    age = target.age > 0 ? target.age : 19,
+                    title = "外門客卿",
+                    origin = $"{faction.Label}舊徒",
+                    portrait = target.portrait ?? target.id,
+                    blurb = target.desc ?? target.personality ?? $"原為{faction.Label}門下精英，受掌門誠意打動而改投本門。",
+                    personality = target.personality ?? "傲氣",
+                    trait = target.title ?? "江湖新秀",
+                    loyalty = 52,
+                    rank = target.rank ?? "A",
+                    cap = target.cap ?? "S",
+                    attrs = target.attrs?.Length == AttributeSystem.Count ? (int[])target.attrs.Clone() : new[] { 12, 12, 12, 12, 12, 12, 10 },
+                    aptitude = new Aptitude { bone = 8, insight = 8 },
+                    lines = RankSystem.Seed(target.lines, target.rank ?? "A", target.cap ?? "S", "B"),
+                    talents = target.id switch
+                    {
+                        "prodigy_emei" => new[] { "side_step", "wind_speed" },
+                        "prodigy_shaolin" => new[] { "stone_body", "iron_shirt" },
+                        "prodigy_cui" => new[] { "perfect_recall", "sure_promise" },
+                        "prodigy_chicheng" => new[] { "needle_gap", "keen_eye" },
+                        "prodigy_sute" => new[] { "trade_skill", "wind_speed" },
+                        _ => new[] { "keen_eye" }
+                    },
+                    signatureSkills = target.signatureSkills ?? Array.Empty<string>(),
+                    look = CharacterFactory.ForRecruit(string.IsNullOrEmpty(target.gender) ? "男" : target.gender, "入門弟子")
+                };
+                state.Disciples.Add(recruit);
+                world.SpawnDisciple(recruit);
+                state.ApplyEffects(new[] { new GameEffect { key = "relation", @ref = faction.id, value = -25 } });
+                AudioManager.Play("recruit");
+                ui.Refresh(state);
+                ShowCommands();
+                ShowActionResult("私下挖角", before,
+                    $"說項成功！{target.name}辭別{faction.Label}、改投本門（入門忠誠 52／100）。{faction.Label}震怒，雙方關係 −25。",
+                    speakerId: target.id,
+                    spokenLine: $"既蒙掌門青眼相待，我願辭去{faction.Label}舊籍，改入貴派效力。只是日後舊門若來問罪，還望掌門護我周全。");
+            }
+            else
+            {
+                state.ApplyEffects(new[] { new GameEffect { key = "relation", @ref = faction.id, value = -15 } });
+                ui.Refresh(state);
+                ShowCommands();
+                ShowActionResult("私下挖角", before,
+                    $"說項失敗……{target.name}婉拒厚禮並將此事稟明師門。損失厚禮銀 {giftSilver}，{faction.Label}對本門關係 −15。",
+                    speakerId: envoyId,
+                    spokenLine: $"回稟掌門，{target.name}念及舊恩未肯動搖，反倒走漏了風聲，讓{faction.Label}察覺我們有意挖角。");
             }
         }
 
@@ -134,7 +269,7 @@ namespace Wuxia
             recruitSort = new SectUI.PickerSort();
             int count = Mathf.Clamp(activeMethod.poolSize + state.Story.recruitPoolSize, 3, 5);
             candidates = Enumerable.Range(0, count).Select(_ => RollCandidate(activeMethod)).ToArray();
-            if (activeMethod.id != "public" && Recruitment.specials?.Length > 0 && Random.value < activeMethod.rareChance)
+            if (Recruitment.specials?.Length > 0 && Random.value < activeMethod.rareChance)
             {
                 var unseen = Recruitment.specials.Where(special => !state.Disciples.Any(disciple => disciple.id == special.id)).ToArray();
                 if (unseen.Length > 0)
@@ -293,9 +428,14 @@ namespace Wuxia
             }
             accepted++;
             tutorial?.Record("recruit");
+            bool doneVisit = accepted >= Recruitment.maxAcceptPerVisit;
+            if (doneVisit) candidates = null;
             ui.Refresh(state);
             ShowCommands();
-            ShowActionResult("招收弟子", before, $"{candidate.name}拜入山門，入門忠誠 {candidate.loyalty}／100。", ShowCandidates);
+            ShowActionResult("招收弟子", before, $"{candidate.name}拜入山門，入門忠誠 {candidate.loyalty}／100。",
+                doneVisit ? (Action)null : ShowCandidates,
+                speakerId: candidate.id,
+                spokenLine: candidate.story?.acceptText ?? $"弟子{candidate.name}拜見掌門！往後必勤勉修習，不負山門栽培。");
         }
 
         private void CaptureRecruitment()

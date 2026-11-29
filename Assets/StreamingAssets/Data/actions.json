@@ -37,9 +37,9 @@
     {
       "id": "build",
       "name": "興建屋舍",
-      "description": "挑選屋舍圖樣，再於院中擇一塊空地動工。",
+      "description": "免消耗門派行動力，僅耗銀兩、工期與督造人手，於院中擇一空地動工。",
       "type": "build",
-      "apCost": 2,
+      "apCost": 0,
       "cost": {
         "silver": 0,
         "food": 0

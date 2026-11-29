@@ -44,7 +44,7 @@ namespace Wuxia
                 if (line != null)
                 {
                     int capXp = RankSystem.Index(art.tier) >= RankSystem.Index("S") ? 180 : RankSystem.Index(art.tier) >= RankSystem.Index("A") ? 120 : 80;
-                    RankSystem.AddCapProgress(line, capXp, RankSystem.Index(RankSystem.Top));
+                    RankSystem.AddCapProgress(line, capXp, RankSystem.Index(RankSystem.NormalMaxCap));
                     extra = $"（{EffectText.LineName(art.category)}潛力 +{capXp}）";
                 }
             }

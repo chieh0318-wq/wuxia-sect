@@ -119,7 +119,7 @@ namespace Wuxia
 
         internal static bool IsCombat(string id) => Categories.Any(category => category.id == id && category.family == "combat");
 
-        internal const string CreationMaxRank = "A", CreationMaxCap = "A+";
+        internal const string CreationMaxRank = "A", CreationMaxCap = "A+", NormalMaxCap = "SS";
 
         internal static bool IsHighTierSkill(CreationOption art) =>
             art != null && !string.IsNullOrEmpty(art.category) && art.cost >= 3

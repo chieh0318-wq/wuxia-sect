@@ -93,7 +93,7 @@ namespace Wuxia
                            $"公式：悟性倍率（100% + {Pct(AttributeSystem.StudyPerPoint)} ×（悟性 − {B}））× 天賦修習倍率\n" +
                            $"目前：悟性 {attrs[4]}（基礎 {stats.Study:P0}）" +
                            (string.IsNullOrEmpty(studyNote) ? "" : $"\n{studyNote}") +
-                           "\n來源：悟性、天縱奇才／各系專精天賦、溢出補償與藏經閣科技";
+                           "\n來源：悟性、天縱奇才／各系專精天賦、溢出補償與藏經閣門派傳承";
                 }
                 case "感悟":
                 {
@@ -121,7 +121,7 @@ namespace Wuxia
         private static string Extra(int? total, int raw, int? battle, string name)
         {
             string text = "";
-            if (total.HasValue && total.Value != raw) text += $"\n連同裝備與門派科技：{name} {total.Value}";
+            if (total.HasValue && total.Value != raw) text += $"\n連同裝備與門派傳承：{name} {total.Value}";
             if (battle != null && battle.Value != (total ?? raw)) text += $"\n上陣時（含天賦）：{name} {battle.Value}";
             return text;
         }

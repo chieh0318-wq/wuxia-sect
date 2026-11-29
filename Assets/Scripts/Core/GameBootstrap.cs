@@ -457,7 +457,7 @@ namespace Wuxia
                 }),
                 ("修練", "研習藏經閣功法，或在山門切磋", new[]
                 {
-                    ("藏經閣科技樹　›", state.BuildingLevel("library") > 0
+                    ("藏經閣・傳承脈絡　›", state.BuildingLevel("library") > 0
                         ? $"已研習 {state.TechCount}／{GameState.TechTree.Length}，研習資費標於各節點" : "須先興建藏經閣",
                         state.BuildingLevel("library") > 0 ? (System.Action)ShowTechTree : null, false),
                     (state.SparApCost > 0 ? $"山門演武　行動力 {state.SparApCost}" : "山門演武　›", "選派同門對練，提升武學與好感", maySpar ? (System.Action)StartSparring : null, false)
@@ -504,7 +504,7 @@ namespace Wuxia
                     actions.Add(($"【臨時加派】{ActionLabel(action)}", ActionPreview(action), CanUseAp(action) ? () => RunAction(action) : null));
             }
             if (building.id == "library")
-                actions.Add(("開啟門派科技樹", $"已研習 {state.TechCount}／{GameState.TechTree.Length}：劍宗・外功・內功輕功・百工", ShowTechTree));
+                actions.Add(("開啟門派傳承", $"已研習 {state.TechCount}／{GameState.TechTree.Length}：劍宗・外功・內功輕功・百工", ShowTechTree));
             int level = state.BuildingLevel(building.id);
             if (building.id == "council" && level < 3)
             {

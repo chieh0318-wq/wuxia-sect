@@ -688,15 +688,23 @@ namespace Wuxia
             state.ApplyEffects(skillEffects);
             LegacySystem.ApplyCarried(state, legacyPicks);
             AudioManager.Music("title");
-            Play(story.openingBeats, PlaySuccession, SkipStory);
+            Play(story.openingBeats, PlaySuccession, SkipIntroToChoices);
+        }
+
+        /// <summary>Skip only the opening narration/intro beats and stop at the first player decision (門派之變).</summary>
+        private void SkipIntroToChoices()
+        {
+            if (state.Protagonist.title is "三師兄" or "三師姐")
+                TakeActingTitle();
+            ChooseDisaster();
         }
 
         /// <summary>v1124 B10: the sect asks the protagonist to stand in as 代掌門; then B9, the friend arrives.</summary>
         private void PlaySuccession() => Play(story.successionBeats, () =>
         {
             TakeActingTitle();
-            Play(story.friendBeats, IntroduceSectGoals, SkipStory);
-        }, SkipStory);
+            Play(story.friendBeats, IntroduceSectGoals, SkipIntroToChoices);
+        }, SkipIntroToChoices);
 
         /// <summary>
         /// v1126 #8 / #14: after taking over, the 軍師 (the friend of the opposite sex) lays out the four routes in
@@ -719,7 +727,7 @@ namespace Wuxia
                 opening.Add(beat);
             }
             if (opening.Count == 0) { ui.ShowSectGoals(state, ChooseDisaster); return; }
-            Play(opening.Skip(Mathf.Clamp(skip, 0, opening.Count - 1)).ToArray(), ChooseDisaster, SkipStory);
+            Play(opening.Skip(Mathf.Clamp(skip, 0, opening.Count - 1)).ToArray(), ChooseDisaster, SkipIntroToChoices);
         }
 
         /// <summary>v1126 #14: on-screen tags (e.g. 「少林寺・友好」) for beats whose line must not spell them out.</summary>
@@ -777,7 +785,7 @@ namespace Wuxia
         {
             var options = story.disasters ?? Array.Empty<StoryDisaster>();
             if (options.Length == 0) { ChooseLocation(); return; }
-            ui.ShowCreation("門派之變", new[] { FormatStory(story.disasterPrompt) }, null, SkipStory);
+            ui.ShowCreation("門派之變", new[] { FormatStory(story.disasterPrompt) }, null, null);
             ui.CreationGrid(2, (options.Length + 1) / 2, 262);
             foreach (var option in options)
                 // v1124 B6: difficulty badge from prologue.json and the real effects generated from the data.
@@ -787,7 +795,7 @@ namespace Wuxia
                     state.Story.disasterId = option.id;
                     state.ApplyEffects(option.effects);
                     AudioManager.Music(option.id == "treasure" ? "battle" : "sorrow");
-                    Play(option.beats, () => ChooseResponse(option), SkipStory);
+                    Play(option.beats, () => ChooseResponse(option), () => ChooseResponse(option));
                 }, effect: EffectText.Describe(option.effects, state));
         }
 
@@ -795,7 +803,7 @@ namespace Wuxia
         {
             var options = disaster.responses ?? Array.Empty<StoryResponse>();
             if (options.Length == 0) { ChooseLocation(); return; }
-            ui.ShowCreation("去留之策", new[] { FormatStory(disaster.responsePrompt) }, null, SkipStory);
+            ui.ShowCreation("去留之策", new[] { FormatStory(disaster.responsePrompt) }, null, null);
             // v1124 B7: taller cards so the 「影響」 line and the full summary both fit.
             ui.CreationGrid(3, (options.Length + 2) / 3, 600);
             foreach (var option in options)
@@ -806,12 +814,12 @@ namespace Wuxia
                     SetResponse(option);
                     if (option.id == "independent")
                     {
-                        Play(option.beats, ChooseLocation, SkipStory);
+                        Play(option.beats, ChooseLocation, ChooseLocation);
                     }
                     else
                     {
                         AssignShelterLocation(disaster?.id, option.id);
-                        Play(option.beats, () => Play(story.closingBeats, Finish, Finish), SkipStory);
+                        Play(option.beats, () => Play(story.closingBeats, Finish, Finish), Finish);
                     }
                 }, banner: true, effect: EffectText.Describe(option.effects, state));
         }
@@ -854,7 +862,7 @@ namespace Wuxia
             {
                 SetLocation(option);
                 Play(story.closingBeats, Finish, Finish);
-            }, SkipStory, previewFirst);
+            }, null, previewFirst);
         }
 
         private void SetLocation(StoryLocation option)

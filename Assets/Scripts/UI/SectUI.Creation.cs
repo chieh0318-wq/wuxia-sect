@@ -324,7 +324,11 @@ namespace Wuxia
                 int capNeed = RankSystem.CapProgressMaxFor(capIdx);
                 float capCur = line?.capProgress ?? 0f;
                 string nextCap = RankSystem.At(capIdx + 1);
-                string hint = capIdx >= RankSystem.Index("A+") ? "（A+ 以上須靠科技樹、奇遇秘境或武林里程碑突破）" : "";
+                string hint = capIdx >= RankSystem.Index(RankSystem.NormalMaxCap)
+                    ? "（SS 以上須靠藏經閣【門派傳承】突破至 SSS）"
+                    : capIdx >= RankSystem.Index(RankSystem.CreationMaxCap)
+                        ? "（創角上限 A+，入局後可繼續修練至 SS）"
+                        : "";
                 parts.Add($"潛力上限進度：{capCur:0.#}／{capNeed}（尚缺 {Mathf.Max(0f, capNeed - capCur):0.#} 破至 {nextCap}）{hint}");
             }
             else

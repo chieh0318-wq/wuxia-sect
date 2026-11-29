@@ -13,11 +13,14 @@ namespace Wuxia
         {
             if (raidAlert != null) return;
             raidAlert = Button(canvas, "", open);
-            raidAlert.SetSiblingIndex(canvas.Find("Top bar").GetSiblingIndex() + 1);
+            var anchorRef = canvas.Find("門派資源") ?? canvas.Find("Top left crest");
+            if (anchorRef != null)
+                raidAlert.SetSiblingIndex(anchorRef.GetSiblingIndex() + 1);
             Anchor(raidAlert, new Vector2(.5f, 1), new Vector2(.5f, 1),
-                new Vector2(-320, -160), new Vector2(320, -110));
-            UiKit.Skin(raidAlert.GetComponent<Image>(), "Selected");
+                new Vector2(-320, -142), new Vector2(320, -92));
+            StyleKoeiButton(raidAlert, true);
             raidAlertLabel = raidAlert.GetComponentInChildren<Text>();
+            raidAlert.gameObject.SetActive(false);
         }
 
         private void RefreshRaidAlert(GameState state)

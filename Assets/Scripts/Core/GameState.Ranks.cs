@@ -83,8 +83,8 @@ namespace Wuxia
             if (Protagonist.skillLevels == null || Protagonist.skillLevels.Length == 0)
                 Protagonist.skillLevels = SkillMastery.InitCreationLevels(Protagonist.skills);
             var line = Array.Find(Protagonist.lines ?? Array.Empty<SkillLine>(), l => l?.id == category);
-            if (line != null && RankSystem.Index(line.cap) < RankSystem.Index(RankSystem.CreationMaxCap))
-                RankSystem.AddCapProgress(line, experience * 8f, RankSystem.Index(RankSystem.CreationMaxCap));
+            if (line != null && RankSystem.Index(line.cap) < RankSystem.Index(RankSystem.NormalMaxCap))
+                RankSystem.AddCapProgress(line, experience * 8f, RankSystem.Index(RankSystem.NormalMaxCap));
 
             var target = Protagonist.skillLevels
                 .Where(s => s != null && s.level < SkillMastery.MaxLevel)
@@ -246,7 +246,12 @@ namespace Wuxia
                     Array.Find(hero.lines, value => value.id == entry.target);
                 if (target == null)
                     continue;
-                RankSystem.Shift(target, entry?.capDelta ?? 1, true);
+                // General milestones cap at SS; only 藏經閣【門派傳承】 unlocks SSS.
+                int normalMax = RankSystem.Index(RankSystem.NormalMaxCap);
+                int curCap = RankSystem.Index(target.cap);
+                int delta = entry?.capDelta ?? 1;
+                if (curCap < normalMax)
+                    target.cap = RankSystem.At(Mathf.Min(normalMax, curCap + delta));
                 if (step.breakthrough == "duel_milestone_3") TrainLine(target, 15f);
                 else if (step.breakthrough == "conquest_milestone_10") TrainLine(target, 18f);
                 else if (step.breakthrough == "duel_milestone_6") TrainLine(target, 25f);

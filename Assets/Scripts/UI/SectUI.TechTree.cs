@@ -27,7 +27,7 @@ namespace Wuxia
         internal void ShowTechTree(IEnumerable<string> header,
             IEnumerable<(string name, string motto, TechCard[] nodes)> branches, Action close)
         {
-            ShowCreation("藏經閣・門派科技樹", header, new[] { ("關閉", close) }, null);
+            ShowCreation("藏經閣・門派傳承", header, new[] { ("關閉", close) }, null);
             const float plaqueShare = .104f, gap = .02f, rowHeight = 162;
             foreach (var branch in branches)
             {

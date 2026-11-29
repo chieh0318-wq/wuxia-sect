@@ -69,7 +69,12 @@ namespace Wuxia
                 Add("銀兩不足", Silver + MonthlyResourceBreakdown(0, false).Sum(row => row.value) < 0 ? -1 : 0);
                 Add("糧食不足", Food + MonthlyResourceBreakdown(1, false).Sum(row => row.value) < 0 ? -1 : 0);
             }
-            if (resource == 3) rows.Add(("每旬固定增減", 0));
+            if (resource == 3)
+            {
+                rows.Add(("現有門人（含軍師）", Disciples.Count));
+                rows.Add(("弟子廂房總床位", Beds));
+                rows.Add(("尚餘空床位", Mathf.Max(0, Beds - Disciples.Count)));
+            }
             if (resource == 4)
             {
                 rows.Add(("旬末重置當旬餘額", -ActionPoints));

@@ -128,7 +128,7 @@ namespace Wuxia
         {
             var targets = PoachableTargets();
             ui.ShowCreation("私下挖角・他派門人",
-                new[] { $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　｜　點選人物查看詳情與所屬門派情報；挖角須耗行動力 2 與厚禮。" },
+                new[] { $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　門人 {state.Disciples.Count}／床位 {state.Beds}　｜　點選人物查看詳情與所屬門派情報；挖角須耗行動力 2 與厚禮。" },
                 new[] { ("返回招賢", (Action)(() => OpenRecruitment(recruitmentAction))) }, null);
             if (targets.Length == 0)
             {

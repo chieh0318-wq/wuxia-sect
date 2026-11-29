@@ -117,8 +117,11 @@ namespace Wuxia
             ActionPoints -= cost;
             return true;
         }
-        public string Date => $"開元{(Year == 1 ? "元" : ChineseNumber(Year))}年 {Months[Month - 1]}";
-        public string DateWithDay => Day <= 1 ? Date : $"{Date}{(Day <= 10 ? "初" : "")}{ChineseNumber(Day)}";
+        private static readonly string[] XunNames = { "上旬", "中旬", "下旬" };
+        public int XunIndex => Day >= 21 ? 2 : Day >= 11 ? 1 : 0;
+        public string XunName => XunNames[XunIndex];
+        public string Date => $"開元{(Year == 1 ? "元" : ChineseNumber(Year))}年 {Months[Month - 1]}{XunName}";
+        public string DateWithDay => Day <= 1 ? Date : $"開元{(Year == 1 ? "元" : ChineseNumber(Year))}年 {Months[Month - 1]}{(Day <= 10 ? "初" : "")}{ChineseNumber(Day)}";
 
         public GameState(GameData data)
         {
@@ -173,29 +176,40 @@ namespace Wuxia
         public MonthlyReport EndMonth()
         {
             var report = new MonthlyReport();
+            bool monthClosing = XunIndex == 2; // 下旬結束時跨月
             report.Lines.Add($"{Date}結算");
             TickConstruction(report);
-            var (silver, food, reputation, materials, upkeep, service) = BuildingMonth();
+            var (mSilver, mFood, mRep, mMat, mUpkeep, mService) = BuildingMonth();
+            // v1129: 1 turn = 1 旬 (10 days = 1/3 month); split recurring income/upkeep/rations cleanly per 旬.
+            int silver = mSilver > 0 ? System.Math.Max(1, (int)System.Math.Round(mSilver / 3.0)) : 0;
+            int food = mFood > 0 ? System.Math.Max(1, (int)System.Math.Round(mFood / 3.0)) : 0;
+            int reputation = monthClosing ? mRep : 0;
+            int materials = mMat > 0 ? System.Math.Max(1, (int)System.Math.Round(mMat / 3.0)) : 0;
+            int upkeep = mUpkeep > 0 ? System.Math.Max(1, (int)System.Math.Round(mUpkeep / 3.0)) : 0;
+            int service = monthClosing ? mService : 0;
             if (service > 0) report.Lines.Add($"建築整修　銀兩 −{service}");
             Story.materials += materials;
             if (materials > 0) report.Lines.Add($"作坊材料　+{materials}");
-            M6MonthIncome(ref silver, ref food, report);
-            DiplomacyMonth(report);
-            RoutesMonth(report); // v1126b 決定 3: route counters (trade ages, trade ring, hold months)
-            HallsMonth(report); // v1124 C18
-            SiteMonth(report); // v1126c PC3 #8: the site's monthly yield (GameState.V1126cPcSite.cs)
-            if (Story.monthlyFood != 0 || Story.monthlySilver != 0)
+            if (monthClosing)
             {
-                Food += Story.monthlyFood;
-                Silver += Story.monthlySilver;
-                report.Lines.Add($"去留約定　銀兩 {Story.monthlySilver:+0;-0;0}、糧食 {Story.monthlyFood:+0;-0;0}");
-                if (Story.monthlyTermsLeft > 0 && --Story.monthlyTermsLeft == 0)
+                M6MonthIncome(ref silver, ref food, report);
+                DiplomacyMonth(report);
+                RoutesMonth(report);
+                HallsMonth(report);
+                SiteMonth(report);
+                if (Story.monthlyFood != 0 || Story.monthlySilver != 0)
                 {
-                    Story.monthlyFood = Story.monthlySilver = 0;
-                    report.Lines.Add("粟特商隊的三年押運之約已滿。");
+                    Food += Story.monthlyFood;
+                    Silver += Story.monthlySilver;
+                    report.Lines.Add($"去留約定　銀兩 {Story.monthlySilver:+0;-0;0}、糧食 {Story.monthlyFood:+0;-0;0}");
+                    if (Story.monthlyTermsLeft > 0 && --Story.monthlyTermsLeft == 0)
+                    {
+                        Story.monthlyFood = Story.monthlySilver = 0;
+                        report.Lines.Add("粟特商隊的三年押運之約已滿。");
+                    }
                 }
             }
-            int consumed = MonthlyRations;
+            int consumed = System.Math.Max(1, (int)System.Math.Round(MonthlyRations / 3.0));
             Silver += silver - upkeep - service;
             Food += food - consumed;
             Reputation += reputation;
@@ -215,12 +229,17 @@ namespace Wuxia
                 report.Lines.Add("銀兩不敷，拖欠工錢，聲望下降 1。");
             }
 
-            Story.day = 1;
-            if (++Month > 12)
+            if (Day < 11) Story.day = 11;
+            else if (Day < 21) Story.day = 21;
+            else
             {
-                Month = 1;
-                Year++;
-                Protagonist.age++;
+                Story.day = 1;
+                if (++Month > 12)
+                {
+                    Month = 1;
+                    Year++;
+                    Protagonist.age++;
+                }
             }
             string breakthrough = CheckMartialPath(true);
             if (!string.IsNullOrEmpty(breakthrough))
@@ -229,11 +248,14 @@ namespace Wuxia
             AdvanceDispatches(report);
             EvaluateQuestlines();
             ActionPoints = ApMax;
-            RaidMonth(report);
-            FactionMonth(report);
-            PatronMonth(report);
+            if (monthClosing)
+            {
+                RaidMonth(report);
+                FactionMonth(report);
+                PatronMonth(report);
+            }
             report.Lines.Add($"行動力已恢復 {ActionPoints}／{ApMax}。");
-            report.Lines.Add($"本月結餘　銀兩 {Silver}、糧食 {Food}、聲望 {Reputation}");
+            report.Lines.Add($"本旬結餘　銀兩 {Silver}、糧食 {Food}、聲望 {Reputation}");
             return report;
         }
 

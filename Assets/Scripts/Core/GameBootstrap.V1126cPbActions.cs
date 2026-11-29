@@ -121,47 +121,42 @@ namespace Wuxia
             Action after = null, string speakerId = null, string spokenLine = null)
         {
             var changes = ActionChanges(before);
-            string speaker = string.IsNullOrEmpty(speakerId) ? null : state.SparName(speakerId);
-            string line = !string.IsNullOrWhiteSpace(spokenLine) ? spokenLine
-                : !string.IsNullOrEmpty(speaker) ? $"回稟掌門，「{name}」一事已經辦妥，請掌門過目。"
-                : null;
-            var bodyLines = new List<string>();
-            if (!string.IsNullOrEmpty(line))
-                bodyLines.Add($"{speaker}：「{line}」");
-            if (!string.IsNullOrWhiteSpace(note))
-                bodyLines.Add(note.Trim());
-            if (changes.Count > 0)
+            // Default to advisor (軍師) if no specific worker was passed, so EVERY completed task report has a portrait.
+            string effectiveId = !string.IsNullOrEmpty(speakerId) ? speakerId : state.FriendId;
+            bool isHero = effectiveId == GameState.HeroId;
+            string speakerName, speakerTitle, portraitId, gender;
+            if (isHero)
             {
-                bodyLines.Add("── 事務回報明細 ──");
-                bodyLines.AddRange(changes);
+                speakerName = state.Protagonist.name;
+                speakerTitle = "代掌門";
+                portraitId = PortraitService.IdOrDefault(state.Protagonist.portrait, state.Protagonist.lookId);
+                gender = state.Protagonist.gender;
             }
-            else if (bodyLines.Count == 0)
+            else
             {
-                bodyLines.Add("此番事畢，門中數值無變。");
-            }
-
-            ui.ShowCreation(name + "・稟報", bodyLines, new[] { ("收卷", (Action)(() =>
-            {
-                ui.CloseModal(force: true);
-                after?.Invoke();
-            })) }, null);
-
-            if (!string.IsNullOrEmpty(speakerId))
-            {
-                string portraitId, gender;
-                if (speakerId == GameState.HeroId)
+                var d = state.Disciples.FirstOrDefault(m => m.id == effectiveId);
+                if (d != null)
                 {
-                    portraitId = PortraitService.IdOrDefault(state.Protagonist.portrait, state.Protagonist.lookId);
-                    gender = state.Protagonist.gender;
+                    speakerName = d.name;
+                    speakerTitle = d.title;
+                    portraitId = PortraitService.IdOrDefault(d.portrait, d.id);
+                    gender = d.gender ?? "男";
                 }
                 else
                 {
-                    var d = state.Disciples.FirstOrDefault(m => m.id == speakerId);
-                    portraitId = d != null ? PortraitService.IdOrDefault(d.portrait, d.id) : speakerId;
-                    gender = d?.gender ?? "男";
+                    var friend = StoryCharacters.FirstOrDefault(c => c.id == state.FriendId);
+                    speakerName = friend?.name ?? "軍師";
+                    speakerTitle = "門派軍師";
+                    portraitId = state.FriendId;
+                    gender = state.FriendId == "friend_m" ? "男" : "女";
                 }
-                ui.ModalPortrait(portraitId, gender, fullScreen: false);
             }
+
+            string line = !string.IsNullOrWhiteSpace(spokenLine) ? spokenLine
+                : isHero ? (name.Contains("修習") ? "一番運功演練下來，氣息更見圓融，對武理又多了幾分體悟。" : $"「{name}」一事已親手處置妥當。")
+                : $"回稟掌門，「{name}」一事已經辦妥，請掌門過目。";
+
+            ui.ShowActionReport(name, speakerName, speakerTitle, portraitId, gender, line, note, changes, after);
         }
 
         private void OpenStudyOrders(string member, Action back)
@@ -174,7 +169,7 @@ namespace Wuxia
             {
                 var line = state.MemberLines(member).FirstOrDefault(entry => entry.id == art.category);
                 Action run = GameState.CanAdvance(line) ? () => Select(art.id) : null;
-                ui.CreationChoice(art.name, GameState.MartialLineProgress(line), null, run);
+                ui.CreationChoice(art.name, GameState.MartialLineProgress(line), null, run, icon: UiKit.SkillIcon(art.category));
             }
             void Select(string id)
             {

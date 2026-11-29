@@ -151,26 +151,27 @@ namespace Wuxia
 
         private SectHierarchyView BuildOwnSectHierarchy(StoryCharacter[] allCharacters, int returnFilter)
         {
-            int scale = Mathf.Clamp(state.SectScale, 1, 4);
-            string[] scaleNames = { "初立山門（一級）", "初具規模（二級）", "名動一方（三級）", "一代宗門（四級）" };
+            int scale = Mathf.Clamp(state.SectScale + 1, 1, 4);
+            string[] scaleNames = { "草創山門（一級）", "小有規模（二級）", "一方大派（三級）", "名門正宗（四級）" };
             var seats = scale switch
             {
-                1 => (elders: 1, hallMasters: 1, inner: 3, outer: 4),
-                2 => (elders: 2, hallMasters: 2, inner: 5, outer: 6),
-                3 => (elders: 3, hallMasters: 4, inner: 6, outer: 8),
-                _ => (elders: 4, hallMasters: 6, inner: 8, outer: 12)
+                1 => (elders: 1, hallMasters: 2, inner: 4, outer: 6),
+                2 => (elders: 2, hallMasters: 3, inner: 6, outer: 9),
+                3 => (elders: 3, hallMasters: 4, inner: 8, outer: 12),
+                _ => (elders: 4, hallMasters: 6, inner: 10, outer: 16)
             };
             var view = new SectHierarchyView
             {
                 sectId = "own",
                 sectName = state.Data.Start.sectName,
                 scaleLabel = scaleNames[scale - 1],
-                subtitle = $"山門規模 {scale}／4　在冊門人 {state.Disciples.Count + 1} 人　（擴建山門可解鎖更多長老與堂主席位）"
+                subtitle = $"山門規模 {scale}／4　在冊門人 {state.Disciples.Count + 1} 人　（前代師長歸列隱居尊長，不佔現任編制）"
             };
-            var tHead = new HierarchyTier { rankTitle = "掌門／代掌門", maxSeats = 2 };
-            var tElder = new HierarchyTier { rankTitle = "長老／軍師", maxSeats = seats.elders };
-            var tHall = new HierarchyTier { rankTitle = "堂主／執事", maxSeats = seats.hallMasters };
-            var tInner = new HierarchyTier { rankTitle = "內門弟子", maxSeats = seats.inner };
+            var tRetired = new HierarchyTier { rankTitle = "隱居尊長（雲遊／後山）", maxSeats = 2 };
+            var tHead = new HierarchyTier { rankTitle = "現任掌門／代掌門", maxSeats = 1 };
+            var tElder = new HierarchyTier { rankTitle = "軍師／長老", maxSeats = seats.elders };
+            var tHall = new HierarchyTier { rankTitle = "核心親傳／堂主", maxSeats = seats.hallMasters };
+            var tInner = new HierarchyTier { rankTitle = "內門弟子（各房執事）", maxSeats = seats.inner };
             var tOuter = new HierarchyTier { rankTitle = "外門弟子", maxSeats = seats.outer };
 
             void AddNode(HierarchyTier tier, StoryCharacter p)
@@ -182,22 +183,21 @@ namespace Wuxia
 
             foreach (var p in allCharacters.Where(OwnPerson))
             {
-                if (p.id == "master" || p.id == HeroCharacterId) AddNode(tHead, p);
-                else if (p.id == "uncle_schemer" || p.id == state.FriendId) AddNode(tElder, p);
+                if (p.id is "master" or "uncle_schemer") AddNode(tRetired, p);
+                else if (p.id == HeroCharacterId) AddNode(tHead, p);
+                else if (p.id == state.FriendId) AddNode(tElder, p);
                 else
                 {
-                    var d = state.Disciples.FirstOrDefault(m => m.id == p.id);
-                    string rName = d != null ? AssignmentSystem.RankOf(state, d.id).Name : null;
-                    int r = string.IsNullOrEmpty(rName) ? 0 : Array.FindIndex(AssignmentSystem.Ladder, l => l.Name == rName);
-                    if (r >= 2 || (p.title != null && (p.title.Contains("堂主") || p.title.Contains("大師兄") || p.title.Contains("總管"))))
-                        AddNode(tHall, p);
-                    else if (r >= 1 || RankSystem.Index(p.rank) >= RankSystem.Index("B"))
-                        AddNode(tInner, p);
-                    else
-                        AddNode(tOuter, p);
+                    string ttl = p.title ?? "";
+                    bool isSenior = p.id is "lin" or "xu" || ttl.Contains("大師兄") || ttl.Contains("二師姐") || ttl.Contains("堂主") || ttl.Contains("總管");
+                    bool isInner = ttl.Contains("執事") || ttl.Contains("管事") || ttl.Contains("匠頭") || RankSystem.Index(p.rank) >= RankSystem.Index("B");
+                    if (isSenior && tHall.members.Count < tHall.maxSeats) AddNode(tHall, p);
+                    else if ((isSenior || isInner) && tInner.members.Count < tInner.maxSeats) AddNode(tInner, p);
+                    else AddNode(tOuter, p);
                 }
             }
-            view.tiers.AddRange(new[] { tHead, tElder, tHall, tInner, tOuter });
+            if (tOuter.members.Count > tOuter.maxSeats) tOuter.maxSeats = tOuter.members.Count;
+            view.tiers.AddRange(new[] { tRetired, tHead, tElder, tHall, tInner, tOuter });
             return view;
         }
 
@@ -348,6 +348,8 @@ namespace Wuxia
                 person = person, faction = friendOfHero ? GuestLabel : sect || hero ? state.Data.Start.sectName : faction?.Label ?? person.faction, stance = stance, kind = kind,
                 talents = TalentSummary(state.TalentsOf(hero ? GameState.HeroId : person.id)),
                 talentIds = state.TalentsOf(hero ? GameState.HeroId : person.id),
+                lines = DirectorySkillLines(person),
+                skillLevels = hero ? state.Protagonist.skillLevels : null,
                 relation = relation, attrs = person.attrs ?? disciple?.attrs ?? EstimateAttributes(person),
                 estimated = person.attrs == null && disciple?.attrs == null, arts = arts, biography = biography,
                 study = hero || disciple != null ? state.StudyLabel(person.id) : null,

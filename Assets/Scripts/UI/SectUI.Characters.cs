@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -11,6 +12,8 @@ namespace Wuxia
         public StoryCharacter person;
         public string faction, stance, arts, biography, bond, talents, study;
         public string[] talentIds; // v1126e #3: hover / click the 天賦 lines for exact effects
+        public SkillLine[] lines;
+        public SkillProgress[] skillLevels;
         public int relation, kind = 2;
         public int[] attrs;
         public bool estimated;
@@ -320,8 +323,41 @@ namespace Wuxia
             Rule(lower - 2);
             var bio = ScrollList(sheet, new Vector2(pad, 84), new Vector2(-pad - 14, lower - 8));
             if (!string.IsNullOrEmpty(info.study)) BioLine(info.study, 21, CardGold);
-            BioLine("拿手武學與技藝", 22, CardGold);
-            BioLine(string.IsNullOrEmpty(info.arts) ? "尚無記載" : info.arts, 18, CardText);
+            BioLine("拿手武學與技藝（移入或點擊看升級／潛力所需經驗）", 22, CardGold);
+            var artsLine = BioLine(string.IsNullOrEmpty(info.arts) ? "尚無記載" : info.arts, 18, CardText);
+            if (info.lines?.Length > 0)
+            {
+                var capturedLines = info.lines;
+                var capturedSkillLevels = info.skillLevels;
+                TalentChip(artsLine.rectTransform, () =>
+                {
+                    var rows = new List<string> { "【武學與生活技藝・升級與潛力進度】" };
+                    foreach (var l in capturedLines)
+                    {
+                        if (l == null) continue;
+                        int r = RankSystem.Index(l.rank), c = RankSystem.Index(l.cap);
+                        int rNeed = BalanceV1126c.ProgressMaxFor(r);
+                        int cNeed = RankSystem.CapProgressMaxFor(c);
+                        string rText = r < c ? $"升階 {l.progress:0.#}/{rNeed}" : "已滿上限";
+                        string cText = c < RankSystem.Count - 1 ? $"潛力 {l.capProgress:0.#}/{cNeed}" : "潛力已極";
+                        rows.Add($"・{EffectText.LineName(l.id)} {l.rank}/{l.cap}　{rText}　{cText}");
+                    }
+                    if (capturedSkillLevels?.Length > 0)
+                    {
+                        rows.Add("── 已習 1～10 級功法 ──");
+                        foreach (var sp in capturedSkillLevels)
+                        {
+                            var opt = SkillMastery.Find(sp?.id);
+                            if (opt == null) continue;
+                            string lvText = sp.level >= SkillMastery.MaxLevel
+                                ? "第 10／10 級（圓滿）"
+                                : $"第 {sp.level}／{SkillMastery.MaxLevel} 級（{sp.xp:0}/{SkillMastery.XpForNextLevel(sp.level, opt.cost)}）";
+                            rows.Add($"・{opt.name}：{lvText}");
+                        }
+                    }
+                    return string.Join("\n", rows);
+                });
+            }
             BioLine("天賦", 22, CardGold);
             var talentLine = BioLine(string.IsNullOrEmpty(info.talents) ? "尚無天賦記載。" : info.talents, 18, CardText);
             if (info.talentIds?.Length > 0)

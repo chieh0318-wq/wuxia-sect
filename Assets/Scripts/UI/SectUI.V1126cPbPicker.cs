@@ -39,8 +39,13 @@ namespace Wuxia
             return ((RectTransform)modalList.parent).rect.width - 12;
         }
 
-        private static string PickerBuildQuality(int speedPct) =>
-            $"施工速度 {speedPct}%\n建築技藝越高・工期越短";
+        private static string PickerBuildQuality(int speedPct)
+        {
+            float spd = Mathf.Max(0.7f, speedPct / 100f);
+            int fastSimple = Mathf.Max(2, Mathf.RoundToInt(4f / spd));
+            int fastBig = Mathf.Max(6, Mathf.RoundToInt(12f / spd));
+            return $"施工速度 {speedPct}%\n約 {fastSimple * 10}～{fastBig * 10} 天完工";
+        }
 
         private static PickerRow PickerMember(GameState state, string id, string action, string prefix,
             string blocked, float? chance, Action toggle)

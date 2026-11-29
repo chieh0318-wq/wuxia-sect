@@ -20,6 +20,7 @@ namespace Wuxia
         private readonly List<Rect> buildingFootprints = new();
         private readonly List<(Rect area, float height)> paving = new();
         private readonly Dictionary<string, (Transform root, float height)> landmarks = new();
+        private readonly Dictionary<int, (GameObject go, List<Collider> colliders)> placedBuildings = new();
         private readonly TangBuildingFactory halls;
         private readonly MaterialPropertyBlock paint = new();
 
@@ -70,9 +71,9 @@ namespace Wuxia
                     Part("Foundation edge", PrimitiveType.Cube, outline, new(x, -.021f, z + side * 1.42f),
                         new(3.13f, .055f, .14f), Tint("#77736D"));
                 }
-                // M6: a thick, bright jade pad with a glowing pale-green frame so empty plots cannot be missed.
-                var tile = Part("Plot selection", PrimitiveType.Cube, outline, new(x, .06f, z),
-                    new(3.00f, .06f, 2.72f), Tint("#5CD669"));
+                // Tenka Sousei style: subtle warm sandstone foundation pad with delicate antique-gold frame.
+                var tile = Part("Plot selection", PrimitiveType.Cube, outline, new(x, .04f, z),
+                    new(2.96f, .04f, 2.68f), Tint("#A99470"), "Paving");
                 var collider = tile.GetComponent<Collider>();
                 collider.enabled = true;
                 slotTargets.Add(collider, index);
@@ -81,10 +82,10 @@ namespace Wuxia
                 var frame = new List<Renderer>();
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    frame.Add(Part("Plot glow frame", PrimitiveType.Cube, outline, new(x + side * 1.49f, .12f, z),
-                        new(.22f, .1f, 2.88f), Tint("#C8FFB4")).GetComponent<Renderer>());
-                    frame.Add(Part("Plot glow frame", PrimitiveType.Cube, outline, new(x, .12f, z + side * 1.38f),
-                        new(3.08f, .1f, .22f), Tint("#C8FFB4")).GetComponent<Renderer>());
+                    frame.Add(Part("Plot glow frame", PrimitiveType.Cube, outline, new(x + side * 1.49f, .075f, z),
+                        new(.11f, .06f, 2.86f), Tint("#D9B66B")).GetComponent<Renderer>());
+                    frame.Add(Part("Plot glow frame", PrimitiveType.Cube, outline, new(x, .075f, z + side * 1.37f),
+                        new(3.08f, .06f, .11f), Tint("#D9B66B")).GetComponent<Renderer>());
                 }
                 foreach (var bar in frame) bar.enabled = false;
                 plotFrames[index] = frame.ToArray();
@@ -161,15 +162,27 @@ namespace Wuxia
         {
             if (previewCells != null && cells != null && previewCells.SequenceEqual(cells)) return;
             if (previewCells != null)
-                foreach (int cell in previewCells) Paint(plots[cell], "Solid", Tint("#5CD669"));
+                foreach (int cell in previewCells) Paint(plots[cell], "Paving", Tint("#A99470"));
             previewCells = cells;
             if (cells != null)
-                foreach (int cell in cells) Paint(plots[cell], "Solid", Tint("#F6C95F"));
+                foreach (int cell in cells) Paint(plots[cell], "Solid", Tint("#E8C46A"));
         }
 
-        public void PlaceBuilding(int index, BuildingData data, int[] cells)
+        public void PlaceBuilding(int index, BuildingData data, int[] cells, bool underConstruction = false, string labelOverride = null)
         {
             PreviewCells(null);
+            if (placedBuildings.TryGetValue(index, out var prev))
+            {
+                foreach (var c in prev.colliders) slotTargets.Remove(c);
+                if (prev.go != null)
+                {
+                    ui.RemoveWorldLabel(prev.go.transform);
+                    buildingLabels.Remove(prev.go.transform);
+                    prev.go.SetActive(false);
+                    Object.Destroy(prev.go);
+                }
+                placedBuildings.Remove(index);
+            }
             foreach (int cell in cells)
             {
                 if (plotLabels.Remove(cell)) ui.RemoveWorldLabel(plots[cell].transform);
@@ -186,7 +199,11 @@ namespace Wuxia
             float h = data.size[1], d = Mathf.Min(data.size[2], full ? 5.4f : 2.65f);
             buildingFootprints.Add(new Rect(building.position.x - w / 2, building.position.z - d / 2, w, d));
             float labelHeight;
-            if (data.id == "yard")
+            if (underConstruction)
+            {
+                labelHeight = BuildScaffolding(building, w, h, d);
+            }
+            else if (data.id == "yard")
             {
                 var trainingGround = Part("Packed earth training ground", PrimitiveType.Cube, building, new(0, .035f, 0),
                     new(w, .14f, d), Color.white);
@@ -214,17 +231,56 @@ namespace Wuxia
             }
             else
                 labelHeight = halls.Build(building, data.id, w, h, d);
+            var cols = new List<Collider>();
             foreach (var collider in building.GetComponentsInChildren<Collider>())
             {
                 collider.enabled = true;
                 slotTargets.Add(collider, index);
+                cols.Add(collider);
             }
+            placedBuildings[index] = (building.gameObject, cols);
             landmarks[data.id] = (building, labelHeight);
             entrances.Add(building.position + Vector3.back * (d / 2 + 1.25f));
             workSites.Add((data.id, building.position, buildingFootprints[buildingFootprints.Count - 1])); // v1126e #4
             buildingLabels.Add(building);
-            ui.AddWorldLabel(building, Vector3.up * labelHeight, data.name);
+            ui.AddWorldLabel(building, Vector3.up * labelHeight, labelOverride ?? (underConstruction ? $"{data.name}（施工中）" : data.name));
             StaticBatchingUtility.Combine(building.gameObject);
+        }
+
+        /// <summary>Tenka Sousei style Tang-era timber construction scaffolding for buildings with monthsLeft &gt; 0.</summary>
+        private float BuildScaffolding(Transform parent, float w, float h, float d)
+        {
+            float scafH = Mathf.Clamp(h * 0.85f, 1.6f, 2.8f);
+            // Dressed stone plinth & packed earth work floor
+            Part("Stone foundation", PrimitiveType.Cube, parent, new(0, .14f, 0), new(w, .28f, d), Tint("#8D8779"), "Paving");
+            Part("Work floor", PrimitiveType.Cube, parent, new(0, .29f, 0), new(w * .90f, .04f, d * .88f), Tint("#9A8466"), "Earth");
+            // Perimeter timber scaffolding posts
+            float hx = w * .44f, hz = d * .42f;
+            foreach (float sx in new[] { -hx, 0f, hx })
+            foreach (float sz in new[] { -hz, hz })
+            {
+                Part("Scaffold pole", PrimitiveType.Cylinder, parent, new(sx, .28f + scafH * .5f, sz),
+                    new(.10f, scafH * .5f, .10f), Tint("#8B6943"), "Timber");
+            }
+            // Horizontal cross-beams & walkway planks
+            foreach (float level in new[] { .28f + scafH * .48f, .28f + scafH * .90f })
+            {
+                Part("Beam front", PrimitiveType.Cube, parent, new(0, level, -hz), new(w * .94f, .10f, .12f), Tint("#A07B4F"), "Timber");
+                Part("Beam back", PrimitiveType.Cube, parent, new(0, level, hz), new(w * .94f, .10f, .12f), Tint("#A07B4F"), "Timber");
+                Part("Beam left", PrimitiveType.Cube, parent, new(-hx, level, 0), new(.12f, .10f, d * .90f), Tint("#A07B4F"), "Timber");
+                Part("Beam right", PrimitiveType.Cube, parent, new(hx, level, 0), new(.12f, .10f, d * .90f), Tint("#A07B4F"), "Timber");
+            }
+            // Half-raised inner timber wall & ridge beam
+            Part("Inner framing", PrimitiveType.Cube, parent, new(0, .28f + scafH * .28f, 0),
+                new(w * .62f, scafH * .52f, d * .56f), Tint("#B9A587"), "Plaster");
+            Part("Ridge beam", PrimitiveType.Cube, parent, new(0, .28f + scafH * .96f, 0),
+                new(w * .78f, .14f, .16f), Tint("#6D4B2F"), "Timber");
+            // Stacked timber logs & stone blocks beside foundation
+            Part("Timber stack", PrimitiveType.Cube, parent, new(-w * .24f, .42f, -d * .22f),
+                new(w * .28f, .24f, .34f), Tint("#7A5838"), "Timber");
+            Part("Stone stack", PrimitiveType.Cube, parent, new(w * .24f, .44f, -d * .20f),
+                new(.46f, .28f, .38f), Tint("#A6A092"), "Paving");
+            return scafH + .85f;
         }
 
         public void SpawnDisciple(DiscipleData data, Texture2D standee = null)

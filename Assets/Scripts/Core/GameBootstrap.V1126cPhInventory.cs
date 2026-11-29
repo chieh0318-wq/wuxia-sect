@@ -21,7 +21,7 @@ namespace Wuxia
                     {
                         Equip(item);
                         Finish();
-                    });
+                    }, icon: GearSlotIcon(item.slot));
             }
             else if (category == 1)
             {
@@ -35,7 +35,7 @@ namespace Wuxia
                             LegacySystem.AddInventory(state.Story, medicine.id, -1);
                             state.Protagonist.injury = Math.Max(0, state.Protagonist.injury - medicine.injury);
                             Finish();
-                        } : null);
+                        } : null, icon: medicine.id == "item_jiuzhuan" ? "item_pill_hp" : "act_item");
                 }
             }
             else if (category == 2)
@@ -49,12 +49,22 @@ namespace Wuxia
                     var art = MartialArts.Find(artId);
                     if (art == null) continue;
                     ui.CreationChoice($"《{art.name}》 ×{entry.value}", art.desc, null,
-                        () => ChooseManualReader(artId, art.name));
+                        () => ChooseManualReader(artId, art.name), icon: UiKit.SkillIcon(art.category));
                 }
             }
-            else ui.CreationChoice($"作坊材料 ×{state.Story.materials}", "用於營造與坊間工事。", null, null);
+            else ui.CreationChoice($"作坊材料 ×{state.Story.materials}", "用於營造與坊間工事。", null, null, icon: "skill_construction");
 
             void Empty() => ui.CreationChoice("庫中暫無此物", "", null, null);
+            string GearSlotIcon(string slot) => slot switch
+            {
+                "武器" => "item_sword",
+                "護腕" => "item_bracer",
+                "飾品" => "item_trinket",
+                "冠帽" => "item_robe",
+                "衣袍" => "item_robe",
+                "履靴" => "item_boots",
+                _ => "item_sword"
+            };
             void Finish()
             {
                 if (!capturing) state.Save();

@@ -29,7 +29,11 @@ namespace Wuxia
         internal static int StartingLevel(CreationOption opt) =>
             RankSystem.IsHighTierSkill(opt) ? MaxLevel : CreationStartLevel;
 
-        internal static int XpForNextLevel(int level) => 30 + Mathf.Max(0, level - 1) * 15;
+        internal static int XpForNextLevel(int level, int cost = 1)
+        {
+            int lv = Mathf.Max(0, level - 1);
+            return cost >= 3 ? 90 + lv * 40 : cost == 2 ? 65 + lv * 30 : 45 + lv * 20;
+        }
 
         internal static SkillProgress[] InitCreationLevels(IEnumerable<string> skillIds)
         {

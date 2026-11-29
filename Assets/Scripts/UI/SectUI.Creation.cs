@@ -283,6 +283,9 @@ namespace Wuxia
                     Anchor(tier.rectTransform, Vector2.up, Vector2.one, new(10, -34), new(-8, -6));
                     CardBar(tile, 10, -42, -10, 6, (cap + 1) / (float)RankSystem.Count, new Color(1, 1, 1, .22f));
                     CardBar(tile, 10, -42, -10, 6, (rank + 1) / (float)RankSystem.Count, RankSystem.Color(RankSystem.At(rank)));
+                    var capturedLine = line;
+                    var capturedCat = category;
+                    TalentChip(tile, () => SkillLineTooltip(capturedLine, capturedCat.name, null));
                     if (cap >= RankSystem.Index("S"))
                     {
                         var star = Label(tile, "潛力 " + RankSystem.At(cap), 18, TextAnchor.MiddleLeft);
@@ -291,6 +294,56 @@ namespace Wuxia
                     }
                 }
             }
+        }
+
+        internal static string SkillLineTooltip(SkillLine line, string name, SkillProgress[] skillLevels)
+        {
+            int rankIdx = RankSystem.Index(line?.rank);
+            int capIdx = RankSystem.Index(line?.cap);
+            string rankStr = RankSystem.At(rankIdx);
+            string capStr = RankSystem.At(capIdx);
+            var parts = new List<string> { $"【{name}】　當前 {rankStr} ／ 潛力上限 {capStr}" };
+
+            if (rankIdx < capIdx)
+            {
+                int need = BalanceV1126c.ProgressMaxFor(rankIdx);
+                float cur = line?.progress ?? 0f;
+                parts.Add($"階位進度：{cur:0.#}／{need}（尚缺 {Mathf.Max(0f, need - cur):0.#} 升至 {RankSystem.At(rankIdx + 1)}）");
+            }
+            else if (rankIdx < RankSystem.Count - 1)
+            {
+                parts.Add("階位進度：已達目前潛力上限（須先突破上限才可續升）");
+            }
+            else
+            {
+                parts.Add("階位進度：已臻登峰造極（SSS）");
+            }
+
+            if (capIdx < RankSystem.Count - 1)
+            {
+                int capNeed = RankSystem.CapProgressMaxFor(capIdx);
+                float capCur = line?.capProgress ?? 0f;
+                string nextCap = RankSystem.At(capIdx + 1);
+                string hint = capIdx >= RankSystem.Index("A+") ? "（A+ 以上須靠科技樹、奇遇秘境或武林里程碑突破）" : "";
+                parts.Add($"潛力上限進度：{capCur:0.#}／{capNeed}（尚缺 {Mathf.Max(0f, capNeed - capCur):0.#} 破至 {nextCap}）{hint}");
+            }
+            else
+            {
+                parts.Add("潛力上限：已達最高（SSS）");
+            }
+
+            if (skillLevels != null && line != null)
+            {
+                var learned = skillLevels
+                    .Where(s => s != null)
+                    .Select(s => (prog: s, opt: SkillMastery.Find(s.id)))
+                    .Where(x => x.opt != null && x.opt.category == line.id)
+                    .Select(x => $"{x.opt.name}（第 {x.prog.level}／{SkillMastery.MaxLevel} 級{(x.prog.level < SkillMastery.MaxLevel ? $"，{x.prog.xp:0}/{SkillMastery.XpForNextLevel(x.prog.level, x.opt.cost)}" : "・圓滿")}）")
+                    .ToArray();
+                if (learned.Length > 0)
+                    parts.Add("已習技藝：" + string.Join("、", learned));
+            }
+            return string.Join("\n", parts);
         }
 
         internal void CreationTabs(IEnumerable<(string label, bool active, Action run)> filters)

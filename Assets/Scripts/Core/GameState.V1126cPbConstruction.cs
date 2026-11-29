@@ -8,16 +8,23 @@ namespace Wuxia
     {
         public int slot, quality, builtMonth;
         public string building;
-        /// <summary>v1129: remaining construction months (0 = completed). Construction skill speeds up build time, not lifetime quality.</summary>
+        /// <summary>v1129: remaining construction turns in 旬 (10 days each; 0 = completed).</summary>
         public int monthsLeft, totalMonths;
         public string builderId;
-        /// <summary>v1129: permanent specialist assigned to auto-operate this building each month.</summary>
         public string specialistId;
+    }
+
+    [Serializable] public sealed class SpecialistPost
+    {
+        public string skillId;
+        public string memberId;
     }
 
     public sealed partial class StoryProgress
     {
         public ConstructionPb[] constructionPb = Array.Empty<ConstructionPb>();
+        /// <summary>v1129: 6 unified sect-wide specialist posts (farming/commerce/forging/medicine/construction/teaching).</summary>
+        public SpecialistPost[] specialistPosts = Array.Empty<SpecialistPost>();
     }
 
     public sealed partial class GameState
@@ -25,32 +32,42 @@ namespace Wuxia
         private const int ServiceInterval = 18;
         private int ConstructionMonth => (Year - 1) * 12 + Month;
 
+        internal static readonly (string skillId, string roleName, string scopeDesc, string icon)[] SpecialistCatalog =
+        {
+            ("farming",      "農耕總管", "統籌全部田地、菜圃與伙房之耕作與糧食產出", "skill_farming"),
+            ("commerce",     "商務總管", "統籌全部作坊、總務房與茶寮之商貿與銀兩收入", "skill_commerce"),
+            ("forging",      "鍛造總管", "統籌兵器坊之日常鑄造與兵甲產出", "skill_forging"),
+            ("medicine",     "醫藥總管", "統籌藥廬之煎藥、療傷與藥草產出", "skill_medicine"),
+            ("construction", "營造總管", "統籌伐木場、礦場採辦與山門營建工事", "skill_construction"),
+            ("teaching",     "講武教頭", "統籌演武場、祖師殿與掌門閣之教導與聲望事務", "skill_teaching")
+        };
+
         internal static int ConstructionQuality(float raw) => Mathf.Clamp(Mathf.RoundToInt(raw * 100),
             BalanceV1126c.BuildQuality.minQualityPct, BalanceV1126c.BuildQuality.maxQualityPct);
 
-        /// <summary>v1129: base build duration (months) by building complexity.</summary>
+        /// <summary>v1129: base build duration in 旬 (10 days per 旬) by building complexity — never instant.</summary>
         internal static int BaseBuildMonths(BuildingData building)
         {
-            if (building == null) return 1;
+            if (building == null) return 4;
             return building.id switch
             {
-                "vegetable" or "field" or "logging" or "mine" or "workshop" or "quarters" or "kitchen" => 1,
-                "yard" or "infirmary" or "smithy" or "teahouse" or "watchtower" or "council" => 2,
-                _ => 3 // library, hall, wall, spy_lodge, steward_office, master_pavilion
+                "vegetable" or "field" or "logging" or "mine" or "workshop" or "quarters" or "kitchen" => 4, // 40 天
+                "yard" or "infirmary" or "smithy" or "teahouse" or "watchtower" or "council" => 8,           // 80 天
+                _ => 12 // library, hall, wall, spy_lodge, steward_office, master_pavilion (120 天)
             };
         }
 
-        /// <summary>v1129: builder's construction skill & wit determine build speed (complex buildings take longer; skilled builders finish faster).</summary>
+        /// <summary>v1129: builder's construction skill & wit shorten build duration (in 旬, 10 days each; min 2 旬 = 20 天).</summary>
         internal int CalcBuildMonths(BuildingData building, string worker)
         {
-            int baseMonths = BaseBuildMonths(building);
+            int baseXun = BaseBuildMonths(building);
             float speed = AssignmentSystem.Predict(this, "build", worker).Quality; // ~0.75 to 1.65
-            if (baseMonths == 1)
-                return speed >= 1.15f ? 0 : 1; // simple structure finishes same month if builder is skilled, else 1 month
-            return Mathf.Max(1, Mathf.RoundToInt(baseMonths / Mathf.Max(0.7f, speed)));
+            int minXun = baseXun <= 4 ? 2 : baseXun <= 8 ? 4 : 6;
+            return Mathf.Max(minXun, Mathf.RoundToInt(baseXun / Mathf.Max(0.7f, speed)));
         }
 
-        /// <summary>Matching skill line for a building's specialist post (null if building has no specialist post).</summary>
+        internal static string FormatDuration(int xun) => $"{xun} 旬（{xun * 10} 天）";
+
         internal static string BuildingSkillId(BuildingData building)
         {
             if (building == null) return null;
@@ -66,21 +83,61 @@ namespace Wuxia
             };
         }
 
-        internal static string SpecialistRoleName(BuildingData building) => BuildingSkillId(building) switch
+        internal static string SpecialistRoleName(string skillId) =>
+            SpecialistCatalog.FirstOrDefault(e => e.skillId == skillId).roleName ?? "專責管事";
+
+        internal static string SpecialistRoleName(BuildingData building) =>
+            SpecialistRoleName(BuildingSkillId(building));
+
+        internal string SpecialistForSkill(string skillId)
         {
-            "farming" => "專責農耕",
-            "commerce" => "專責商務",
-            "forging" => "專責鍛造",
-            "medicine" => "專責醫藥",
-            "construction" => "專責採辦營造",
-            "teaching" => "專責講武教導",
-            _ => "專責管事"
-        };
+            if (string.IsNullOrEmpty(skillId)) return null;
+            var post = (Story.specialistPosts ?? Array.Empty<SpecialistPost>())
+                .FirstOrDefault(p => p != null && p.skillId == skillId);
+            if (post == null || string.IsNullOrEmpty(post.memberId)) return null;
+            if (post.memberId != HeroId && Disciples.All(d => d.id != post.memberId)) return null;
+            return post.memberId;
+        }
+
+        internal void AssignSpecialistForSkill(string skillId, string memberId)
+        {
+            if (string.IsNullOrEmpty(skillId)) return;
+            var list = (Story.specialistPosts ?? Array.Empty<SpecialistPost>()).Where(p => p != null).ToList();
+            // One member holds one unified specialist post at a time so players spread roles cleanly.
+            if (!string.IsNullOrEmpty(memberId))
+                foreach (var other in list)
+                    if (other.skillId != skillId && other.memberId == memberId)
+                        other.memberId = null;
+            var existing = list.FirstOrDefault(p => p.skillId == skillId);
+            if (existing == null) list.Add(new SpecialistPost { skillId = skillId, memberId = string.IsNullOrEmpty(memberId) ? null : memberId });
+            else existing.memberId = string.IsNullOrEmpty(memberId) ? null : memberId;
+            Story.specialistPosts = list.ToArray();
+        }
+
+        internal string SpecialistRoleOfMember(string memberId)
+        {
+            if (string.IsNullOrEmpty(memberId)) return null;
+            var post = (Story.specialistPosts ?? Array.Empty<SpecialistPost>())
+                .FirstOrDefault(p => p != null && p.memberId == memberId);
+            return post == null ? null : SpecialistRoleName(post.skillId);
+        }
+
+        internal int UnassignedSpecialistCount()
+        {
+            int missing = 0;
+            foreach (var post in SpecialistCatalog)
+            {
+                bool hasBuilding = Buildings.Any(b => b != null && BuildingSkillId(b) == post.skillId);
+                if (hasBuilding && string.IsNullOrEmpty(SpecialistForSkill(post.skillId)))
+                    missing++;
+            }
+            return missing;
+        }
 
         internal void RecordConstruction(int slot, BuildingData building, int quality) =>
             RecordConstruction(slot, building, 0, null);
 
-        internal void RecordConstruction(int slot, BuildingData building, int buildMonths, string builderId)
+        internal void RecordConstruction(int slot, BuildingData building, int buildXun, string builderId)
         {
             var records = (Story.constructionPb ?? Array.Empty<ConstructionPb>()).Where(entry => entry?.slot != slot);
             Story.constructionPb = records.Append(new ConstructionPb
@@ -89,8 +146,8 @@ namespace Wuxia
                 building = building.id,
                 quality = 100,
                 builtMonth = ConstructionMonth,
-                monthsLeft = Mathf.Max(0, buildMonths),
-                totalMonths = Mathf.Max(1, buildMonths),
+                monthsLeft = Mathf.Max(0, buildXun),
+                totalMonths = Mathf.Max(1, buildXun),
                 builderId = builderId
             }).ToArray();
         }
@@ -104,32 +161,11 @@ namespace Wuxia
             return r != null && r.monthsLeft > 0;
         }
 
-        internal void AssignBuildingSpecialist(int slot, BuildingData building, string memberId)
-        {
-            if (building == null || slot < 0) return;
-            var record = ConstructionRecord(slot, building);
-            if (record == null)
-            {
-                RecordConstruction(slot, building, 0, null);
-                record = ConstructionRecord(slot, building);
-            }
-            // One specialist focuses on one post at a time so each role feels distinct.
-            if (!string.IsNullOrEmpty(memberId))
-            {
-                foreach (var other in Story.constructionPb ?? Array.Empty<ConstructionPb>())
-                    if (other != null && other != record && other.specialistId == memberId)
-                        other.specialistId = null;
-            }
-            record.specialistId = string.IsNullOrEmpty(memberId) ? null : memberId;
-        }
+        internal void AssignBuildingSpecialist(int slot, BuildingData building, string memberId) =>
+            AssignSpecialistForSkill(BuildingSkillId(building), memberId);
 
-        internal string BuildingSpecialist(int slot, BuildingData building)
-        {
-            var record = ConstructionRecord(slot, building);
-            if (record == null || string.IsNullOrEmpty(record.specialistId)) return null;
-            if (record.specialistId != HeroId && Disciples.All(d => d.id != record.specialistId)) return null;
-            return record.specialistId;
-        }
+        internal string BuildingSpecialist(int slot, BuildingData building) =>
+            SpecialistForSkill(BuildingSkillId(building));
 
         internal void TickConstruction(MonthlyReport report)
         {
@@ -144,32 +180,37 @@ namespace Wuxia
                     if (rec.monthsLeft == 0)
                     {
                         string who = string.IsNullOrEmpty(rec.builderId) ? "" : $"{SparName(rec.builderId)}稟報：";
-                        report?.Lines.Add($"【工程落成】{who}{b.name}已完工啟用，可派人專責經營！");
+                        report?.Lines.Add($"【工程落成】{who}{b.name}已完工啟用！");
                     }
                     else
                     {
-                        report?.Lines.Add($"【施工進度】{b.name}持續趕工中（尚餘 {rec.monthsLeft} 月完工）。");
+                        report?.Lines.Add($"【施工進度】{b.name}持續趕工中（尚餘 {FormatDuration(rec.monthsLeft)}）。");
                     }
                 }
-                else if (!string.IsNullOrEmpty(rec.specialistId) && !IsDispatched(rec.specialistId))
+            }
+
+            // Each active unified specialist earns steady per-旬 experience in their post's skill.
+            foreach (var def in SpecialistCatalog)
+            {
+                string memberId = SpecialistForSkill(def.skillId);
+                if (string.IsNullOrEmpty(memberId) || IsDispatched(memberId)) continue;
+                bool hasCompleted = false;
+                for (int i = 0; i < Buildings.Length; i++)
+                    if (Buildings[i] != null && BuildingSkillId(Buildings[i]) == def.skillId && !IsUnderConstruction(i))
+                    { hasCompleted = true; break; }
+                if (!hasCompleted) continue;
+
+                var line = Array.Find(MemberLines(memberId) ?? Array.Empty<SkillLine>(), l => l?.id == def.skillId);
+                if (line != null && RankSystem.Index(line.rank) < RankSystem.Index(line.cap))
                 {
-                    // Auto-operating specialist earns steady monthly experience in the matching skill line.
-                    string skillId = BuildingSkillId(b);
-                    if (!string.IsNullOrEmpty(skillId))
+                    float gain = 5f * AttributeSystem.StudyFactor(AssignmentSystem.Attribute(this, memberId, "wit"));
+                    int need = BalanceV1126c.ProgressMaxFor(RankSystem.Index(line.rank));
+                    line.progress += gain;
+                    if (line.progress >= need)
                     {
-                        var line = Array.Find(MemberLines(rec.specialistId) ?? Array.Empty<SkillLine>(), l => l?.id == skillId);
-                        if (line != null && RankSystem.Index(line.rank) < RankSystem.Index(line.cap))
-                        {
-                            float gain = 12f * AttributeSystem.StudyFactor(AssignmentSystem.Attribute(this, rec.specialistId, "wit"));
-                            int need = BalanceV1126c.ProgressMaxFor(RankSystem.Index(line.rank));
-                            line.progress += gain;
-                            if (line.progress >= need)
-                            {
-                                line.progress = 0f;
-                                RankSystem.Shift(line, 1, false);
-                                report?.Lines.Add($"【專責精進】{SparName(rec.specialistId)}長期打理{b.name}，{EffectText.LineName(skillId)}晉升至 {line.rank}！");
-                            }
-                        }
+                        line.progress = 0f;
+                        RankSystem.Shift(line, 1, false);
+                        report?.Lines.Add($"【專責精進】{SparName(memberId)}出任{def.roleName}有成，{EffectText.LineName(def.skillId)}晉升至 {line.rank}！");
                     }
                 }
             }
@@ -180,12 +221,11 @@ namespace Wuxia
         {
             var record = ConstructionRecord(slot, building);
             if (record != null && record.monthsLeft > 0)
-                return (0, 0, 0, 0, 0, 0); // under construction: no yield or upkeep yet
+                return (0, 0, 0, 0, 0, 0);
 
-            // v1129: output depends on matching skill & attribute of the assigned specialist (not permanent build quality).
             float output = 1.0f;
-            string specialist = BuildingSpecialist(slot, building);
             string skillId = BuildingSkillId(building);
+            string specialist = SpecialistForSkill(skillId);
             if (!string.IsNullOrEmpty(specialist) && !IsDispatched(specialist) && !string.IsNullOrEmpty(skillId))
             {
                 output = Mathf.Clamp(AssignmentSystem.Predict(this, skillId, specialist).Quality * 1.15f, 0.9f, 1.85f);
@@ -227,19 +267,18 @@ namespace Wuxia
             if (record != null && record.monthsLeft > 0)
             {
                 string who = string.IsNullOrEmpty(record.builderId) ? "門中工匠" : SparName(record.builderId);
-                return $"【施工中】尚餘 {record.monthsLeft}／{Math.Max(1, record.totalMonths)} 個月完工（督造：{who}）\n完工後即可啟用並派人專責經營。";
+                return $"【施工中】尚餘 {FormatDuration(record.monthsLeft)}／共 {FormatDuration(Math.Max(1, record.totalMonths))}（督造：{who}）\n完工後即可啟用。";
             }
             var flow = BuildingMonthAt(slot, building);
-            string specialist = BuildingSpecialist(slot, building);
             string skillId = BuildingSkillId(building);
+            string specialist = SpecialistForSkill(skillId);
             string postLine = string.IsNullOrEmpty(skillId)
                 ? "此處為山門常設設施。"
                 : string.IsNullOrEmpty(specialist)
-                    ? $"專職職位（{SpecialistRoleName(building)}）：尚未指派（派駐熟手可自動執行並大幅提升產出）"
-                    : $"專職負責人：{SparName(specialist)}（{SpecialistRoleName(building)}・每月自動執行）";
+                    ? $"【常駐專職】{SpecialistRoleName(skillId)}：尚未指派（派駐熟手將統籌全門同類建築並自動提升產出）"
+                    : $"【常駐專職】{SpecialistRoleName(skillId)}：{SparName(specialist)}（統籌全門同類建築・每旬自動執行）";
             return $"{postLine}" +
-                $"\n月產出　銀 {flow.Silver:0.##}／糧 {flow.Food:0.##}／望 {flow.Reputation:0.##}／材 {flow.Materials:0.##}" +
-                $"\n月維護銀 {flow.Upkeep:0.##}；每 {ServiceInterval} 月例行整修。";
+                $"\n每旬產出　銀 {flow.Silver / 3f:0.#}／糧 {flow.Food / 3f:0.#}／材 {flow.Materials / 3f:0.#}　維護銀 {flow.Upkeep / 3f:0.#}";
         }
     }
 }

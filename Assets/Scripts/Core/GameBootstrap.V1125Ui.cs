@@ -386,12 +386,16 @@ namespace Wuxia
         private void ShowMonthReport(string title, IList<string> lines, (int silver, int food, int reputation) before, Action read)
         {
             var net = (state.Silver - before.silver, state.Food - before.food, state.Reputation - before.reputation);
+            var friend = StoryCharacters.FirstOrDefault(person => person.id == state.FriendId);
+            string advPortrait = friend != null ? (friend.portrait ?? friend.id) : (state.FriendId ?? "friend_f");
+            string advGender = friend?.gender ?? "女";
+            string advName = friend?.name ?? "軍師";
             ui.ShowMonthScroll(title, lines, net, () =>
             {
                 read?.Invoke();
                 if (capturing || ui.ModalOpen) return;
                 PlayMonthTalks(net, null);
-            });
+            }, advPortrait, advGender, advName);
         }
 
         private void PlayMonthTalks((int silver, int food, int reputation) net, Action done)

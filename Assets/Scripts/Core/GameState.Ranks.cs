@@ -97,10 +97,11 @@ namespace Wuxia
             var prog = target.prog;
             var opt = target.opt;
             int before = prog.level;
-            prog.xp += experience * 22f;
+            // v1129: experience is already ~35-60 per session; scale cleanly (~1.1x) so 1-10 leveling spans multiple turns.
+            prog.xp += experience * 1.1f;
             while (prog.level < SkillMastery.MaxLevel)
             {
-                int need = SkillMastery.XpForNextLevel(prog.level);
+                int need = SkillMastery.XpForNextLevel(prog.level, opt.cost);
                 if (prog.xp < need) break;
                 prog.xp -= need;
                 prog.level++;

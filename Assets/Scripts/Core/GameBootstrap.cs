@@ -126,6 +126,9 @@ namespace Wuxia
                     ui.ShowModal("讀取存檔", new[] { "此存檔已損毀或版本不符，無法讀取。" }, closed: () => ShowLoadSlots(back));
                     return;
                 }
+                ui.CloseModal(force: true);
+                ui.CloseDialogue();
+                ui.CloseBuilding();
                 EnterCourtyard(saved, false);
             }, slot =>
             {

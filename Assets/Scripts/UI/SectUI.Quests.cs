@@ -71,9 +71,9 @@ namespace Wuxia
             void Resize(float height)
             {
                 if (guide.HasValue)
-                    Anchor(questPanel, Vector2.right, Vector2.right, new(-width - 18, 104), new(-18, 104 + height));
+                    Anchor(questPanel, Vector2.right, Vector2.right, new(-width - 18, 112), new(-18, 112 + height));
                 else
-                    Anchor(questPanel, Vector2.one, Vector2.one, new(-width - 18, -112 - height), new(-18, -112));
+                    Anchor(questPanel, Vector2.one, Vector2.one, new(-width - 18, -184 - height), new(-18, -184));
             }
         }
 

@@ -87,8 +87,9 @@ namespace Wuxia
             mask.showMaskGraphic = false;
 
             var crestPortRect = Rect("Hero portrait", crestMaskObj);
-            Anchor(crestPortRect, Vector2.zero, Vector2.one, new(-4, -18), new(4, 14));
+            Anchor(crestPortRect, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             heroCrestPortrait = crestPortRect.gameObject.AddComponent<RawImage>();
+            heroCrestPortrait.uvRect = new Rect(0.16f, 0.44f, 0.68f, 0.52f);
             heroCrestPortrait.raycastTarget = false;
 
             sectTitleLabel = Label(topLeft, "崤山劍門", 30, TextAnchor.MiddleLeft);

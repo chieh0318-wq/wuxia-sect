@@ -71,7 +71,7 @@ namespace Wuxia
 
         private TutorialStep Shown => WaitingForAp ? SpendApStep : data.steps[step];
 
-        internal TutorialGuide(SectUI ui, GameState state)
+        internal TutorialGuide(SectUI ui, GameState state, bool resume = false)
         {
             this.ui = ui;
             this.state = state;
@@ -84,7 +84,18 @@ namespace Wuxia
                 throw new InvalidDataException("Tutorial data is incomplete.");
             AddApStep();
             title = state.Protagonist.title;
-            ShowIntro();
+            if (resume)
+            {
+                introComplete = true;
+                int savedStep = (state.Story.flags ?? Array.Empty<StoryValue>())
+                    .FirstOrDefault(f => f != null && f.id == "tut_step")?.value ?? 0;
+                step = Mathf.Clamp(savedStep, 0, Mathf.Max(0, data.steps.Length - 1));
+                ShowStep(false);
+            }
+            else
+            {
+                ShowIntro();
+            }
         }
 
         private void AddApStep()
@@ -233,6 +244,7 @@ namespace Wuxia
             }
             if (step < data.steps.Length)
             {
+                state.ApplyEffects(new[] { new GameEffect { key = "flag", @ref = "tut_step", value = step } });
                 ShowStep(true);
                 return;
             }
@@ -253,6 +265,7 @@ namespace Wuxia
         private void Finish()
         {
             finished = true;
+            state.ApplyEffects(new[] { new GameEffect { key = "flag", @ref = "tut_done", value = 1 } });
             ui.HideObjective();
         }
 

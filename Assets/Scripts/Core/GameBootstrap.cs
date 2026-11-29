@@ -129,7 +129,9 @@ namespace Wuxia
                 ui.CloseModal(force: true);
                 ui.CloseDialogue();
                 ui.CloseBuilding();
-                EnterCourtyard(saved, false);
+                bool tutDone = (saved.Story?.flags ?? Array.Empty<StoryValue>())
+                    .Any(f => f != null && f.id == "tut_done" && f.value > 0);
+                EnterCourtyard(saved, !tutDone, resumeTutorial: !tutDone);
             }, slot =>
             {
                 GameState.DeleteSlot(slot);
@@ -137,7 +139,7 @@ namespace Wuxia
             }, back);
         }
 
-        private void EnterCourtyard(GameState next, bool startTutorial)
+        private void EnterCourtyard(GameState next, bool startTutorial, bool resumeTutorial = false)
         {
             state = next;
             ui.CreationCancel = null;
@@ -170,7 +172,7 @@ namespace Wuxia
             AudioManager.Music("courtyard");
             ui.ShowMapButtons(ToggleWorldMap, () => ToggleWorldMap(true), ShowCharacterDirectory, OpenSystemMenu, ShowSectRoster, () => ShowSectInventory());
             if (startTutorial)
-                BootStep("tutorial", () => tutorial = new TutorialGuide(ui, state));
+                BootStep("tutorial", () => tutorial = new TutorialGuide(ui, state, resumeTutorial));
             // v1126 #8: the 任務 panel (short-term goal on top, the four routes pinned underneath).
             ui.TutorialQuest = () => tutorial?.Current;
             ui.ShowQuestPanel(state);

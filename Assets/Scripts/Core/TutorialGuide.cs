@@ -90,12 +90,37 @@ namespace Wuxia
                 int savedStep = (state.Story.flags ?? Array.Empty<StoryValue>())
                     .FirstOrDefault(f => f != null && f.id == "tut_step")?.value ?? 0;
                 step = Mathf.Clamp(savedStep, 0, Mathf.Max(0, data.steps.Length - 1));
-                ShowStep(false);
+                AutoAdvanceCompletedSteps();
+                if (step >= data.steps.Length)
+                    Finish();
+                else
+                    ShowStep(false);
             }
             else
             {
                 ShowIntro();
             }
+        }
+
+        /// <summary>When resuming from a save that predated tut_step, skip past steps already proven complete by live state.</summary>
+        private void AutoAdvanceCompletedSteps()
+        {
+            int startBuildings = state.Data.Start.slots.Count(s => s != null && !string.IsNullOrEmpty(s.buildingId));
+            bool builtNew = state.Buildings.Count(b => b != null) > startBuildings;
+            bool endedTurn = state.Year > 1 || state.Month > 1 || state.XunIndex > 0;
+            bool recruited = state.Disciples.Count > (state.Data.Disciples?.Length ?? 0) + 1;
+
+            int highestDone = -1;
+            for (int i = 0; i < data.steps.Length; i++)
+            {
+                string trig = data.steps[i].trigger;
+                bool done = (trig == "build_any" && builtNew)
+                    || (trig == "recruit" && recruited)
+                    || ((trig == "end_month" || trig == "read_report") && endedTurn);
+                if (done) highestDone = i;
+            }
+            if (highestDone >= step)
+                step = highestDone + 1;
         }
 
         private void AddApStep()

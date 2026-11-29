@@ -8,7 +8,8 @@ namespace Wuxia
     public sealed partial class SectUI
     {
         // Title, a two-line objective at 24px and a three-line hint at 20px above the skip button.
-        private const float ObjectiveMinHeight = 199;
+        private const float ObjectiveMinHeight = 152;
+        private const float ObjectiveWidth = 376;
         private float ObjectiveHeight = ObjectiveMinHeight; // v1125 #1: grows with the hint text
         private readonly Dictionary<string, RectTransform> targets = new();
         private readonly Vector3[] highlightCorners = new Vector3[4];
@@ -26,17 +27,32 @@ namespace Wuxia
         private void CreateObjective()
         {
             objective = Panel("Tutorial objective", canvas, Vector2.one, Vector2.one,
-                new Vector2(-442, -110 - ObjectiveHeight), new Vector2(-18, -110));
-            objectiveTitle = Label(objective, "", 28);
-            Anchor(objectiveTitle.rectTransform, Vector2.zero, Vector2.one, new(20, ObjectiveHeight - 52), new(-20, -16));
-            objectiveBody = Label(objective, "", 24);
-            Anchor(objectiveBody.rectTransform, Vector2.zero, Vector2.one, new(20, ObjectiveHeight - 89), new(-20, -58));
-            objectiveHint = Label(objective, "", 20);
-            Anchor(objectiveHint.rectTransform, Vector2.zero, Vector2.one, new(20, 49), new(-20, -94));
+                new Vector2(-ObjectiveWidth - 18, -184 - ObjectiveHeight), new Vector2(-18, -184));
+            var objImg = objective.GetComponent<Image>();
+            objImg.sprite = null;
+            objImg.color = KoeiUiKit.IndigoDeep;
+            KoeiUiKit.AddKoeiCorners(objective, 12, 1.8f, KoeiUiKit.GoldAntique);
+
+            objectiveTitle = Label(objective, "", 22);
+            objectiveTitle.font = UiKit.Font("Titles", font);
+            objectiveTitle.color = KoeiUiKit.GoldBright;
+            Anchor(objectiveTitle.rectTransform, Vector2.zero, Vector2.one, new(16, ObjectiveHeight - 40), new(-16, -12));
+
+            objectiveBody = Label(objective, "", 18);
+            objectiveBody.color = KoeiUiKit.Ivory;
+            Anchor(objectiveBody.rectTransform, Vector2.zero, Vector2.one, new(16, ObjectiveHeight - 72), new(-16, -44));
+
+            objectiveHint = Label(objective, "", 16);
+            objectiveHint.color = KoeiUiKit.IvoryMuted;
+            Anchor(objectiveHint.rectTransform, Vector2.zero, Vector2.one, new(16, 44), new(-16, -76));
             objectiveBody.resizeTextForBestFit = objectiveHint.resizeTextForBestFit = false;
             objectiveBody.horizontalOverflow = objectiveHint.horizontalOverflow = HorizontalWrapMode.Wrap;
+
             var skip = Button(objective, "略過引導", () => onSkip?.Invoke());
-            Anchor(skip, Vector2.zero, Vector2.zero, new(20, 11), new(157, 45));
+            StyleKoeiButton(skip, true);
+            var skipTxt = skip.GetComponentInChildren<Text>();
+            if (skipTxt != null) skipTxt.fontSize = skipTxt.resizeTextMaxSize = 16;
+            Anchor(skip, Vector2.zero, Vector2.zero, new(16, 10), new(128, 38));
 
             pulse = Panel("Tutorial control highlight", canvas, Vector2.one * .5f, Vector2.one * .5f,
                 Vector2.zero, Vector2.zero, false);
@@ -95,13 +111,13 @@ namespace Wuxia
             objectiveHint.text = hint;
             onSkip = skip;
             // v1125 #1: size the card to its wrapped text so the hint never runs under the skip button.
-            const float inner = 424 - 40;
-            float bodyHeight = Mathf.Max(31, PreferredHeight(objectiveBody, inner));
-            float hintHeight = Mathf.Max(45, PreferredHeight(objectiveHint, inner));
-            ObjectiveHeight = Mathf.Max(ObjectiveMinHeight, 58 + bodyHeight + 8 + hintHeight + 52);
-            Anchor(objectiveTitle.rectTransform, Vector2.zero, Vector2.one, new(20, ObjectiveHeight - 52), new(-20, -16));
-            Anchor(objectiveBody.rectTransform, Vector2.zero, Vector2.one, new(20, ObjectiveHeight - 58 - bodyHeight), new(-20, -58));
-            Anchor(objectiveHint.rectTransform, Vector2.zero, Vector2.one, new(20, 49), new(-20, -66 - bodyHeight));
+            const float inner = ObjectiveWidth - 32;
+            float bodyHeight = Mathf.Max(24, PreferredHeight(objectiveBody, inner));
+            float hintHeight = Mathf.Max(34, PreferredHeight(objectiveHint, inner));
+            ObjectiveHeight = Mathf.Max(ObjectiveMinHeight, 44 + bodyHeight + 6 + hintHeight + 48);
+            Anchor(objectiveTitle.rectTransform, Vector2.zero, Vector2.one, new(16, ObjectiveHeight - 40), new(-16, -12));
+            Anchor(objectiveBody.rectTransform, Vector2.zero, Vector2.one, new(16, ObjectiveHeight - 44 - bodyHeight), new(-16, -44));
+            Anchor(objectiveHint.rectTransform, Vector2.zero, Vector2.one, new(16, 44), new(-16, -50 - bodyHeight));
             objective.gameObject.SetActive(true);
             RefreshQuestPanel(); // v1126 #8: the 任務 panel follows the guide step
         }
@@ -120,8 +136,8 @@ namespace Wuxia
             pulse.gameObject.SetActive(false);
             landmarkMarker.gameObject.SetActive(false);
             HideGuideArrow(); // v1126c PC3 #15
-            float top = details.gameObject.activeSelf ? -126 - details.rect.height : -110;
-            Anchor(objective, Vector2.one, Vector2.one, new Vector2(-442, top - ObjectiveHeight), new Vector2(-18, top));
+            float top = details.gameObject.activeSelf ? -196 - details.rect.height : -184;
+            Anchor(objective, Vector2.one, Vector2.one, new Vector2(-ObjectiveWidth - 18, top - ObjectiveHeight), new Vector2(-18, top));
             if (ModalOpen)
                 modal.SetAsLastSibling();
             if (ModalOpen || string.IsNullOrEmpty(key))

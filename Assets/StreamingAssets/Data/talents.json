@@ -7,34 +7,34 @@
     {
       "id": "keen_eye",
       "name": "鷹視",
-      "desc": "命中＋6%",
-      "summary": "命中＋6%",
+      "desc": "命中＋10%",
+      "summary": "命中＋10%",
       "category": "martial",
-      "rarity": "rare",
-      "cost": 4,
+      "rarity": "common",
+      "cost": 2,
       "weight": 10,
       "exclusive": "",
       "modifiers": [
         {
           "key": "hit",
-          "value": 6
+          "value": 10
         }
       ]
     },
     {
       "id": "side_step",
       "name": "側身讓鋒",
-      "desc": "閃避＋5%",
-      "summary": "閃避＋5%",
+      "desc": "閃避＋8%",
+      "summary": "閃避＋8%",
       "category": "martial",
-      "rarity": "rare",
-      "cost": 4,
+      "rarity": "common",
+      "cost": 2,
       "weight": 10,
       "exclusive": "",
       "modifiers": [
         {
           "key": "dodge",
-          "value": 5
+          "value": 8
         }
       ]
     },
@@ -45,7 +45,7 @@
       "summary": "先手＋3",
       "category": "martial",
       "rarity": "common",
-      "cost": 3,
+      "cost": 1,
       "weight": 10,
       "exclusive": "",
       "modifiers": [
@@ -58,68 +58,68 @@
     {
       "id": "stone_body",
       "name": "磐石身",
-      "desc": "氣血上限＋20",
-      "summary": "氣血上限＋20",
+      "desc": "氣血上限＋35",
+      "summary": "氣血上限＋35",
       "category": "martial",
       "rarity": "common",
-      "cost": 3,
+      "cost": 2,
       "weight": 10,
       "exclusive": "",
       "modifiers": [
         {
           "key": "hp",
-          "value": 20
+          "value": 35
         }
       ]
     },
     {
       "id": "weighted_strike",
       "name": "擰腕沉肩",
-      "desc": "普攻攻擊＋4",
-      "summary": "普攻攻擊＋4",
+      "desc": "普攻攻擊＋10",
+      "summary": "普攻攻擊＋10",
       "category": "martial",
       "rarity": "common",
-      "cost": 3,
+      "cost": 2,
       "weight": 10,
       "exclusive": "",
       "modifiers": [
         {
           "key": "basicAttack",
-          "value": 4
+          "value": 10
         }
       ]
     },
     {
       "id": "inspect_iron",
       "name": "相鐵",
-      "desc": "鍛造品質＋10%",
-      "summary": "鍛造品質＋10%",
+      "desc": "鍛造品質＋8%",
+      "summary": "鍛造品質＋8%",
       "category": "production",
       "rarity": "common",
-      "cost": 3,
+      "cost": 1,
       "weight": 10,
       "exclusive": "forge_quality",
       "modifiers": [
         {
           "key": "forge",
-          "value": 10
+          "value": 8
         }
       ]
     },
     {
       "id": "read_harvest",
       "name": "量穀知歲",
-      "desc": "耕作產出＋12%",
-      "summary": "耕作產出＋12%",
+      "desc": "耕作產出＋15%",
+      "summary": "耕作產出＋15%",
       "category": "production",
-      "rarity": "rare",
-      "cost": 4,
+      "rarity": "common",
+      "cost": 2,
       "weight": 10,
       "exclusive": "",
       "modifiers": [
         {
           "key": "farming",
-          "value": 12
+          "value": 15
         }
       ]
     },
@@ -160,8 +160,8 @@
     {
       "id": "wind_speed",
       "name": "迅捷如風",
-      "desc": "先手＋10%",
-      "summary": "先手＋10%",
+      "desc": "先手＋12%",
+      "summary": "先手＋12%",
       "category": "martial",
       "rarity": "common",
       "cost": 2,
@@ -170,15 +170,15 @@
       "modifiers": [
         {
           "key": "speedPct",
-          "value": 10
+          "value": 12
         }
       ]
     },
     {
       "id": "needle_gap",
       "name": "見縫插針",
-      "desc": "暴擊＋5%",
-      "summary": "暴擊＋5%",
+      "desc": "暴擊＋8%",
+      "summary": "暴擊＋8%",
       "category": "martial",
       "rarity": "common",
       "cost": 2,
@@ -187,7 +187,7 @@
       "modifiers": [
         {
           "key": "crit",
-          "value": 5
+          "value": 8
         }
       ]
     },
@@ -313,17 +313,17 @@
     {
       "id": "perfect_recall",
       "name": "過目不忘",
-      "desc": "研讀秘笈進度＋約43%",
-      "summary": "研讀秘笈進度＋約43%",
+      "desc": "研讀秘笈進度＋25%",
+      "summary": "研讀秘笈進度＋25%",
       "category": "martial",
       "rarity": "rare",
-      "cost": 4,
+      "cost": 3,
       "weight": 10,
       "exclusive": "",
       "modifiers": [
         {
           "key": "read",
-          "value": 42.85714285714286
+          "value": 25
         }
       ]
     },
@@ -348,7 +348,7 @@
       "id": "diamond_body",
       "name": "金剛不壞",
       "desc": "受到的傷害 −20%",
-      "summary": "受到的傷害 −15%",
+      "summary": "受到的傷害 −20%",
       "category": "martial",
       "rarity": "rare",
       "cost": 6,
@@ -364,17 +364,17 @@
     {
       "id": "sure_promise",
       "name": "一諾千金",
-      "desc": "外交交涉成效＋8%",
-      "summary": "外交交涉成效＋8%",
+      "desc": "外交交涉成效＋15%",
+      "summary": "外交交涉成效＋15%",
       "category": "production",
       "rarity": "common",
-      "cost": 3,
+      "cost": 2,
       "weight": 10,
       "exclusive": "",
       "modifiers": [
         {
           "key": "diplomacy",
-          "value": 8
+          "value": 15
         }
       ]
     },
@@ -678,7 +678,7 @@
         },
         {
           "key": "studyPct",
-          "value": 15,
+          "value": 20,
           "ref": "sword"
         }
       ],
@@ -899,7 +899,7 @@
       "id": "wenji",
       "name": "聞雞起舞",
       "rarity": "rare",
-      "cost": 3,
+      "cost": 5,
       "desc": "雞鳴即起，夜半方歇。旁人一月辦三件事，你辦得了四件。",
       "effects": [
         {
@@ -1025,13 +1025,18 @@
       "id": "yaowang",
       "name": "藥王門徒",
       "rarity": "rare",
-      "cost": 6,
+      "cost": 5,
       "desc": "少時在終南山採藥，得一位老醫者指點，讀過半部《千金方》。",
       "effects": [
         {
           "key": "lineRank",
           "value": 1,
           "ref": "medicine"
+        },
+        {
+          "key": "studyPct",
+          "value": 15,
+          "ref": "alchemy"
         },
         {
           "key": "cap",
@@ -1193,7 +1198,7 @@
       "id": "yixin",
       "name": "醫者仁心",
       "rarity": "rare",
-      "cost": 6,
+      "cost": 5,
       "desc": "看見病人，手比心先動。藥方記得比劍譜還熟。",
       "effects": [
         {
@@ -1214,13 +1219,18 @@
       "id": "taozhu",
       "name": "陶朱遺風",
       "rarity": "rare",
-      "cost": 6,
+      "cost": 5,
       "desc": "一筆生意做三年，三年後連對手都成了夥計。",
       "effects": [
         {
           "key": "silver",
-          "value": 20,
+          "value": 40,
           "ref": ""
+        },
+        {
+          "key": "studyPct",
+          "value": 15,
+          "ref": "commerce"
         },
         {
           "key": "cap",
@@ -1235,12 +1245,12 @@
       "id": "chuandao",
       "name": "傳道之才",
       "rarity": "rare",
-      "cost": 6,
+      "cost": 5,
       "desc": "講一遍，師弟妹便懂了；再講一遍，連你自己都懂得更深。",
       "effects": [
         {
           "key": "trainBonusPct",
-          "value": 5,
+          "value": 10,
           "ref": ""
         },
         {
@@ -1364,7 +1374,7 @@
       "id": "jiushang",
       "name": "舊傷在身",
       "rarity": "common",
-      "cost": -2,
+      "cost": -1,
       "desc": "少年時摔斷過肋骨，陰雨天隱隱作痛，氣力也短了一截。",
       "effects": [
         {

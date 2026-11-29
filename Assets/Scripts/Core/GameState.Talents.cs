@@ -89,7 +89,7 @@ namespace Wuxia
             unit.talentHit = TalentValue(id, "hit", 12) / 100f;
             unit.talentCrit = TalentValue(id, "crit", 12) / 100f;
             unit.talentReduction = TalentValue(id, "reduction", 20) / 100f;
-            unit.talentBasicAttack = Mathf.RoundToInt(TalentValue(id, "basicAttack", 8));
+            unit.talentBasicAttack = Mathf.RoundToInt(TalentValue(id, "basicAttack", 12));
             return unit;
         }
     }

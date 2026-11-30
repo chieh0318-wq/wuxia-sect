@@ -13,6 +13,10 @@ namespace Wuxia
         public string aidFaction, aidName, aidRank;
         public bool detected;
         public string[] guards;
+        // v1129 S2C: 包圍網 wave; fighters lent to us (helpers) and to the attackers (foeHelpers); sects already asked.
+        public bool league;
+        public WarHelper[] helpers, foeHelpers;
+        public string[] asked;
     }
 
     internal enum RaidOrder { Scout, Garrison, Prepare, Reinforce, Rumor, Intercept, Bribe }
@@ -24,6 +28,25 @@ namespace Wuxia
         internal bool RaidReady => Story.sectRaid != null && Story.sectRaid.due <= MonthStamp;
         internal int Fortification(SectRaid raid) => raid.target == StartNode
             ? 4 * WarWorks("wall") + 3 * WarWorks("watchtower") : 3;
+
+        /// <summary>
+        /// v1129 S2C 守方優勢: built gate works always help in the 門派戰役 (before, walls and towers only counted through
+        /// 「預先佈防」). +2 defence per 城牆, +1 per 哨塔 at the home gate, max 8; also on a surprise attack.
+        /// </summary>
+        internal int GateWorks(SectRaid raid) => raid != null && raid.target == StartNode
+            ? Mathf.Min(8, 2 * WarWorks("wall") + WarWorks("watchtower")) : 0;
+
+        /// <summary>
+        /// v1129 S2C 守方全員上場: the assigned 守將 first, then every other able member at home (not dispatched, not the
+        /// 代掌門, injury &lt; 3). The 門派戰役 fields four at a time; the rest wait in reserve.
+        /// </summary>
+        internal string[] DefenseRoster(SectRaid raid)
+        {
+            bool Able(string id) => !IsDispatched(id) && (id == HeroId ? Protagonist.injury < 3
+                : Disciples.Any(m => m.id == id && m.injury < 3 && id != Story.delegateId));
+            var everyone = new[] { HeroId }.Concat(Disciples.Where(m => m != null).Select(m => m.id));
+            return (raid?.guards ?? Array.Empty<string>()).Concat(everyone).Where(Able).Distinct().ToArray();
+        }
 
         internal float RaidChance(RaidOrder order, string id)
         {
@@ -50,8 +73,8 @@ namespace Wuxia
             if (order != RaidOrder.Garrison && order != RaidOrder.Scout && !raid.detected)
                 return "先弄清敵軍動向。";
             if (order == RaidOrder.Prepare && raid.preparation > 0) return "已完成佈防。";
-            if (order == RaidOrder.Reinforce && raid.aidRequested) return "本次軍情已發出號召。";
-            if (order == RaidOrder.Reinforce && AidFaction(raid) == null) return "沒有盟友或聲望較低的鄰近高手可應召。";
+            if (order == RaidOrder.Reinforce && (raid.asked?.Length ?? 0) >= AidMaxFactions) return "本次軍情已請過兩家，不宜再求。";
+            if (order == RaidOrder.Reinforce && AidFaction(raid) == null) return $"鄰近（{AidNeighborDays} 日路程內）已無門派可請。";
             if (order == RaidOrder.Bribe && Silver < 20) return "收買內線需銀兩 20。";
             if (order is RaidOrder.Rumor or RaidOrder.Intercept or RaidOrder.Bribe && raid.counter == "disrupted")
                 return "敵方斥候已失去聯絡。";
@@ -68,7 +91,7 @@ namespace Wuxia
             if (order == RaidOrder.Reinforce)
             {
                 string outcome = CallRaidAid(raid, party[0]);
-                if (!string.IsNullOrEmpty(raid.aidName))
+                if (raid.helpers is { Length: > 0 })
                     foreach (string id in party) AssignmentSystem.Credit(this, id, 1);
                 return outcome;
             }

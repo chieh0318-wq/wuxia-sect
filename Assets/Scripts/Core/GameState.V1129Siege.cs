@@ -17,6 +17,20 @@ namespace Wuxia
         public string[] shaken = Array.Empty<string>();
         public int formed, until, nextWave, nextTry, repelled, shakenUntil;
         public int formedCount, waves, broken, expired;
+        // ── v1129 S2C ── (missing in older saves → defaults; NormalizeLeague fills founders / caps until)
+        /// <summary>Who is besieged: "" (old saves) or <see cref="GameState.HeroId"/> = the player, else an AI realm id.</summary>
+        public string target = "";
+        /// <summary>Number of member sects when the league formed (the 1/3 attrition rule counts against this).</summary>
+        public int founders;
+        /// <summary>The player accepted the league's invitation (only for an AI target).</summary>
+        public bool playerJoined;
+        /// <summary>Every AI realm a league has formed against (its 5 / 11 / 17 threshold steps per target).</summary>
+        public string[] aiTargets = Array.Empty<string>();
+        /// <summary>Wave number of the last counted repulse (an AI target repels one wave once, however many members failed).</summary>
+        public int repelWave = -1;
+        /// <summary>How the last league ended: time / dwindle / repel / fallen. Counters for the sim and the audit.</summary>
+        public string lastEnd = "";
+        public int timedOut, dwindled, aiFormed, playerJoins;
         public bool Active => members is { Length: > 0 };
     }
 
@@ -35,11 +49,45 @@ namespace Wuxia
         // joint army at the player stronghold nearest the leader. The league breaks when the player repels 3 of its
         // attacks or takes a member's seat — the members are 「驚潰」 for 12 months (−0.2 assault difficulty, −30%
         // troops), which is the late-game breakthrough. Otherwise it dissolves after 24 months.
-        internal const int LeagueFirstHeld = 5, LeagueStepHeld = 6, LeagueMonths = 24, LeagueWaveMonths = 3,
+        // v1129 S2C: LeagueMonths 24 → 12 (「最多維持一年，大家就要去忙各自的事」). Three ways a league ends:
+        //  · 12 months pass → members go home; NOT 驚潰, no fame, no troop loss.
+        //  · members fall below the founding count by MORE than a third (4 → 2 ends it; 3 → 2 is exactly 1/3 and holds)
+        //    — a member persuaded out (diplomacy tie with the target) or beaten (lost its seat / every holding); NOT 驚潰.
+        //  · the target repels 3 waves → the old 驚潰 break (kept as is).
+        // The target may be the player OR an AI realm that is the strongest or is expanding by force; the player may join
+        // a league against an AI realm. Fame never cancels a league.
+        internal const int LeagueFirstHeld = 5, LeagueStepHeld = 6, LeagueMonths = 12, LeagueWaveMonths = 3,
             LeagueRepelToBreak = 3, LeagueShakenMonths = 12, LeagueMaxMembers = 4, LeagueReachDays = 45;
+        /// <summary>v1129 S2C: an AI realm that took a holding by war within this many months counts as 「用武力擴張」.</summary>
+        internal const int LeagueForceMonths = 12;
 
         internal SiegeLeague League => FactionWorld.league ??= new SiegeLeague();
         internal bool InLeague(string factionId) => League.Active && League.members.Contains(factionId);
+        /// <summary>v1129 S2C: the active league is aimed at the player (old saves have an empty target).</summary>
+        internal bool LeagueTargetsPlayer => League.Active && (string.IsNullOrEmpty(League.target) || League.target == HeroId);
+        /// <summary>v1129 S2C: <paramref name="factionId"/> is the AI realm currently besieged by the league.</summary>
+        internal bool LeagueBesieged(string factionId) => League.Active && !string.IsNullOrEmpty(factionId) &&
+            League.target == factionId && factionId != HeroId;
+
+        /// <summary>
+        /// v1129 S2C old-save migration: a league saved before S2C has no founding count (use its current members) and may
+        /// carry a 24-month deadline (cap it at formed + 12).
+        /// </summary>
+        internal void NormalizeLeague()
+        {
+            var league = League;
+            league.members ??= Array.Empty<string>();
+            league.shaken ??= Array.Empty<string>();
+            league.aiTargets ??= Array.Empty<string>();
+            league.target ??= "";
+            league.lastEnd ??= "";
+            if (!league.Active) return;
+            if (league.founders <= 0) league.founders = league.members.Length;
+            if (league.until > league.formed + LeagueMonths) league.until = league.formed + LeagueMonths;
+        }
+
+        /// <summary>v1129 S2C: true when the league must disband for attrition (lost MORE than a third of its founders).</summary>
+        internal static bool LeagueDwindled(int founders, int remaining) => founders > 0 && 3 * (founders - remaining) > founders;
         internal bool LeagueShaken(string factionId) => MonthStamp < League.shakenUntil && League.shaken.Contains(factionId);
 
         /// <summary>
@@ -78,7 +126,7 @@ namespace Wuxia
         internal int ConsolidationMonths()
         {
             int months = Mathf.Clamp(3 - (HeroMajorTier - RankSystem.Index("A")), 0, 3);
-            if (League.Active) months++;
+            if (LeagueTargetsPlayer) months++; // v1129 S2C: only a league aimed at the player slows the settling
             if (MonthStamp < League.shakenUntil) months--;
             return Mathf.Max(0, months);
         }
@@ -91,6 +139,8 @@ namespace Wuxia
             if (foe == null) return null;
             int wait = Story.siegeReadyXun - XunStamp;
             if (wait > 0) return $"新得據點尚待安撫，{wait} 旬後方可再攻山。";
+            if (League.playerJoined && InLeague(foe.id))
+                return $"本門已與{foe.Label}同列包圍網，盟約未散，不可同室操戈。";
             if (!string.IsNullOrEmpty(foe.leaderRank) &&
                 HeroMajorTier < RankSystem.Index(foe.leaderRank) - SiegeRankGap && !LeagueShaken(foe.id))
                 return $"{(string.IsNullOrWhiteSpace(foe.leader) ? foe.Label + "掌門" : foe.leader)}武功（{foe.leaderRank}）遠在你之上，" +
@@ -115,7 +165,10 @@ namespace Wuxia
                     FactionWorld.annexations++;
                     FactionWorld.accords = FactionWorld.accords.Where(a => !Involves(a, realm.id)).ToArray();
                 }
-                if (InLeague(realm.id) && (seat || !Active(realm))) BreakLeague($"{NameOf(realm.id)}根本之地失守");
+                // v1129 S2C: a member that lost its seat drops out (「被打爆」) — the league ends only if that leaves it more
+                // than a third short of its founders (no 驚潰). An AI target that lost everything ends the league.
+                if (InLeague(realm.id) && (seat || !Active(realm))) LeagueDrop(realm.id, "fallen");
+                else if (LeagueBesieged(realm.id) && !Active(realm)) EndLeague("fallen", LeagueText.TargetFell(NameOf(realm.id)));
             }
         }
 
@@ -128,114 +181,297 @@ namespace Wuxia
             if (realm.patron == HeroId) realm.patron = null;
         }
 
+        /// <summary>
+        /// A league wave was repelled by its target. For an AI target each wave counts once however many members failed
+        /// (<see cref="SiegeLeague.repelWave"/>). Three repulses → the old 驚潰 break.
+        /// </summary>
         internal void LeagueRepelled(string factionId)
         {
             if (!InLeague(factionId)) return;
-            if (++League.repelled >= LeagueRepelToBreak) BreakLeague("聯軍屢攻不下");
+            var league = League;
+            if (!LeagueTargetsPlayer)
+            {
+                if (league.repelWave == league.waves) return;
+                league.repelWave = league.waves;
+            }
+            if (++league.repelled >= LeagueRepelToBreak)
+                BreakLeague(LeagueTargetsPlayer ? "聯軍三度攻山不下" : $"{NameOf(league.target)}三度擊退聯軍");
         }
 
+        /// <summary>The 擊退三次 break: members are 驚潰 for a year (−0.2 攻山, −30% troops). Kept from v1129 S.</summary>
         private void BreakLeague(string reason)
         {
             var league = League;
             if (!league.Active) return;
+            bool player = LeagueTargetsPlayer;
+            string members = string.Join("、", league.members.Select(NameOf));
             foreach (string id in league.members)
             {
                 var realm = Realm(id);
                 if (realm != null) realm.troops = Mathf.Max(20, Mathf.RoundToInt(realm.troops * .7f));
-                if (FindFaction(id) is MapFaction f) ShiftAttitude(f, 10);
+                if (player && FindFaction(id) is MapFaction f) ShiftAttitude(f, 10);
             }
             FactionWorld.accords = FactionWorld.accords.Where(a => a.kind != "league").ToArray();
             league.shaken = league.members;
             league.shakenUntil = MonthStamp + LeagueShakenMonths;
             league.members = Array.Empty<string>();
             league.broken++;
+            league.lastEnd = "repel";
+            league.playerJoined = false;
             league.nextTry = MonthStamp + 6;
-            int fameBefore = Reputation;
-            Apply(new Yield { reputation = 12 });
-            pendingLeagueNews.Add($"【包圍網瓦解】{reason}，聯軍諸派驚潰，一年內士氣不振（攻山較易）。聲望 +{Reputation - fameBefore}。");
+            if (player)
+            {
+                int fameBefore = Reputation;
+                Apply(new Yield { reputation = 12 });
+                pendingLeagueNews.Add(LeagueText.RepelledPlayer(reason, members, Reputation - fameBefore));
+            }
+            else pendingLeagueNews.Add(LeagueText.RepelledAi(reason, members));
+        }
+
+        /// <summary>v1129 S2C: a peaceful end (time up / attrition / target gone) — no 驚潰, no fame, no troop loss.</summary>
+        private void EndLeague(string kind, string text)
+        {
+            var league = League;
+            if (!league.Active) return;
+            FactionWorld.accords = FactionWorld.accords.Where(a => a.kind != "league").ToArray();
+            league.members = Array.Empty<string>();
+            league.lastEnd = kind;
+            league.playerJoined = false;
+            league.nextTry = MonthStamp + 6;
+            if (kind == "time") { league.timedOut++; league.expired++; }
+            else if (kind == "dwindle") league.dwindled++;
+            else league.expired++;
+            pendingLeagueNews.Add(text);
+        }
+
+        /// <summary>
+        /// v1129 S2C: <paramref name="id"/> leaves the league — "persuaded" (diplomacy) or "fallen" (beaten). If the league is
+        /// now more than a third short of its founders it disbands (no 驚潰); otherwise the rest carry on.
+        /// </summary>
+        internal void LeagueDrop(string id, string why)
+        {
+            var league = League;
+            if (!InLeague(id)) return;
+            league.members = league.members.Where(m => m != id).ToArray();
+            FactionWorld.accords = FactionWorld.accords.Where(a => !(a.kind == "league" && Involves(a, id))).ToArray();
+            if (league.leader == id && league.members.Length > 0)
+                league.leader = league.members.OrderByDescending(m => (Realm(m)?.troops ?? 0) + (Realm(m)?.martial ?? 0)).First();
+            string who = NameOf(id), rest = string.Join("、", league.members.Select(NameOf));
+            bool player = LeagueTargetsPlayer;
+            if (LeagueDwindled(league.founders, league.members.Length) || league.members.Length < 2)
+                EndLeague("dwindle", why == "persuaded"
+                    ? LeagueText.DwindlePersuaded(who, rest, league.founders, league.members.Length, player)
+                    : LeagueText.DwindleFallen(who, rest, league.founders, league.members.Length, player));
+            else
+                pendingLeagueNews.Add(LeagueText.MemberLeft(who, why, league.founders, league.members.Length));
         }
 
         private readonly List<string> pendingLeagueNews = new();
+
+        /// <summary>v1129 S2C: league notices raised outside the monthly tick (e.g. a member's seat taken in 攻山) — shown at once.</summary>
+        internal string PopLeagueNotice()
+        {
+            if (pendingLeagueNews.Count == 0) return null;
+            string text = string.Join("\n", pendingLeagueNews);
+            pendingLeagueNews.Clear();
+            return text;
+        }
 
         /// <summary>Called once per month from <see cref="FactionMonth"/>.</summary>
         private void SiegeLeagueMonth(List<string> news)
         {
             var league = League;
+            NormalizeLeague();
+            if (league.Active) LeagueUpkeep();
             news.AddRange(pendingLeagueNews);
             pendingLeagueNews.Clear();
-            int held = Story.heldNodes?.Length ?? 0;
             if (league.Active)
             {
-                league.members = league.members.Where(id => Active(Realm(id))).ToArray();
-                if (league.members.Length < 2 || MonthStamp >= league.until)
-                {
-                    league.members = Array.Empty<string>();
-                    FactionWorld.accords = FactionWorld.accords.Where(a => a.kind != "league").ToArray();
-                    league.expired++;
-                    league.nextTry = MonthStamp + 6;
-                    news.Add("【包圍網】聯軍久攻無功，各派陸續撤兵，包圍網自行瓦解。");
-                    return;
-                }
-                if (MonthStamp < league.nextWave) return;
-                league.nextWave = MonthStamp + LeagueWaveMonths;
-                // One joint army per wave: every able member sends 65% of its marching strength under the league
-                // leader's banner at the player stronghold nearest to the leader (separate small raids were always
-                // repelled — 100% in the sim).
-                var senders = league.members.Select(Realm).Where(r => r != null && r.food >= 30 &&
-                    Story.sectRaid?.faction != r.id && !FactionWorld.invasions.Any(x => x.faction == r.id)).ToArray();
-                if (senders.Length == 0) return;
-                int joint = 0;
-                foreach (var realm in senders)
-                {
-                    int part = Mathf.Max(40, MarchingStrength(realm) * 13 / 20);
-                    realm.troops = Mathf.Max(20, realm.troops - part / 4);
-                    realm.food = Mathf.Max(0, realm.food - 20);
-                    joint += part;
-                    FactionWorld.playerAttacks++;
-                }
-                string commander = senders.Any(r => r.id == league.leader) ? league.leader : senders[0].id;
-                string goal = NearestPlayerStronghold(FindFaction(commander).seat);
-                var army = new SectRaid
-                {
-                    faction = commander, target = goal, troops = joint, due = MonthStamp + 2,
-                    detected = WarWorks("spy_lodge") + WarWorks("watchtower") > 0
-                };
-                if (Story.sectRaid == null) Story.sectRaid = army;
-                else FactionWorld.invasions = FactionWorld.invasions.Append(army).ToArray();
-                FactionWorld.raids++;
-                league.waves++;
-                news.Add($"【包圍網】{string.Join("、", senders.Select(r => NameOf(r.id)))}聯軍 {joint} 人，由{NameOf(commander)}統領，直指{WarNode(goal)}。");
+                if (LeagueTargetsPlayer) LeagueWaveAtPlayer(news);
+                else LeagueWaveAtRealm(news);
                 return;
             }
+            if (MonthStamp < league.nextTry) return;
+            if (TryFormLeagueAgainstPlayer(news)) return;
+            TryFormLeagueAgainstRealm(news);
+        }
+
+        /// <summary>v1129 S2C: monthly membership check, then the 12-month limit.</summary>
+        private void LeagueUpkeep()
+        {
+            var league = League;
+            bool player = LeagueTargetsPlayer;
+            var target = player ? null : Realm(league.target);
+            if (!player && !Active(target)) { EndLeague("fallen", LeagueText.TargetFell(NameOf(league.target))); return; }
+            foreach (string id in league.members.ToArray())
+            {
+                if (!league.Active) return;
+                var realm = Realm(id);
+                if (!Active(realm)) { LeagueDrop(id, "fallen"); continue; }
+                bool persuaded = player
+                    ? realm.patron == HeroId || HasTie(id, Diplomacy.Pact | Diplomacy.Alliance | Diplomacy.Merged | Diplomacy.Vassal)
+                    : realm.patron == league.target ||
+                      FactionWorld.accords.Any(a => a.kind == "aid" && Involves(a, id) && Involves(a, league.target));
+                if (persuaded) LeagueDrop(id, "persuaded");
+            }
+            if (!league.Active) return;
+            if (MonthStamp >= league.until)
+                EndLeague("time", LeagueText.TimeUp(NameOf(league.leader), string.Join("、", league.members.Select(NameOf)),
+                    player, player ? null : NameOf(league.target)));
+        }
+
+        private void LeagueWaveAtPlayer(List<string> news)
+        {
+            var league = League;
+            if (MonthStamp < league.nextWave) return;
+            league.nextWave = MonthStamp + LeagueWaveMonths;
+            // One joint army per wave: every able member sends 65% of its marching strength under the league
+            // leader's banner at the player stronghold nearest to the leader (separate small raids were always
+            // repelled — 100% in the sim). Troop formula unchanged in S2C.
+            var senders = league.members.Select(Realm).Where(r => r != null && r.food >= 30 &&
+                Story.sectRaid?.faction != r.id && !FactionWorld.invasions.Any(x => x.faction == r.id)).ToArray();
+            if (senders.Length == 0) return;
+            int joint = 0;
+            foreach (var realm in senders)
+            {
+                int part = Mathf.Max(40, MarchingStrength(realm) * 13 / 20);
+                realm.troops = Mathf.Max(20, realm.troops - part / 4);
+                realm.food = Mathf.Max(0, realm.food - 20);
+                joint += part;
+                FactionWorld.playerAttacks++;
+            }
+            string commander = senders.Any(r => r.id == league.leader) ? league.leader : senders[0].id;
+            string goal = NearestPlayerStronghold(FindFaction(commander).seat);
+            var army = new SectRaid
+            {
+                faction = commander, target = goal, troops = joint, due = MonthStamp + 2, league = true,
+                detected = WarWorks("spy_lodge") + WarWorks("watchtower") > 0
+            };
+            // v1129 S2C: every other member sends up to 3 named non-掌門 fighters to the gate (各派三員助陣).
+            army.foeHelpers = league.members.Where(id => id != commander)
+                .SelectMany(id => ComposeHelpers(FindFaction(id), AidMode.League, false)).ToArray();
+            if (Story.sectRaid == null) Story.sectRaid = army;
+            else FactionWorld.invasions = FactionWorld.invasions.Append(army).ToArray();
+            FactionWorld.raids++;
+            league.waves++;
+            news.Add(LeagueText.WaveAtPlayer(senders.Select(r => NameOf(r.id)), joint, NameOf(commander), WarNode(goal), army.foeHelpers));
+        }
+
+        /// <summary>v1129 S2C: each able member opens an ordinary AI war (existing war formula) on the target's nearest holding.</summary>
+        private void LeagueWaveAtRealm(List<string> news)
+        {
+            var league = League;
+            if (MonthStamp < league.nextWave) return;
+            league.nextWave = MonthStamp + LeagueWaveMonths;
+            var target = Realm(league.target);
+            var map = FactionMap;
+            var marching = new List<string>();
+            foreach (var realm in league.members.Select(Realm).Where(r => r != null && r.food >= 30))
+            {
+                if (FactionWorld.wars.Any(w => w.attacker == realm.id)) continue;
+                string seat = FindFaction(realm.id)?.seat;
+                string node = target.holdings.Where(n => !HoldsNode(n))
+                    .OrderBy(n => map.Route(seat, n)?.Days ?? 999).FirstOrDefault();
+                if (node == null) continue;
+                int days = map.Route(seat, node)?.Days ?? 999;
+                FactionWorld.wars = FactionWorld.wars.Append(new FactionConflict
+                {
+                    attacker = realm.id, defender = target.id, target = node, declared = MonthStamp, due = MonthStamp + 2 + days / 30
+                }).ToArray();
+                FactionWorld.aiWarsDeclared++;
+                marching.Add(realm.id);
+            }
+            if (marching.Count == 0) return;
+            league.waves++;
+            news.Add(LeagueText.WaveAtRealm(marching.Select(NameOf), NameOf(target.id)));
+        }
+
+        /// <summary>v1129 S2C: true while the war <paramref name="attacker"/> → <paramref name="defender"/> is a league wave.</summary>
+        private bool LeagueWar(string attacker, string defender) => LeagueBesieged(defender) && InLeague(attacker);
+
+        private static bool LeagueEligible(MapFaction faction) =>
+            faction != null && !faction.Court && !faction.special && faction.type != "foreign";
+
+        private bool TryFormLeagueAgainstPlayer(List<string> news)
+        {
+            var league = League;
+            int held = Story.heldNodes?.Length ?? 0;
             int threshold = LeagueFirstHeld + LeagueStepHeld * league.formedCount;
-            if (held < threshold || MonthStamp < league.nextTry) return;
+            if (held < threshold) return false;
             var map = FactionMap;
             var owned = OwnedStrongholds();
             var candidates = FactionWorld.realms.Where(r => Active(r) && r.patron != HeroId)
                 .Select(r => (realm: r, faction: FindFaction(r.id)))
-                .Where(e => e.faction != null && !e.faction.Court && !e.faction.special && e.faction.type != "foreign" &&
+                .Where(e => LeagueEligible(e.faction) &&
                     e.realm.id != Story.patronFaction &&
                     !HasTie(e.realm.id, Diplomacy.Pact | Diplomacy.Alliance | Diplomacy.Merged | Diplomacy.Vassal) &&
                     Attitude(e.faction) <= 20)
                 .Select(e => (e.realm, e.faction, days: owned.Min(n => map.Route(e.faction.seat, n)?.Days ?? 999)))
                 .Where(e => e.days <= LeagueReachDays)
                 .OrderBy(e => e.days - LeagueFamePriority(e.faction)).ThenByDescending(e => e.realm.troops).Take(LeagueMaxMembers).ToArray();
-            if (candidates.Length < 2) { league.nextTry = MonthStamp + 3; return; }
-            league.members = candidates.Select(c => c.realm.id).ToArray();
-            league.leader = candidates.OrderByDescending(c => c.realm.troops + c.realm.martial).First().realm.id;
+            if (candidates.Length < 2) { league.nextTry = MonthStamp + 3; return false; }
+            Form(candidates.Select(c => c.realm).ToArray(), HeroId);
+            league.formedCount++;
+            for (int i = 0; i < candidates.Length; i++) ShiftAttitude(candidates[i].faction, -20);
+            news.Add(LeagueText.FormedAgainstPlayer(NameOf(league.leader), candidates.Select(c => c.faction.Label), held));
+            return true;
+        }
+
+        /// <summary>
+        /// v1129 S2C: a league may also form against an AI realm that holds ≥ 5 / 11 / 17 strongholds (per-target steps) and
+        /// is either expanding by force (took a holding by war within 12 months) or the strongest power (≥ the player's holdings).
+        /// Members: up to 4 eligible realms within 45 days of any of its holdings, not its client, not bound to it by 立約互援.
+        /// The player's own league is checked first (unchanged priority).
+        /// </summary>
+        private bool TryFormLeagueAgainstRealm(List<string> news)
+        {
+            var league = League;
+            var map = FactionMap;
+            int playerHeld = Story.heldNodes?.Length ?? 0;
+            var realms = FactionWorld.realms.Where(r => Active(r) && r.patron != HeroId && LeagueEligible(FindFaction(r.id))).ToArray();
+            if (realms.Length < 3) return false;
+            var strongest = realms.OrderByDescending(r => r.holdings.Length).ThenByDescending(r => r.troops).First();
+            foreach (var target in realms.OrderByDescending(r => r.holdings.Length))
+            {
+                int threshold = LeagueFirstHeld + LeagueStepHeld * league.aiTargets.Count(t => t == target.id);
+                if (target.holdings.Length < threshold) continue;
+                bool forceful = target.lastConquest > 0 && MonthStamp - target.lastConquest <= LeagueForceMonths;
+                bool top = target == strongest && target.holdings.Length >= playerHeld;
+                if (!forceful && !top) continue;
+                var members = realms.Where(r => r != target && r.patron != target.id &&
+                        !FactionWorld.accords.Any(a => a.kind == "aid" && Involves(a, r.id) && Involves(a, target.id)))
+                    .Select(r => (realm: r, days: target.holdings.Min(n => map.Route(FindFaction(r.id).seat, n)?.Days ?? 999)))
+                    .Where(e => e.days <= LeagueReachDays)
+                    .OrderBy(e => e.days).ThenByDescending(e => e.realm.troops).Take(LeagueMaxMembers).Select(e => e.realm).ToArray();
+                if (members.Length < 2) continue;
+                Form(members, target.id);
+                league.aiTargets = league.aiTargets.Append(target.id).ToArray();
+                league.aiFormed++;
+                news.Add(LeagueText.FormedAgainstRealm(NameOf(league.leader), members.Select(m => NameOf(m.id)), NameOf(target.id),
+                    forceful ? "恃強吞併鄰里" : "雄踞一方、勢壓群雄"));
+                InviteToLeague(news);
+                return true;
+            }
+            league.nextTry = MonthStamp + 3;
+            return false;
+        }
+
+        private void Form(FactionRealm[] members, string target)
+        {
+            var league = League;
+            league.members = members.Select(r => r.id).ToArray();
+            league.leader = members.OrderByDescending(r => r.troops + r.martial).First().id;
+            league.target = target;
+            league.founders = members.Length;
+            league.playerJoined = false;
             league.formed = MonthStamp;
             league.until = MonthStamp + LeagueMonths;
             league.nextWave = MonthStamp + 1;
             league.repelled = 0;
-            league.formedCount++;
-            for (int i = 0; i < candidates.Length; i++)
-            {
-                ShiftAttitude(candidates[i].faction, -20);
-                for (int j = i + 1; j < candidates.Length; j++)
-                    MakeAccord(candidates[i].realm.id, candidates[j].realm.id, "league", LeagueMonths);
-            }
-            news.Add($"【包圍網】{NameOf(league.leader)}登高一呼，{string.Join("、", candidates.Select(c => c.faction.Label))}歃血為盟，" +
-                $"合力圍堵本門（據點 {held} 處）。擊退三次聯軍或攻下盟中一派山門，包圍網即潰。");
+            league.repelWave = -1;
+            for (int i = 0; i < members.Length; i++)
+                for (int j = i + 1; j < members.Length; j++)
+                    MakeAccord(members[i].id, members[j].id, "league", LeagueMonths);
         }
 
         private string NearestPlayerStronghold(string from)

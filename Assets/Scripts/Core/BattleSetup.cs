@@ -31,6 +31,8 @@ namespace Wuxia
         public Dictionary<string, string> moves = new();
         public string[] knownMoves = Array.Empty<string>();
         public bool personalArts, isInstrument;
+        /// <summary>v1129 S2C: a fighter lent by another sect (助陣) — hits at GameState.GuestCohesion, half 內力 when switched in.</summary>
+        public bool guest;
         public readonly Dictionary<string, int> statuses = new();
         public bool Alive => hp > 0;
     }
@@ -66,6 +68,13 @@ namespace Wuxia
         public string[] sparParty, sparOpponents, expeditionParty;
         /// <summary>v1129 S2ECON: named 客卿 fighting for the defender; they take the escort slots (max four enemies on the field).</summary>
         public KeqingFoe[] keqingFoes;
+        /// <summary>
+        /// v1129 S2C 守方全員上場: the defending sect's 名宿 (its 掌門 is the boss) — they take escort places before 客卿, and any
+        /// beyond four wait in the reserve. foeGuests: other 包圍網 members' fighters at the gate; allyGuests: fighters lent to
+        /// the player (invited neighbours, or league members when the player joined the league). Filled by GameState.FillAssaultRoster.
+        /// </summary>
+        public KeqingFoe[] defenderNotables;
+        public WarHelper[] allyGuests, foeGuests;
         public bool IsSparring => sparParty is { Length: > 0 } && sparOpponents is { Length: > 0 };
         public bool IsBoss => encounter == BattleEncounter.Boss;
         public string MusicCue => IsBoss ? "boss" : "battle";
@@ -169,6 +178,7 @@ namespace Wuxia
             }
 
             AddKeqing(enemies, req, stats, partyHp, diff);
+            AddGuests(players, enemies, req, stats, partyHp, diff, catalog);
             foreach (var enemy in enemies) enemy.element = catalog.Enemies[enemy.enemyProfile].element;
             var leader = WorldMapData.Load().Factions.FirstOrDefault(faction => faction.PortraitId == req.enemyLeadPortrait);
             var known = (leader?.martialArts ?? Array.Empty<string>()).Select(MartialArts.Find).Where(art => art != null);
@@ -183,10 +193,14 @@ namespace Wuxia
         /// </summary>
         private static void AddKeqing(List<BattleCombatant> enemies, BattleRequest req, DerivedStats stats, float partyHp, float diff)
         {
-            if (req.keqingFoes is not { Length: > 0 }) return;
-            for (int k = 0; k < req.keqingFoes.Length && k < 3; k++)
+            // v1129 S2C: the defender's own 名宿 first, then (at most three) 客卿. Escort places 1–3 are replaced, any
+            // extra 名宿 join the reserve (BattleModel fields four). 客卿 alone behave exactly as in S2ECON (never past four).
+            var named = (req.defenderNotables ?? Array.Empty<KeqingFoe>()).Select(n => (foe: n, notable: true))
+                .Concat((req.keqingFoes ?? Array.Empty<KeqingFoe>()).Take(3).Select(k => (foe: k, notable: false))).ToArray();
+            if (named.Length == 0) return;
+            for (int k = 0; k < named.Length; k++)
             {
-                var foe = req.keqingFoes[k];
+                var foe = named[k].foe;
                 float tier = 1f + .08f * (foe.tier - RankSystem.Index("A"));
                 int hp = Mathf.RoundToInt(stats.MaxHp * .72f * tier * diff);
                 string profile = foe.line is "blade" or "polearm" or "fist" ? "axe" : foe.line == "hidden" ? "assassin" : "scout";
@@ -207,10 +221,50 @@ namespace Wuxia
                 };
                 int slot = 1 + k;
                 if (slot < enemies.Count) enemies[slot] = unit;
-                else if (enemies.Count < 4) enemies.Add(unit);
+                else if (enemies.Count < 4 || named[k].notable || req.defenderNotables is { Length: > 0 }) enemies.Add(unit);
             }
         }
 
+        /// <summary>
+        /// v1129 S2C 助陣. Enemy-side guests (other 包圍網 members' fighters) join behind the defender's own people. Player-side
+        /// guests are added after the boss was sized, so they really help (the boss does not grow with them). Same base as a
+        /// 客卿 (.72 氣血 / .60 攻擊 × 8% per tier above A) and attack × GameState.GuestCohesion (不如本派齊心).
+        /// 守方優勢 4: when the attackers number at least twice the defenders, the borrowed fighters go in first and the
+        /// attacking sect's own people wait behind; otherwise our first four go in and the guests wait after them.
+        /// </summary>
+        private static void AddGuests(List<BattleCombatant> players, List<BattleCombatant> enemies, BattleRequest req,
+            DerivedStats stats, float partyHp, float diff, BattleCatalog catalog)
+        {
+            BattleCombatant Build(WarHelper h, int k, bool ally)
+            {
+                float tier = 1f + .08f * (RankSystem.Index(h.rank) - RankSystem.Index("A"));
+                string profile = new[] { "scout", "axe", "assassin" }[k % 3];
+                var faction = GameState.FindFaction(h.faction);
+                int hp = Mathf.RoundToInt(stats.MaxHp * .72f * tier * (ally ? 1f : diff));
+                return new BattleCombatant
+                {
+                    name = h.name, spriteId = ally ? null : "enemy_" + profile,
+                    portraitId = h.role == "leader" && faction != null ? faction.PortraitId : "npc_am02",
+                    gender = "男", isPlayer = ally, guest = true,
+                    level = 9 + Mathf.RoundToInt(diff * 4) + RankSystem.Index(h.rank),
+                    hp = hp, maxHp = hp, qi = 70, maxQi = 70,
+                    attack = Mathf.RoundToInt((ally ? Offense(stats) * .6f : req.IsBoss ? partyHp * .07f : Offense(stats) * .6f)
+                        * tier * (ally ? 1f : diff) * GameState.GuestCohesion),
+                    speed = Math.Max(10, stats.Speed - 2 + k % 3),
+                    defense = Math.Max(5, Offense(stats) / 4),
+                    element = ally ? "水" : null, enemyProfile = ally ? null : profile, dodge = .06f
+                };
+            }
+            if (req.foeGuests is { Length: > 0 })
+                enemies.AddRange(req.foeGuests.Select((h, k) => Build(h, k, false)));
+            if (req.allyGuests is not { Length: > 0 }) return;
+            var guests = req.allyGuests.Select((h, k) => Build(h, k, true)).ToList();
+            bool guestsFirst = players.Count + guests.Count >= 2 * enemies.Count;
+            var own = players.ToList();
+            players.Clear();
+            if (guestsFirst) players.AddRange(guests.Concat(own));
+            else players.AddRange(own.Take(BattleModel.MaxActivePerSide).Concat(guests).Concat(own.Skip(BattleModel.MaxActivePerSide)));
+        }
         /// <summary>v1124 C17: a bout between fellow disciples — both sides use their own derived stats and arts.</summary>
         private static (List<BattleCombatant>, List<BattleCombatant>) Sparring(GameState state, BattleRequest req,
             BattleCatalog catalog)

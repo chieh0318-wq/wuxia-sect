@@ -432,6 +432,13 @@ namespace Wuxia
             var next = reserve.Dequeue();
             active[idx] = next;
             if (!order.Contains(next)) order.Add(next);
+            if (next.guest)
+            {
+                // v1129 S2C 守方優勢 3: a borrowed fighter switching in is not yet in step with the line — half 內力.
+                next.qi /= 2;
+                Emit($"◆ {next.name}倉促補位，與陣中尚未呼應（內力減半）。", next, next, "倉促補位", recovery: true);
+                return;
+            }
             Emit($"◆ 援軍補位！{next.name} 躍入戰陣接戰（尚餘候補 {reserve.Count} 人）！", next, next, "援軍上陣！", recovery: true);
         }
 

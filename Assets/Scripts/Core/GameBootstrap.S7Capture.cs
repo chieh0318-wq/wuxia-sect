@@ -10,7 +10,7 @@ namespace Wuxia
 {
     public sealed partial class GameBootstrap
     {
-        private IEnumerator CaptureS7(string directory)
+        private IEnumerator CaptureS7(string directory, bool registeredDisciples = false)
         {
             capturing = true;
             AudioListener.pause = true;
@@ -27,6 +27,11 @@ namespace Wuxia
                 var site = M2Data.Load<PrologueData>("prologue").locations.First();
                 sample.Story.locationId = site.id;
                 sample.Story.mapNode = site.node;
+                if (registeredDisciples)
+                {
+                    AddS7BDisciple(sample, "s7b_elite", "許映川", "B", "A");
+                    AddS7BDisciple(sample, "s7b_ordinary", "林小滿", "D", "C");
+                }
                 EnterCourtyard(sample, false);
                 controls.enabled = false;
                 view.targetTexture = target;
@@ -34,6 +39,13 @@ namespace Wuxia
                 ui.Canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 ui.Canvas.worldCamera = view;
                 ui.Canvas.planeDistance = view.nearClipPlane + .11f;
+
+                if (registeredDisciples)
+                {
+                    yield return CaptureS7BPanels(Shot);
+                    Application.Quit(0);
+                    yield break;
+                }
 
                 ui.ShowRankLadder(state, () => ui.CloseModal(force: true));
                 yield return null;
@@ -122,6 +134,78 @@ namespace Wuxia
                 File.WriteAllBytes(Path.Combine(directory, name + ".png"), pixels.EncodeToPNG());
                 Debug.Log("[S7 Capture] " + name);
             }
+        }
+
+        private static DiscipleData AddS7BDisciple(GameState sample, string id, string name, string rank, string cap)
+        {
+            var member = new DiscipleData
+            {
+                id = id, name = name, title = AssignmentSystem.Ladder[0].Name, gender = "男", age = 18,
+                rank = rank, cap = cap, lines = RankSystem.Seed(null, rank, cap, RankSystem.BaseCap, RankSystem.BaseRank),
+                look = CharacterFactory.ForRecruit("男", AssignmentSystem.Ladder[0].Name)
+            };
+            sample.Disciples.Add(member);
+            AssignmentSystem.StartAsNovice(sample, id);
+            return member;
+        }
+
+        private IEnumerator CaptureS7BPanels(Action<string> shot)
+        {
+            const string elite = "s7b_elite";
+            const string travel = "行軍前往・洛陽";
+            int canvasOrder = ui.Canvas.sortingOrder;
+            var method = Recruitment.methods.Single(entry => entry.id == ElevationMethodId);
+            ui.ChooseAssignment(state, "興建菜圃", "build_plot", 1, _ => { });
+            yield return null;
+            shot("01a_construction");
+            ui.ChooseAssignment(state, "採集建材", "gather_materials", 1, _ => { }, apCost: 1);
+            yield return null;
+            shot("01b_chores");
+
+            ui.ChooseMapAssignment(state, travel, _ => { });
+            yield return null;
+            shot("02_travel_before");
+            ui.CloseModal(force: true);
+            ui.Canvas.sortingOrder = canvasOrder;
+
+            OpenRecruitment(data.Actions.First(action => action.type == "recruit"));
+            yield return null;
+            shot("03a_recruitment");
+            ShowElevation(method);
+            yield return null;
+            shot("03b_candidates");
+
+            ResolveElevation(method, elite);
+            if (AssignmentSystem.Grade(state, elite) != 1)
+                throw new InvalidOperationException("S7B capture could not elevate the standout disciple.");
+            yield return null;
+            shot("04a_elevated");
+            ui.ChooseMapAssignment(state, travel, _ => { });
+            yield return null;
+            shot("04b_travel_after");
+            ui.CloseModal(force: true);
+            ui.Canvas.sortingOrder = canvasOrder;
+
+            ui.ShowRankLadder(state, () => ui.CloseModal(force: true));
+            yield return null;
+            shot("05a_rank_ladder");
+            ui.CloseModal(force: true);
+            ShowSectRoster();
+            yield return null;
+            shot("05b_roster");
+            ui.CloseModal(force: true);
+
+            var other = state.Disciples.Single(d => d.id == "s7b_ordinary");
+            other.lines = RankSystem.Seed(null, "B", "A", RankSystem.BaseCap, RankSystem.BaseRank);
+            int missing = AssignmentSystem.SeatLimit(state, 1) - state.Disciples.Count(d => AssignmentSystem.Grade(state, d.id) == 1);
+            for (int i = 0; i < missing; i++)
+            {
+                var filler = AddS7BDisciple(state, "s7b_outer_" + i, "外門弟子・" + (i + 1), "D", "C");
+                state.Story.assignments.Single(a => a.id == filler.id).rank = 1;
+            }
+            ShowElevation(method);
+            yield return null;
+            shot("06_outer_full");
         }
     }
 }

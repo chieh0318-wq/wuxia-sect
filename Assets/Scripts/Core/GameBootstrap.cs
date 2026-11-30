@@ -86,6 +86,9 @@ namespace Wuxia
             else if (Application.isBatchMode && Array.IndexOf(args, "-wuxiaS7Capture") is int s7Capture &&
                 s7Capture >= 0 && s7Capture + 1 < args.Length)
                 StartCoroutine(CaptureS7(args[s7Capture + 1]));
+            else if (Application.isBatchMode && Array.IndexOf(args, "-wuxiaS7BCapture") is int s7bCapture &&
+                s7bCapture >= 0 && s7bCapture + 1 < args.Length)
+                StartCoroutine(CaptureS7(args[s7bCapture + 1], registeredDisciples: true));
             else if (diplomacyCapture >= 0 && diplomacyCapture + 1 < args.Length)
                 StartCoroutine(CaptureDiplomacy(args[diplomacyCapture + 1]));
             // Smoke tests: "-wuxiaQuitAfter 20" exits cleanly after N seconds so no process has to be killed.

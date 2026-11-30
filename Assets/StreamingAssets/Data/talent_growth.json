@@ -1,5 +1,4 @@
 {
-  "heroMaxTalents": 8,
   "discipleMaxTalents": 5,
   "commonLearn": [
     {
@@ -137,17 +136,23 @@
       "quote": "生死一線間橫練氣機貫通，筋骨宛若金剛不壞！"
     },
     {
-      "talentId": "perfect_recall",
-      "minWit": 15, "minLuk": 10, "minCombatRank": "A",
-      "chancePct": 11,
-      "quote": "翻閱古卷忽覺靈台豁然開朗，過目之招皆歷歷在目！"
-    },
-    {
       "talentId": "travel_light",
       "minWit": 12, "minLuk": 13, "minCombatRank": "B",
       "chancePct": 12,
       "quote": "翻山越嶺如履平地，行旅之間竟悟出縮地成寸的步韻！"
-    }
+    },
+    {"talentId": "tianzong", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
+    {"talentId": "wangzuo", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
+    {"talentId": "p_sword", "minCombatRank": "SS", "minWit": 12, "minLuk": 11, "chancePct": 12},
+    {"talentId": "p_blade", "minCombatRank": "SS", "minWit": 12, "minLuk": 11, "chancePct": 12},
+    {"talentId": "p_fist", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
+    {"talentId": "p_polearm", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
+    {"talentId": "p_hidden", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
+    {"talentId": "p_breath", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
+    {"talentId": "p_step", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
+    {"talentId": "p_hermit", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
+    {"talentId": "p_teacher", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
+    {"talentId": "p_wanderer", "minCombatRank": "SS", "minWit": 12, "minLuk": 11, "chancePct": 12}
   ],
   "upgrades": [
     {
@@ -163,7 +168,7 @@
       "quote": "足下生風，昔日捷足之勢已化作迅捷如風！"
     },
     {
-      "fromId": "brute_force", "toId": "heavy_force",
+      "fromId": "brute_force", "toId": "heavy_force", "heroSkillId": "any_combat", "heroMinRank": "B",
       "attrKey": "str", "minAttr": 15, "activity": "combat", "minCount": 8,
       "hint": "武力達 15、修練／實戰滿 8 次",
       "quote": "蠻力歸於勁道，化作勢大力沉的真正剛猛！"
@@ -215,7 +220,14 @@
       "skillId": "neigong", "minRank": "A", "activity": "combat", "minCount": 10,
       "hint": "內功達 A 階、修練／實戰滿 10 次",
       "quote": "周天圓融、萬念俱寂，丹田終臻靈台清明之境！"
-    }
+    },
+    {"fromId": "jianchi", "toId": "p_sword", "skillId": "sword", "minRank": "SS", "hint": "劍法 SS"},
+    {"fromId": "daohun", "toId": "p_blade", "skillId": "blade", "minRank": "SS", "hint": "刀法 SS"},
+    {"fromId": "tiezhang", "toId": "p_fist", "skillId": "fist", "minRank": "S", "hint": "拳掌 S"},
+    {"fromId": "bawang", "toId": "p_polearm", "skillId": "polearm", "minRank": "S", "hint": "槍棍 S"},
+    {"fromId": "feizhen", "toId": "p_hidden", "skillId": "hidden", "minRank": "S", "hint": "暗器 S"},
+    {"fromId": "lingtai", "toId": "p_breath", "skillId": "neigong", "minRank": "S", "hint": "內功 S"},
+    {"fromId": "lingxu", "toId": "p_step", "skillId": "qinggong", "minRank": "S", "hint": "輕功 S"}
   ],
   "cleanseNegative": [
     {

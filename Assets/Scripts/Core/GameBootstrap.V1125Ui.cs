@@ -284,9 +284,9 @@ namespace Wuxia
             int pills = LegacySystem.GetInventory(state.Story, "item_jinchuang") + LegacySystem.GetInventory(state.Story, "item_jiuzhuan");
             int arts = hero.arts?.Length ?? 0;
             ui.AddModalAction($"秘笈與丹藥　›\n秘笈 {arts}・丹藥 {pills}", ShowManuals, first: true);
-            int ownedCount = state.OwnedTalentsOf(GameState.HeroId).Length;
+            int ownedCount = state.HeroTalentCount;
             bool hasPending = !string.IsNullOrEmpty(state.PendingHeroTalentId);
-            ui.AddModalAction(hasPending ? $"天賦修行　›\n【新悟待替換】" : $"天賦修行　›\n已握 {ownedCount}／{GameState.TalentGrowth.heroMaxTalents}",
+            ui.AddModalAction($"天賦修行　›\n已握 {ownedCount}／{state.HeroTalentCap}" + (hasPending ? "・新悟待定" : ""),
                 () => ui.ShowTalentGrowth(state, ShowProtagonist), first: true);
             ui.FitModalButtons(1380);
         }

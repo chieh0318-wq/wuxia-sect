@@ -102,6 +102,7 @@ namespace Wuxia
         {
             try
             {
+                _ = HeroTalentCap;
                 Story.martialProgressScalePb = MartialProgressMax;
                 var snapshot = new SaveData
                 {
@@ -249,6 +250,8 @@ namespace Wuxia
                 if (ValueOf(state.Story.flags, "henan_registered") > 0 && state.Story.monthlyFood == 0)
                     state.Story.monthlyFood = 12;
                 state.MigrateMartialProgress();
+                state.MigrateHeroTalentEffects();
+                _ = state.HeroTalentCap;
                 state.ActionPoints = Mathf.Clamp(snapshot.actionPoints, 0, state.ApMax);
                 return state;
             }

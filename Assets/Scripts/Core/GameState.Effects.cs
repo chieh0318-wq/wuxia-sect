@@ -77,7 +77,7 @@ namespace Wuxia
                         else RankSystem.Raise(line, value, 0);
                         break;
                     case "studyPct":
-                        SetValue(ref Protagonist.study, StudyKey(effect.@ref), value, true);
+                        SetValue(ref Protagonist.study, StudyKey(effect.@ref), value, true, clamp: false);
                         break;
                     case "art": LearnArt(effect.@ref); break;
                     case "followers":
@@ -157,18 +157,20 @@ namespace Wuxia
             return copy;
         }
 
-        private static void SetValue(ref StoryValue[] values, string id, int value, bool accumulate)
+        private static void SetValue(ref StoryValue[] values, string id, int value, bool accumulate, bool clamp = true)
         {
             if (string.IsNullOrEmpty(id))
                 return;
-            var existing = Array.Find(values, entry => entry.id == id);
+            values ??= Array.Empty<StoryValue>();
+            var existing = Array.Find(values, entry => entry?.id == id);
             if (existing == null)
             {
                 existing = new StoryValue { id = id };
                 Array.Resize(ref values, values.Length + 1);
                 values[values.Length - 1] = existing;
             }
-            existing.value = accumulate ? Mathf.Clamp(existing.value + value, -100, 100) : value;
+            int total = accumulate ? existing.value + value : value;
+            existing.value = accumulate && clamp ? Mathf.Clamp(total, -100, 100) : total;
         }
     }
 

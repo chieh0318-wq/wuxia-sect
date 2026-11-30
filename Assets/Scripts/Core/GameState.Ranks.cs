@@ -144,8 +144,9 @@ namespace Wuxia
         internal float StudyMultiplier(string lineId)
         {
             var study = Protagonist.study ?? Array.Empty<StoryValue>();
-            int pct = ValueOf(study, lineId) + (RankSystem.IsCombat(lineId) ? ValueOf(study, "all") : 0)
-                + (lineId == Protagonist.major ? ValueOf(study, "martial") : 0);
+            int StudyBonus(string id) => Mathf.Clamp(ValueOf(study, id), -100, 100);
+            int pct = StudyBonus(lineId) + (RankSystem.IsCombat(lineId) ? StudyBonus("all") : 0)
+                + (lineId == Protagonist.major ? StudyBonus("martial") : 0);
             return Mathf.Max(.25f, 1 + pct / 100f) * (RankSystem.IsCombat(lineId) ? GrowthFactor(HeroId) : 1f);
         }
 
@@ -201,7 +202,7 @@ namespace Wuxia
             RankSystem.Shift(line, entry.capDelta, true);
             if (entry.oneTime)
                 Protagonist.breakthroughs = Protagonist.breakthroughs.Append(id).ToArray();
-            string rare = TryRareInsight(HeroId, entry.name);
+            string rare = TryRareInsight(HeroId, entry.name, id == "mentor_master_return" ? "mentor" : null);
             return $"突破：{entry.name}　{line.rank}／{line.cap}" + RecordArt(entry.art) + (string.IsNullOrEmpty(rare) ? "" : "　" + rare);
         }
 
@@ -209,8 +210,10 @@ namespace Wuxia
         {
             var hero = Protagonist;
             var strongest = RankSystem.Major(hero.lines, hero.major);
-            if (strongest == null || RankSystem.Index(strongest.cap) >= RankSystem.Index(RankSystem.Top))
-                return "";
+            if (strongest == null) return "";
+            bool atTop = RankSystem.Index(strongest.cap) >= RankSystem.Index(RankSystem.Top);
+            if (atTop && (!monthEnd || Month != 1 || Year < BalanceV1126c.Martial.masterReturnYear ||
+                hero.breakthroughs.Contains("mentor_master_return"))) return "";
             bool learnedCombat = (M2Data.Load<SkillCatalog>("skills").skills ?? Array.Empty<CreationOption>())
                 .Any(art => hero.skills.Contains(art.id) && RankSystem.IsCombat(art.category));
             bool martialTalent = (M2Data.Load<TalentCatalog>("talents").talents ?? Array.Empty<CreationOption>())
@@ -231,7 +234,8 @@ namespace Wuxia
             };
             foreach (var step in path)
             {
-                if (hero.breakthroughs.Contains(step.breakthrough))
+                if (hero.breakthroughs.Contains(step.breakthrough) ||
+                    (atTop && step.breakthrough != "mentor_master_return"))
                     continue;
                 bool eligible = step.breakthrough switch
                 {
@@ -262,7 +266,9 @@ namespace Wuxia
                 else if (step.breakthrough == "conquest_milestone_10") TrainLine(target, 18f);
                 else if (step.breakthrough == "duel_milestone_6") TrainLine(target, 25f);
                 hero.breakthroughs = hero.breakthroughs.Append(step.breakthrough).ToArray();
-                return $"突破：{entry?.name ?? "武學精進"}　{target.rank}／{target.cap}" + RecordArt(entry?.art);
+                string insight = TryRareInsight(HeroId, entry?.name ?? "武學精進", step.breakthrough == "mentor_master_return" ? "mentor" : null);
+                return $"突破：{entry?.name ?? "武學精進"}　{target.rank}／{target.cap}" + RecordArt(entry?.art) +
+                    (string.IsNullOrEmpty(insight) ? "" : "　" + insight);
             }
             return "";
         }

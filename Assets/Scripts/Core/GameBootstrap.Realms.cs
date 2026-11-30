@@ -211,6 +211,7 @@ namespace Wuxia
                 {
                     var log = new List<string> { $"【{road.title}】{choice.label}：{(choice.type == "plain" ? "" : success ? "成功。" : "失手。")}{story}" };
                     if (!string.IsNullOrEmpty(breakthrough)) log.Add("奇遇　" + breakthrough);
+                    if (success && state.TryRareInsight(GameState.HeroId, road.title, "road") is { Length: > 0 } insight) log.Add(insight);
                     if (realm) log.Add("山道盡頭的藤蔓後，竟藏著一道幽深的石門——是一處江湖秘境的入口！");
                     var rows = Rows(effects, gains);
                     if (roadReadings != null) log.AddRange(ActionChanges(roadReadings));
@@ -340,6 +341,7 @@ namespace Wuxia
                 : text.StartsWith("銀兩", StringComparison.Ordinal) ? "hud_silver" : UiKit.SkillIcon(run.realm.line), text)).ToList();
             var log = new List<string> { $"三層闖關成績　{Mathf.Min(run.score, 3)}／3" };
             log.AddRange(run.log);
+            if (state.TryRareInsight(GameState.HeroId, run.realm.name, "realm") is { Length: > 0 } insight) log.Add(insight);
             ui.Scene.Result($"秘境凱旋・{run.realm.name}", rows, log, "收下秘寶", () =>
                 CloseScene($"自{run.realm.name}滿載而歸。{rewards.FirstOrDefault()}"));
         }
@@ -480,6 +482,7 @@ namespace Wuxia
             var rewards = state.ClaimTreasure(run.site, ExpeditionLeader);
             AudioManager.Play("coin");
             var log = new List<string>(run.log) { $"{run.site.name}的秘寶已歸{state.SectLabel}所有，地圖上的標記將改為「已取」。" };
+            if (state.TryRareInsight(GameState.HeroId, run.site.name, "realm") is { Length: > 0 } insight) log.Add(insight);
             ui.Scene.Result($"取得秘寶・{run.site.treasure}", Rows(run.site.rewards, rewards), log, "收下秘寶", () =>
                 CloseScene($"自{run.site.name}取得{run.site.treasure}。"));
         }

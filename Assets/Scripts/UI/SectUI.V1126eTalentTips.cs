@@ -31,11 +31,11 @@ namespace Wuxia
         };
 
         /// <summary>「【氣海如淵】常見天賦」, then the effect lines.</summary>
-        internal static string Text(CreationOption option)
+        internal static string Text(CreationOption option, bool hero = false)
         {
             if (option == null) return null;
             var lines = new List<string> { $"【{option.name}】{Rarity(option)}天賦" };
-            string desc = (option.desc ?? option.summary ?? "").Trim();
+            string desc = ((hero ? option.heroSummary : null) ?? option.desc ?? option.summary ?? "").Trim();
             if (desc.Length > 0) lines.Add("效果：" + desc);
             string applied = option.effects?.Length > 0 ? EffectText.Describe(option.effects) : "";
             if (!string.IsNullOrWhiteSpace(applied) && applied != desc) lines.Add("數值：" + applied);
@@ -46,7 +46,7 @@ namespace Wuxia
         /// <summary>Several talents, one block each (the recruit table's 天賦 cell).</summary>
         internal static string Text(IEnumerable<string> ids)
         {
-            var blocks = (ids ?? Array.Empty<string>()).Distinct().Select(Find).Where(option => option != null).Select(Text).ToArray();
+            var blocks = (ids ?? Array.Empty<string>()).Distinct().Select(Find).Where(option => option != null).Select(option => Text(option)).ToArray();
             return blocks.Length == 0 ? "沒有天賦。" : string.Join("\n", blocks);
         }
 
@@ -75,7 +75,7 @@ namespace Wuxia
         /// v1126e #3 (row idea from the Antigravity branch): a member's character card lists their talents as chips,
         /// four per row, each answering hover and click with the exact effect.
         /// </summary>
-        internal void CharacterTalentRow(string[] talentIds)
+        internal void CharacterTalentRow(string[] talentIds, bool hero)
         {
             var ids = (talentIds ?? Array.Empty<string>()).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToArray();
             if (ids.Length == 0) return;
@@ -112,7 +112,7 @@ namespace Wuxia
                     Fill(label.rectTransform, 4);
                     var shown = talent;
                     string fallback = id;
-                    TalentChip(chip, () => shown != null ? TalentTips.Text(shown) : TalentTips.Text(new[] { fallback }));
+                    TalentChip(chip, () => shown != null ? TalentTips.Text(shown, hero) : TalentTips.Text(new[] { fallback }));
                 }
             }
         }

@@ -377,7 +377,7 @@ namespace Wuxia
             }
             float quality = AssignmentSystem.Predict(state, "recruit", recruiter).Quality;
             var pool = (RecruitTalents.talents ?? Array.Empty<CreationOption>())
-                .Where(talent => talent.modifiers?.Length > 0)
+                .Where(talent => talent.modifiers?.Length > 0 && talent.legendClass != "laterOnly")
                 .Where(talent => talent.rarity == "common" || Random.value < method.rareChance * quality)
                 .OrderBy(talent => -Mathf.Log(Mathf.Max(.00001f, Random.value)) / Math.Max(1, talent.weight))
                 .ToArray();
@@ -385,7 +385,7 @@ namespace Wuxia
             int count = Random.Range(1, 4);
             foreach (var talent in pool)
             {
-                if (TalentRules.Compatible(talent, chosen)) chosen.Add(talent);
+                if (TalentRules.Compatible(talent, chosen, hero: false)) chosen.Add(talent);
                 if (chosen.Count == count) break;
             }
             var talents = chosen.Select(talent => talent.id).ToArray();

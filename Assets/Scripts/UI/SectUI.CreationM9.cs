@@ -408,7 +408,7 @@ namespace Wuxia
                 shade.raycastTarget = false;
                 // v1126e #3: a picked talent row shows the talent's exact effect on hover.
                 var pickedTalent = TalentTips.Catalog.FirstOrDefault(option => option?.name == name);
-                if (pickedTalent != null) TalentChip(item, () => TalentTips.Text(pickedTalent), false);
+                if (pickedTalent != null) TalentChip(item, () => TalentTips.Text(pickedTalent, hero: true), false);
                 float left = 8;
                 var iconTexture = string.IsNullOrEmpty(icon) ? null : UiKit.Icon(icon);
                 if (iconTexture != null)

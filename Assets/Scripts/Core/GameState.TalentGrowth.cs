@@ -8,7 +8,6 @@ namespace Wuxia
     [Serializable]
     internal sealed class TalentGrowthCatalog
     {
-        public int heroMaxTalents = 8;
         public int discipleMaxTalents = 5;
         public TalentLearnRule[] commonLearn;
         public TalentRareRule[] rareInsight;
@@ -33,7 +32,7 @@ namespace Wuxia
     [Serializable]
     internal sealed class TalentUpgradeRule
     {
-        public string fromId, toId, skillId, minRank, attrKey, activity, hint, quote;
+        public string fromId, toId, skillId, minRank, attrKey, activity, hint, quote, heroSkillId, heroMinRank;
         public int minAttr, minCount;
     }
 
@@ -51,6 +50,12 @@ namespace Wuxia
         public string talentId, fromId, talentName, quote, summary;
     }
 
+    public sealed partial class StoryProgress
+    {
+        public int heroTalentHighWater;
+        public bool heroTalentRulesP;
+    }
+
     public sealed partial class GameState
     {
         private static TalentGrowthCatalog talentGrowth;
@@ -59,20 +64,140 @@ namespace Wuxia
         /// <summary>Transient queue of insight moments triggered this turn (shown with standee after month report).</summary>
         internal readonly List<TalentInsightEvent> RecentInsights = new();
 
-        /// <summary>When hero is at 8/8 talents and enlightens a new one, keep it pending so player can replace an old one.</summary>
-        internal string PendingHeroTalentId
+        private static readonly int[] HeroTalentSlots = { 2, 3, 4, 5, 6, 7, 9, 10, 12 };
+        private const int CreationTalentSlots = 8;
+        private const string PendingPrefix = "tg_pending_";
+        private const int MentorOffer = 2;
+        private const int MaxIndependentInsights = 4;
+        private static readonly string[] MentorCandidates = { "patient_teacher", "chuandao", "p_teacher" };
+
+        internal int HeroTalentCount => OwnedTalentsOf(HeroId).Count(id => !TalentRules.Innate.Contains(id));
+
+        internal int HeroCombatTier => RankSystem.Index(RankSystem.Martial(Protagonist.lines ?? Array.Empty<SkillLine>()));
+
+        internal int HeroTalentCap
         {
-            get => Story?.flags?.FirstOrDefault(f => f.id != null && f.id.StartsWith("tg_pending_", StringComparison.Ordinal))?.id.Substring("tg_pending_".Length);
+            get
+            {
+                int tier = HeroCombatTier;
+                int cap = Math.Max(CreationTalentSlots, HeroTalentSlots[tier]);
+                Story.heroTalentHighWater = Math.Max(Story.heroTalentHighWater,
+                    Math.Max(cap, HeroTalentCount));
+                return Story.heroTalentHighWater;
+            }
         }
 
-        internal void SetPendingHeroTalent(string talentId)
+        internal string NextHeroTalentCap
         {
-            Story.flags = (Story.flags ?? Array.Empty<StoryValue>())
-                .Where(f => f == null || string.IsNullOrEmpty(f.id) || !f.id.StartsWith("tg_pending_", StringComparison.Ordinal))
-                .ToArray();
-            if (!string.IsNullOrEmpty(talentId))
-                SetValue(ref Story.flags, "tg_pending_" + talentId, 1, false);
+            get
+            {
+                int cap = HeroTalentCap;
+                for (int tier = HeroCombatTier + 1; tier < HeroTalentSlots.Length; tier++)
+                    if (HeroTalentSlots[tier] > cap)
+                        return $"{RankSystem.At(tier)} 階可持有 {HeroTalentSlots[tier]} 格";
+                return "已達格數上限";
+            }
         }
+
+        internal string[] PendingHeroTalents => (Story.flags ?? Array.Empty<StoryValue>())
+            .Where(f => f?.id != null && f.id.StartsWith(PendingPrefix, StringComparison.Ordinal))
+            .Select(f => f.id.Substring(PendingPrefix.Length)).ToArray();
+
+        internal string PendingHeroTalentId => PendingHeroTalents.FirstOrDefault();
+
+        private bool IsMentorOffer(string id) => ValueOf(Story.flags, PendingPrefix + id) == MentorOffer;
+
+        internal bool IsPendingMentorTalent(string id) => IsMentorOffer(id);
+
+        internal void ResolveHeroTalentOffer(string talentId, bool entireMentorOffer = true)
+        {
+            bool mentor = IsMentorOffer(talentId);
+            Story.flags = (Story.flags ?? Array.Empty<StoryValue>()).Where(f => f?.id != PendingPrefix + talentId &&
+                (!mentor || !entireMentorOffer || f?.id == null || !f.id.StartsWith(PendingPrefix, StringComparison.Ordinal) || f.value != MentorOffer)).ToArray();
+        }
+
+        private bool QueueHeroTalent(string id, bool mentor = false)
+        {
+            if (!CanOfferHeroTalent(id) || PendingHeroTalents.Contains(id)) return false;
+            // Four independent insights plus one mentor choice (up to three alternatives).
+            if (!mentor && PendingHeroTalents.Count(t => !IsMentorOffer(t)) >= MaxIndependentInsights) return false;
+            SetValue(ref Story.flags, PendingPrefix + id, mentor ? MentorOffer : 1, false);
+            return true;
+        }
+
+        internal bool HeroTalentUnlocked(CreationOption option)
+        {
+            if (option == null || option.legendClass == "creationOnly" || TalentRules.Innate.Contains(option.id))
+                return false;
+            if (!string.IsNullOrEmpty(option.unlockSource) && ValueOf(Story.flags, $"tg_source_{option.unlockSource}") == 0 &&
+                (option.unlockSource != "mentor" || Protagonist.breakthroughs?.Contains("mentor_master_return") != true))
+                return false;
+            return string.IsNullOrEmpty(option.unlockRank) ||
+                MemberSkillRank(HeroId, string.IsNullOrEmpty(option.unlockSkill) ? "any_combat" : option.unlockSkill)
+                    >= RankSystem.Index(option.unlockRank);
+        }
+
+        private bool UpgradeOnlyWithPredecessor(string id) =>
+            (TalentGrowth?.upgrades ?? Array.Empty<TalentUpgradeRule>()).Any(rule => rule.toId == id && HasOwnedTalent(HeroId, rule.fromId));
+
+        private bool CanOfferHeroTalent(string id)
+        {
+            if (HasTalent(HeroId, id) || UpgradeOnlyWithPredecessor(id)) return false;
+            return (HeroTalentCount < HeroTalentCap && CanSlotHeroTalent(id, null)) ||
+                OwnedTalentsOf(HeroId).Any(old => CanSlotHeroTalent(id, old));
+        }
+
+        internal static bool StrictlyWorse(CreationOption candidate, CreationOption previous)
+        {
+            if (candidate == null || previous == null || previous.cost < 0) return false;
+            var newValues = ComparableTalentEffects(candidate);
+            var oldValues = ComparableTalentEffects(previous);
+            var keys = newValues.Keys.Union(oldValues.Keys).ToArray();
+            return keys.All(key => newValues.GetValueOrDefault(key) <= oldValues.GetValueOrDefault(key))
+                && keys.Any(key => newValues.GetValueOrDefault(key) < oldValues.GetValueOrDefault(key));
+        }
+
+        private static Dictionary<(string key, string line), float> ComparableTalentEffects(CreationOption t) =>
+            (t.effects ?? Array.Empty<GameEffect>()).Where(IsLastingTalentEffect)
+                .Concat(t.modifiers ?? Array.Empty<GameEffect>())
+                .GroupBy(e => (e.key, e.@ref ?? ""))
+                .ToDictionary(g => g.Key, g => g.Sum(e => e.key.EndsWith("CostPct", StringComparison.Ordinal) ? -e.value : e.value));
+
+        private bool CanSlotHeroTalent(string id, string oldId)
+        {
+            var option = TalentRules.Option(id);
+            if (option == null || option.legendClass == "creationOnly" || HasTalent(HeroId, id)) return false;
+            if (oldId != null && (!CanForgetHeroTalent(oldId) || StrictlyWorse(option, TalentRules.Option(oldId))))
+                return false;
+            return TalentRules.Compatible(id, TalentsOf(HeroId).Where(other => other != oldId), oneLegend: false);
+        }
+
+        internal bool CanAcceptHeroTalent(string id, string oldId = null) =>
+            PendingHeroTalents.Contains(id) && !UpgradeOnlyWithPredecessor(id) &&
+            (oldId != null || HeroTalentCount < HeroTalentCap) &&
+            CanSlotHeroTalent(id, oldId);
+
+        internal bool AcceptHeroTalent(string id, string oldId = null)
+        {
+            if (!CanAcceptHeroTalent(id, oldId)) return false;
+            if (oldId == null)
+            {
+                Protagonist.talents = OwnedTalentsOf(HeroId).Append(id).ToArray();
+                GainHeroTalentEffects(id);
+            }
+            else if (!HeroReplaceTalent(oldId, id)) return false;
+            ResolveHeroTalentOffer(id);
+            return true;
+        }
+
+        internal bool CanForgetHeroTalent(string id)
+        {
+            if (!HasOwnedTalent(HeroId, id) || TalentRules.Innate.Contains(id)) return false;
+            var flaw = TalentGrowth?.cleanseNegative?.FirstOrDefault(rule => rule.flawId == id);
+            return flaw == null || MeetsCleanseRule(flaw);
+        }
+
+        internal bool HeroForgetTalent(string id) => CanForgetHeroTalent(id) && HeroCleanseTalent(id);
 
         internal static string ActivityBucket(string action) => action switch
         {
@@ -124,7 +249,8 @@ namespace Wuxia
             if (rule == null || string.IsNullOrEmpty(rule.talentId)) return false;
             if (HasTalent(memberId, rule.talentId)) return false;
             // v1129 T: exclusive groups hold for learned talents too (相鐵 holders grow into 爐火純青 by upgrading).
-            if (!TalentRules.Compatible(rule.talentId, TalentsOf(memberId))) return false;
+            if (memberId == HeroId ? !CanOfferHeroTalent(rule.talentId)
+                : !TalentRules.Compatible(rule.talentId, TalentsOf(memberId), hero: false)) return false;
             if (!string.IsNullOrEmpty(rule.skillId) && !string.IsNullOrEmpty(rule.minRank))
                 if (MemberSkillRank(memberId, rule.skillId) < RankSystem.Index(rule.minRank)) return false;
             if (!string.IsNullOrEmpty(rule.attrKey) && rule.minAttr > 0)
@@ -138,8 +264,13 @@ namespace Wuxia
         {
             if (rule == null || string.IsNullOrEmpty(rule.fromId) || string.IsNullOrEmpty(rule.toId)) return false;
             if (!HasOwnedTalent(memberId, rule.fromId) || HasTalent(memberId, rule.toId)) return false;
-            if (!string.IsNullOrEmpty(rule.skillId) && !string.IsNullOrEmpty(rule.minRank))
-                if (MemberSkillRank(memberId, rule.skillId) < RankSystem.Index(rule.minRank)) return false;
+            if (memberId == HeroId && !CanSlotHeroTalent(rule.toId, rule.fromId)) return false;
+            if (memberId != HeroId && TalentRules.Option(rule.toId)?.legendClass == "laterOnly") return false;
+            string skill = memberId == HeroId ? rule.heroSkillId ?? rule.skillId : rule.skillId;
+            string rank = memberId == HeroId ? rule.heroMinRank ?? rule.minRank : rule.minRank;
+            if (!string.IsNullOrEmpty(skill) && !string.IsNullOrEmpty(rank) &&
+                MemberSkillRank(memberId, skill) < RankSystem.Index(rank)) return false;
+            if (memberId == HeroId) return true;
             if (!string.IsNullOrEmpty(rule.attrKey) && rule.minAttr > 0)
                 if (AssignmentSystem.Attribute(this, memberId, rule.attrKey) < rule.minAttr) return false;
             if (!string.IsNullOrEmpty(rule.activity) && rule.minCount > 0)
@@ -190,27 +321,23 @@ namespace Wuxia
 
         internal bool HeroUpgradeTalent(string fromId, string toId)
         {
-            var cur = (Protagonist.talents ?? Array.Empty<string>()).ToList();
-            int idx = cur.IndexOf(fromId);
-            if (idx < 0 || cur.Contains(toId)) return false;
-            cur[idx] = toId;
-            Protagonist.talents = cur.ToArray();
-            GainHeroTalentEffects(toId);
+            var rule = TalentGrowth?.upgrades?.FirstOrDefault(u => u.fromId == fromId && u.toId == toId);
+            if (!MeetsUpgradeRule(HeroId, rule) || !HeroReplaceTalent(fromId, toId)) return false;
+            if (PendingHeroTalents.Contains(toId)) ResolveHeroTalentOffer(toId);
             return true;
         }
 
         internal bool HeroReplaceTalent(string oldId, string newId)
         {
-            if (string.IsNullOrEmpty(oldId) || string.IsNullOrEmpty(newId)) return false;
-            var cur = (Protagonist.talents ?? Array.Empty<string>()).ToList();
-            int idx = cur.IndexOf(oldId);
-            if (idx < 0 || cur.Contains(newId)) return false;
-            if (!TalentRules.Compatible(newId, TalentsOf(HeroId).Where(id => id != oldId))) return false;
-            cur[idx] = newId;
+            if (oldId == null || !CanSlotHeroTalent(newId, oldId)) return false;
+            var cur = OwnedTalentsOf(HeroId).ToList();
+            cur[cur.IndexOf(oldId)] = newId;
+            int previousAp = ActionPoints;
+            int previousMax = ApMax;
             Protagonist.talents = cur.ToArray();
             DropHeroTalentEffects(oldId);
             GainHeroTalentEffects(newId);
-            if (PendingHeroTalentId == newId) SetPendingHeroTalent(null);
+            ActionPoints = Math.Min(ApMax, previousAp + Math.Max(0, ApMax - previousMax));
             return true;
         }
 
@@ -227,33 +354,85 @@ namespace Wuxia
         // through ApplyEffects, when picked. Swapping ids alone left those changes behind: 進階 (劍心初萌→劍癡) never
         // granted the new talent's effects, and 洗除／散功易悟 never removed the old talent's penalty or bonus.
         // Lasting modifiers are now applied / reverted; one-off grants (銀兩、糧食、聲望、關係、階位) are kept as they were.
-        // An upgrade keeps what the old talent already gave (the new one builds on it).
+        // Cap changes are tracked on the actual line that received them. Older saves have no attribution.
         private static readonly HashSet<string> LastingTalentKeys = new()
         {
             "str", "agi", "con", "qi", "wit", "cha", "luk", "studyPct", "apMax", "trainBonusPct", "insightChance",
             "recruitPoolSize", "recruitCostPct", "buildCostPct", "loyaltyAll", "noGraveInjury"
         };
 
-        internal void GainHeroTalentEffects(string talentId)
+        internal static bool IsLastingTalentEffect(GameEffect effect) =>
+            effect != null && (LastingTalentKeys.Contains(effect.key) || effect.key == "cap");
+
+        internal void ApplyCreationTalent(string id)
         {
-            foreach (var effect in TalentRules.Option(talentId)?.effects ?? Array.Empty<GameEffect>())
+            Story.heroTalentRulesP = true;
+            ApplyHeroTalent(id, creation: true);
+        }
+
+        private void MigrateHeroTalentEffects()
+        {
+            if (Story.heroTalentRulesP) return;
+            Story.heroTalentRulesP = true;
+            if (HasOwnedTalent(HeroId, "lixian"))
+            {
+                Story.recruitPoolSize -= 1;
+                Story.recruitCostPct -= 5;
+            }
+            var formerStudy = new Dictionary<string, (string line, int bonus)>
+            {
+                ["jianchi"] = ("sword", 15), ["daohun"] = ("blade", 15), ["tiezhang"] = ("fist", 15),
+                ["bawang"] = ("polearm", 15), ["feizhen"] = ("hidden", 15), ["lingxu"] = ("qinggong", 15),
+                ["lingtai"] = ("neigong", 20)
+            };
+            foreach (string id in OwnedTalentsOf(HeroId))
+                if (id != null && formerStudy.TryGetValue(id, out var former))
+                    SetValue(ref Protagonist.study, former.line, 30 - former.bonus, true, clamp: false);
+        }
+
+        internal void GainHeroTalentEffects(string id) => ApplyHeroTalent(id, creation: false);
+
+        private void ApplyHeroTalent(string id, bool creation)
+        {
+            foreach (var effect in TalentRules.Option(id)?.effects ?? Array.Empty<GameEffect>())
             {
                 if (effect == null) continue;
-                if (effect.key == "cap")
+                if (effect.key != "cap")
                 {
-                    // After creation a cap bonus still stops at the normal ceiling (SS; only 門派傳承 opens SSS).
-                    var line = effect.@ref == "martial" ? RankSystem.Major(Protagonist.lines, Protagonist.major)
-                        : Array.Find(Protagonist.lines ?? Array.Empty<SkillLine>(), entry => entry?.id == effect.@ref);
-                    int room = RankSystem.Index(RankSystem.NormalMaxCap) - RankSystem.Index(line?.cap);
-                    if (line != null && room > 0) RankSystem.Raise(line, 0, Mathf.Min(room, Mathf.RoundToInt(effect.value)));
+                    ApplyEffects(new[] { effect });
                     continue;
                 }
-                ApplyEffects(new[] { effect });
+                var line = effect.@ref == "martial" ? RankSystem.Major(Protagonist.lines, Protagonist.major)
+                    : Array.Find(Protagonist.lines ?? Array.Empty<SkillLine>(), entry => entry?.id == effect.@ref);
+                if (line == null) continue;
+                int ceiling = RankSystem.Index(creation ? RankSystem.CreationMaxCap : RankSystem.NormalMaxCap);
+                int before = RankSystem.Index(line.cap);
+                int amount = Mathf.RoundToInt(effect.value);
+                int granted = Mathf.Clamp(ceiling - before, 0, amount);
+                if (granted > 0)
+                    SetValue(ref Story.flags, $"tg_cap_{id}:{line.id}", granted, true);
+                if (creation || granted > 0)
+                    RankSystem.Raise(line, 0, creation ? amount : granted);
             }
+        }
+
+        private void RemoveTalentCap(string id)
+        {
+            string prefix = $"tg_cap_{id}:";
+            foreach (var line in Protagonist.lines ?? Array.Empty<SkillLine>())
+            {
+                int amount = ValueOf(Story.flags, prefix + line.id);
+                // Never remove an earned rank or the sect's SSS inheritance unlock.
+                if (amount > 0 && line.cap != RankSystem.Top)
+                    line.cap = RankSystem.At(Math.Max(RankSystem.Index(line.rank), RankSystem.Index(line.cap) - amount));
+            }
+            Story.flags = (Story.flags ?? Array.Empty<StoryValue>())
+                .Where(f => f?.id == null || !f.id.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
         }
 
         internal void DropHeroTalentEffects(string talentId)
         {
+            RemoveTalentCap(talentId);
             foreach (var effect in TalentRules.Option(talentId)?.effects ?? Array.Empty<GameEffect>())
             {
                 if (effect == null || !LastingTalentKeys.Contains(effect.key)) continue;
@@ -272,14 +451,15 @@ namespace Wuxia
             }
         }
 
-        /// <summary>Called each 旬 during EndMonth(): checks flaw cleansing, in-place upgrades, and organic common talent insights.</summary>
+        /// <summary>Checks flaw cleansing, hero insight offers, and automatic disciple growth each 旬.</summary>
         internal void EvaluateTalentGrowth(MonthlyReport report)
         {
             var cfg = TalentGrowth;
             if (cfg == null) return;
             RecentInsights.Clear();
+            _ = HeroTalentCap;
 
-            // 1. Protagonist negative flaw cleansing (automatic once overcome!)
+            // Existing automatic flaw cleansing remains tied to the authored conditions.
             foreach (var flaw in cfg.cleanseNegative ?? Array.Empty<TalentCleanseRule>())
             {
                 if (!MeetsCleanseRule(flaw)) continue;
@@ -293,102 +473,107 @@ namespace Wuxia
                 }
             }
 
-            // 2. Check hero & disciples (max 1 upgrade or common learn per person per 旬)
-            var members = new List<string> { HeroId };
-            members.AddRange(Disciples.Select(d => d.id));
-
-            foreach (string id in members)
+            float MonthlyChance(string id)
             {
-                bool isHero = id == HeroId;
                 int wit = AssignmentSystem.Attribute(this, id, "wit");
                 int luk = AssignmentSystem.Attribute(this, id, "luk");
-                // Monthly-design chance; v1129 X: rolled every 旬, so convert to the per-旬 chance with the same monthly odds.
-                float monthly = Mathf.Clamp(0.24f + (wit - 10) * 0.015f + (luk - 10) * 0.008f, 0.14f, 0.55f);
-                float chance = XunChance(monthly);
+                return Mathf.Clamp(0.24f + (wit - 10) * 0.015f + (luk - 10) * 0.008f, 0.14f, 0.55f);
+            }
 
-                // 2a. Try in-place upgrade first (higher priority, does not take a new slot)
-                var readyUpgrade = (cfg.upgrades ?? Array.Empty<TalentUpgradeRule>()).FirstOrDefault(u => MeetsUpgradeRule(id, u));
-                if (readyUpgrade != null && UnityEngine.Random.value < XunChance(monthly + 0.10f))
+            if (PendingHeroTalents.Count(t => !IsMentorOffer(t)) < MaxIndependentInsights &&
+                UnityEngine.Random.value < XunChance(MonthlyChance(HeroId)))
+            {
+                var candidate = DrawHeroInsight(cfg);
+                if (QueueHeroTalent(candidate.id))
                 {
-                    var owned = OwnedTalentsOf(id).ToList();
-                    int idx = owned.IndexOf(readyUpgrade.fromId);
-                    if (idx >= 0)
-                    {
-                        owned[idx] = readyUpgrade.toId;
-                        SetOwnedTalents(id, owned.ToArray());
-                        if (isHero) GainHeroTalentEffects(readyUpgrade.toId);
-                        string fromName = TalentTips.Name(readyUpgrade.fromId);
-                        string toName = TalentTips.Name(readyUpgrade.toId);
-                        string line = $"◆ 天賦進階！{SparName(id)}將【{fromName}】修至化境，進階為【{toName}】！";
-                        report?.Lines.Add(line);
-                        RecentInsights.Add(MakeInsight(id, "upgrade", readyUpgrade.toId, readyUpgrade.fromId, toName, readyUpgrade.quote, line));
-                        continue;
-                    }
+                    string name = TalentTips.Name(candidate.id);
+                    string text = $"◆ 歷練頓悟！【{name}】新悟待定，可至【天賦修行】抉擇。";
+                    report?.Lines.Add(text);
+                    RecentInsights.Add(MakeInsight(HeroId, "pending_replace", candidate.id, null, name, candidate.quote, text));
+                }
+            }
+
+            // Disciples still learn or upgrade automatically, up to their existing five owned slots.
+            foreach (var disciple in Disciples)
+            {
+                string id = disciple.id;
+                float monthly = MonthlyChance(id);
+                var owned = OwnedTalentsOf(id).ToList();
+                var upgrade = (cfg.upgrades ?? Array.Empty<TalentUpgradeRule>()).FirstOrDefault(u => MeetsUpgradeRule(id, u));
+                if (upgrade != null && UnityEngine.Random.value < XunChance(monthly + 0.10f))
+                {
+                    owned[owned.IndexOf(upgrade.fromId)] = upgrade.toId;
+                    SetOwnedTalents(id, owned.ToArray());
+                    string name = TalentTips.Name(upgrade.toId);
+                    string text = $"◆ 天賦進階！{SparName(id)}將【{TalentTips.Name(upgrade.fromId)}】進階為【{name}】！";
+                    report?.Lines.Add(text);
+                    RecentInsights.Add(MakeInsight(id, "upgrade", upgrade.toId, upgrade.fromId, name, upgrade.quote, text));
+                    continue;
                 }
 
-                // 2b. Try organic common talent enlightenment
                 var eligible = (cfg.commonLearn ?? Array.Empty<TalentLearnRule>()).Where(r => MeetsLearnRule(id, r)).ToArray();
-                if (eligible.Length == 0) continue;
-                if (UnityEngine.Random.value >= chance) continue;
-
+                if (eligible.Length == 0 || UnityEngine.Random.value >= XunChance(monthly)) continue;
                 var picked = eligible[UnityEngine.Random.Range(0, eligible.Length)];
-                var currentOwned = OwnedTalentsOf(id).ToList();
-                int cap = isHero ? cfg.heroMaxTalents : cfg.discipleMaxTalents;
-                string tName = TalentTips.Name(picked.talentId);
-
-                if (currentOwned.Count < cap)
-                {
-                    currentOwned.Add(picked.talentId);
-                    SetOwnedTalents(id, currentOwned.ToArray());
-                    string line = $"◆ 歷練頓悟！{SparName(id)}於本旬領悟通用天賦【{tName}】！";
-                    report?.Lines.Add(line);
-                    RecentInsights.Add(MakeInsight(id, "learn", picked.talentId, null, tName, picked.quote, line));
-                }
-                else if (isHero && string.IsNullOrEmpty(PendingHeroTalentId))
-                {
-                    SetPendingHeroTalent(picked.talentId);
-                    string line = $"◆ 靈光乍現！{Protagonist.name}領悟【{tName}】，因天賦已滿 8 格，可至主角頁【天賦修行】選擇「散功易悟」替換舊天賦。";
-                    report?.Lines.Add(line);
-                    RecentInsights.Add(MakeInsight(HeroId, "pending_replace", picked.talentId, null, tName, picked.quote, line));
-                }
+                if (owned.Count >= cfg.discipleMaxTalents) continue;
+                owned.Add(picked.talentId);
+                SetOwnedTalents(id, owned.ToArray());
+                string learned = TalentTips.Name(picked.talentId);
+                string summary = $"◆ 歷練頓悟！{SparName(id)}於本旬領悟通用天賦【{learned}】！";
+                report?.Lines.Add(summary);
+                RecentInsights.Add(MakeInsight(id, "learn", picked.talentId, null, learned, picked.quote, summary));
             }
         }
 
-        /// <summary>Rare/top-tier insight hook for secret realms, breakthroughs, and rare events (low chance, high wit/luk).</summary>
-        internal string TryRareInsight(string memberId, string source)
+        private (string id, string quote, int chance) DrawHeroInsight(TalentGrowthCatalog cfg)
         {
-            var cfg = TalentGrowth;
-            if (cfg?.rareInsight == null) return "";
-            int wit = AssignmentSystem.Attribute(this, memberId, "wit");
-            int luk = AssignmentSystem.Attribute(this, memberId, "luk");
-            int bestCombat = MemberSkillRank(memberId, "any_combat");
-
-            var candidates = cfg.rareInsight.Where(r =>
-                !HasTalent(memberId, r.talentId) && TalentRules.Compatible(r.talentId, TalentsOf(memberId)) &&
-                wit >= r.minWit && luk >= r.minLuk &&
-                (string.IsNullOrEmpty(r.minCombatRank) || bestCombat >= RankSystem.Index(r.minCombatRank))).ToArray();
-            if (candidates.Length == 0) return "";
-
-            var pick = candidates[UnityEngine.Random.Range(0, candidates.Length)];
-            if (UnityEngine.Random.Range(0, 100) >= pick.chancePct) return "";
-
-            var owned = OwnedTalentsOf(memberId).ToList();
-            bool isHero = memberId == HeroId;
-            int cap = isHero ? cfg.heroMaxTalents : cfg.discipleMaxTalents;
-            string tName = TalentTips.Name(pick.talentId);
-
-            if (owned.Count < cap)
+            var pending = PendingHeroTalents;
+            if (pending.Count(t => !IsMentorOffer(t)) >= MaxIndependentInsights) return default;
+            int combat = HeroCombatTier;
+            int wit = AssignmentSystem.Attribute(this, HeroId, "wit");
+            int luk = AssignmentSystem.Attribute(this, HeroId, "luk");
+            var common = (cfg.commonLearn ?? Array.Empty<TalentLearnRule>())
+                .Where(rule => MeetsLearnRule(HeroId, rule))
+                .Select(rule => (id: rule.talentId, quote: rule.quote, chance: 12));
+            var rare = (cfg.rareInsight ?? Array.Empty<TalentRareRule>())
+                .Where(rule => wit >= rule.minWit && luk >= rule.minLuk && combat >= RankSystem.Index(rule.minCombatRank)
+                    && HeroTalentUnlocked(TalentRules.Option(rule.talentId)) && CanOfferHeroTalent(rule.talentId))
+                .Select(rule => (id: rule.talentId, quote: rule.quote, chance: rule.chancePct));
+            int Weight(string id) => TalentRules.Option(id)?.rarity switch
             {
-                owned.Add(pick.talentId);
-                SetOwnedTalents(memberId, owned.ToArray());
-                return $"【機緣頓悟】{SparName(memberId)}於{source}中靈光大盛，竟領悟稀有天賦【{tName}】！";
-            }
-            if (isHero)
+                "legendary" => combat >= RankSystem.Index("S") ? 1 + (combat - RankSystem.Index("S")) * 2 : 0,
+                "rare" => combat >= RankSystem.Index("A") ? 3 : 0,
+                _ => 8
+            };
+            var candidates = common.Concat(rare).Where(c => !pending.Contains(c.id))
+                .Select(c => (candidate: c, weight: Weight(c.id))).Where(c => c.weight > 0).ToArray();
+            int roll = UnityEngine.Random.Range(0, candidates.Sum(c => c.weight));
+            foreach (var (candidate, weight) in candidates)
             {
-                SetPendingHeroTalent(pick.talentId);
-                return $"【機緣頓悟】{Protagonist.name}於{source}中觸及稀有天賦【{tName}】！可至主角頁【天賦修行】替換舊天賦。";
+                if (roll < weight) return candidate;
+                roll -= weight;
             }
-            return "";
+            return default;
+        }
+
+        internal string TryRareInsight(string memberId, string source, string sourceId = null)
+        {
+            if (memberId != HeroId || TalentGrowth == null) return "";
+            if (sourceId != null)
+                SetValue(ref Story.flags, $"tg_source_{sourceId}", 1, false);
+
+            if (sourceId == "mentor")
+            {
+                // The return is a unique story event. Its fixed choices share one offer.
+                bool offered = false;
+                foreach (string id in MentorCandidates)
+                    offered |= QueueHeroTalent(id, mentor: true);
+                return offered ? "【師門指點】可至【天賦修行】擇一領悟。" : "";
+            }
+
+            var pick = DrawHeroInsight(TalentGrowth);
+            if (pick.id == null || UnityEngine.Random.Range(0, 100) >= pick.chance || !QueueHeroTalent(pick.id))
+                return "";
+            return $"【機緣頓悟】於{source}觸及【{TalentTips.Name(pick.id)}】，可至【天賦修行】抉擇。";
         }
 
         internal string ProgressText(string memberId, string skillId, string minRank, string attrKey, int minAttr, string activity, int minCount)

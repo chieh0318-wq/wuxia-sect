@@ -8,120 +8,118 @@ namespace Wuxia
 {
     public sealed partial class SectUI
     {
-        /// <summary>
-        /// Koei Shinsei style 「天賦修行」 screen for the protagonist:
-        /// 1. Pending replacement ("散功易悟") when 8/8 full and a new talent was enlightened
-        /// 2. Owned talents (X/8) with live in-place upgrade chains & negative flaw cleansing
-        /// 3. Common talent growth roadmap showing logical conditions & live progress
-        /// </summary>
-        internal void ShowTalentGrowth(GameState state, Action back)
+        internal void ShowTalentGrowth(GameState state, Action back, string focusedOffer = null)
         {
             var cfg = GameState.TalentGrowth;
-            var owned = state.OwnedTalentsOf(GameState.HeroId);
-            string pending = state.PendingHeroTalentId;
-            string header = $"已握天賦 {owned.Length}／{cfg.heroMaxTalents} 格　｜　歷練達標後每旬有機率領悟通用天賦，同源天賦可原地進階（不佔新格），負面缺陷亦可克服洗除。";
+            var owned = state.OwnedTalentsOf(GameState.HeroId).Where(id => !TalentRules.Innate.Contains(id)).ToArray();
+            var pending = state.PendingHeroTalents;
+            string header = $"已握 {owned.Length}／{state.HeroTalentCap}　｜　{state.NextHeroTalentCap}";
             ShowCreation("主角・天賦修行", new[] { header }, new[] { ("返回主角", back) }, null);
 
-            // ── 1. Pending Replacement Banner (散功易悟) ──
-            if (!string.IsNullOrEmpty(pending))
+            void Refresh() => ShowTalentGrowth(state, back);
+            void Commit(Func<bool> change)
             {
-                var pOpt = TalentTips.Find(pending);
-                SectionBanner($"◆ 【靈光乍現・散功易悟】新悟天賦：{pOpt?.name ?? pending}", KoeiUiKit.CrimsonMid);
-                string pDesc = pOpt != null ? (pOpt.summary ?? pOpt.desc ?? "") : "";
-                GrowthCard($"新悟【{pOpt?.name ?? pending}】（{pDesc}）",
-                    "天賦已滿 8 格。可點選下方任一非傳說舊天賦將其替換，或選擇放棄此次新悟。",
-                    "放棄新悟", () =>
-                    {
-                        state.SetPendingHeroTalent(null);
-                        ShowTalentGrowth(state, back);
-                    }, accent: false);
+                if (change()) state.Save();
+                Refresh();
             }
 
-            // ── 2. Owned Talents + In-Place Upgrade + Flaw Cleansing ──
-            SectionBanner($"◆ 已握天賦（{owned.Length}／{cfg.heroMaxTalents}）", KoeiUiKit.IndigoDeep);
-            if (owned.Length == 0)
+            if (focusedOffer != null && pending.Contains(focusedOffer))
             {
-                GrowthCard("尚未持有創角或後天領悟之天賦", "多參與修練、督造、經商、外交與實戰，每旬皆有機會領悟通用天賦。", null, null);
+                string name = TalentTips.Name(focusedOffer);
+                SectionBanner($"◆ 新悟待定・{name}", KoeiUiKit.CrimsonMid);
+                bool canAccept = state.CanAcceptHeroTalent(focusedOffer);
+                string note = canAccept ? "" : state.HeroTalentCount >= state.HeroTalentCap
+                    ? "\n天賦格已滿，可先取代或散功。" : "\n目前無法放進空格，可查看相容的取代選項。";
+                GrowthCard("收下新悟", TalentDescription(focusedOffer) + note,
+                    canAccept ? "收下" : null,
+                    () => Commit(() => state.AcceptHeroTalent(focusedOffer)), accent: true);
+                foreach (string old in owned.Where(id => state.CanAcceptHeroTalent(focusedOffer, id)))
+                {
+                    string previous = TalentTips.Name(old);
+                    GrowthCard($"失去【{previous}】，取得【{name}】",
+                        $"失去：{TalentDescription(old, lastingOnly: true)}\n取得：{TalentDescription(focusedOffer)}",
+                        "確認替換", () => Commit(() => state.AcceptHeroTalent(focusedOffer, old)));
+                }
+                GrowthCard("保留新悟，稍後再選", "可先遺忘舊天賦，騰出空格後再收下。", "返回天賦", Refresh);
+                bool mentor = state.IsPendingMentorTalent(focusedOffer);
+                GrowthCard(mentor ? "放棄這個師門候選" : "放棄新悟",
+                    mentor ? "可回到候選清單選擇其他師門天賦。" : "日後符合條件仍有機會領悟。",
+                    "確認放棄", () =>
+                    {
+                        state.ResolveHeroTalentOffer(focusedOffer, !mentor);
+                        state.Save();
+                        Refresh();
+                    });
+                return;
             }
+
+            if (pending.Length > 0)
+            {
+                SectionBanner("◆ 新悟待定", KoeiUiKit.CrimsonMid);
+                foreach (string id in pending)
+                {
+                    bool mentor = state.IsPendingMentorTalent(id);
+                    GrowthCard($"【{TalentTips.Name(id)}】" + (mentor ? "・師門候選（擇一）" : ""),
+                        TalentDescription(id), "查看選擇", () => ShowTalentGrowth(state, back, id), accent: true);
+                }
+            }
+
+            SectionBanner($"◆ 已握 {owned.Length}／{state.HeroTalentCap}", KoeiUiKit.IndigoDeep);
             foreach (string tid in owned)
             {
                 var opt = TalentTips.Find(tid);
-                string tName = opt?.name ?? tid;
-                string rarity = opt != null ? TalentTips.Rarity(opt) : "常見";
-                string desc = opt != null ? (opt.summary ?? opt.desc ?? "") : "";
-                bool isLegendary = opt?.rarity == "legendary";
-                bool isNegative = (opt?.cost ?? 0) < 0;
-
-                var upg = (cfg.upgrades ?? Array.Empty<TalentUpgradeRule>()).FirstOrDefault(u => u.fromId == tid && !state.HasTalent(GameState.HeroId, u.toId));
-                var flaw = isNegative ? (cfg.cleanseNegative ?? Array.Empty<TalentCleanseRule>()).FirstOrDefault(c => c.flawId == tid) : null;
-
-                string sub = $"效果：{desc}";
-                string btnLabel = null;
-                Action btnRun = null;
-                bool accent = false;
-
-                if (flaw != null)
-                {
-                    bool ready = state.MeetsCleanseRule(flaw);
-                    string prog = state.ProgressText(GameState.HeroId, flaw.skillId, flaw.minRank, flaw.attrKey, flaw.minAttr, flaw.activity, flaw.minCount);
-                    sub += $"\n【洗除條件】{flaw.hint}" + (string.IsNullOrEmpty(prog) ? "" : $"（目前：{prog}）");
-                    if (ready)
-                    {
-                        btnLabel = "洗除缺陷";
-                        accent = true;
-                        var capturedFlaw = flaw;
-                        btnRun = () =>
-                        {
-                            if (!state.HeroCleanseTalent(capturedFlaw.flawId)) return;
-                            ShowActionReport("洗除舊疾", state.Protagonist.name, "掌門",
-                                PortraitService.IdOrDefault(state.Protagonist.portrait, state.Protagonist.lookId), state.Protagonist.gender,
-                                capturedFlaw.quote, $"負面天賦【{tName}】已徹底洗除。",
-                                new[] { $"移除負面天賦：【{tName}】" }, () => ShowTalentGrowth(state, back));
-                        };
-                    }
-                }
-                else if (upg != null)
+                string name = TalentTips.Name(tid);
+                string desc = TalentDescription(tid, lastingOnly: true);
+                var upg = (cfg.upgrades ?? Array.Empty<TalentUpgradeRule>())
+                    .FirstOrDefault(u => u.fromId == tid && !state.HasTalent(GameState.HeroId, u.toId));
+                if (upg != null)
                 {
                     bool ready = state.MeetsUpgradeRule(GameState.HeroId, upg);
-                    string toName = TalentTips.Name(upg.toId);
-                    string prog = state.ProgressText(GameState.HeroId, upg.skillId, upg.minRank, upg.attrKey, upg.minAttr, upg.activity, upg.minCount);
-                    sub += $"\n【原地進階 → {toName}】{upg.hint}" + (string.IsNullOrEmpty(prog) ? "" : $"（目前：{prog}）");
-                    if (ready)
-                    {
-                        btnLabel = $"進階為{toName}";
-                        accent = true;
-                        var capturedUpg = upg;
-                        btnRun = () =>
+                    string next = TalentTips.Name(upg.toId);
+                    string progress = state.ProgressText(GameState.HeroId, upg.heroSkillId ?? upg.skillId,
+                        upg.heroMinRank ?? upg.minRank, null, 0, null, 0);
+                    GrowthCard($"【{name}】→【{next}】", $"{progress}\n取得：{TalentDescription(upg.toId)}",
+                        ready ? "查看進階" : null, () =>
                         {
-                            if (!state.HeroUpgradeTalent(capturedUpg.fromId, capturedUpg.toId)) return;
-                            ShowActionReport("天賦進階", state.Protagonist.name, "掌門",
-                                PortraitService.IdOrDefault(state.Protagonist.portrait, state.Protagonist.lookId), state.Protagonist.gender,
-                                capturedUpg.quote, $"【{tName}】已原地進階為【{toName}】（不佔新格）。",
-                                new[] { $"天賦進階：【{tName}】→【{toName}】" }, () => ShowTalentGrowth(state, back));
-                        };
-                    }
+                            ShowCreation("確認天賦進階",
+                                new[] { $"失去【{name}】　{desc}", $"取得【{next}】　{TalentDescription(upg.toId)}" },
+                                new[] { ("暫不進階", (Action)Refresh), ("確認取代", () =>
+                                    Commit(() => state.HeroUpgradeTalent(tid, upg.toId))) }, null);
+                        }, accent: ready);
                 }
-
-                // If hero has a pending talent to swap in and this slot is replaceable (non-legendary)
-                if (btnRun == null && !string.IsNullOrEmpty(pending) && !isLegendary)
+                var flaw = (cfg.cleanseNegative ?? Array.Empty<TalentCleanseRule>()).FirstOrDefault(c => c.flawId == tid);
+                string detail = flaw != null ? $"{desc}\n洗除條件：{flaw.hint}" : desc;
+                bool canForget = state.CanForgetHeroTalent(tid);
+                GrowthCard($"【{name}】{(opt != null ? TalentTips.Rarity(opt) : "")}", detail,
+                    canForget ? (flaw != null ? "洗除缺陷" : "散功遺忘") : null, () =>
                 {
-                    string pName = TalentTips.Name(pending);
-                    btnLabel = $"替換為{pName}";
-                    accent = true;
-                    string capturedOld = tid;
-                    string capturedNew = pending;
-                    btnRun = () =>
-                    {
-                        if (!state.HeroReplaceTalent(capturedOld, capturedNew)) return;
-                        ShowActionReport("散功易悟", state.Protagonist.name, "掌門",
-                            PortraitService.IdOrDefault(state.Protagonist.portrait, state.Protagonist.lookId), state.Protagonist.gender,
-                            $"捨去舊法【{tName}】，以多年體悟融會貫通【{pName}】！",
-                            $"天賦替換完成：【{tName}】→【{pName}】。",
-                            new[] { $"替換舊天賦：【{tName}】→【{pName}】" }, () => ShowTalentGrowth(state, back));
-                    };
-                }
+                    ShowCreation("確認散功遺忘",
+                        new[] { $"移除【{name}】與持續效果，空出一格。", desc, "不消耗行動力或銀兩。創角限定傳說遺忘後無法再取得。" },
+                        new[] { ("保留天賦", (Action)Refresh), ("確認遺忘", () => Commit(() => state.HeroForgetTalent(tid))) }, null);
+                });
+            }
 
-                GrowthCard($"【{tName}】{rarity}天賦", sub, btnLabel, btnRun, accent);
+            SectionBanner("◆ 傳說天賦", KoeiUiKit.IndigoDeep);
+            foreach (var legend in TalentRules.All.Where(t => t.rarity == "legendary"))
+            {
+                string status = state.HasTalent(GameState.HeroId, legend.id) ? "已持有"
+                    : pending.Contains(legend.id) ? "新悟待定"
+                    : legend.legendClass == "creationOnly" ? "僅創角可選"
+                    : state.HeroTalentUnlocked(legend) ? "已達解鎖條件" : "尚未解鎖";
+                string unlock = legend.unlockHint ?? (legend.legendClass == "ongoing" ? "創角可選，總體戰力 S 起可由機緣領悟" : "創角限定");
+                GrowthCard($"【{legend.name}】{status}", $"{unlock}\n{TalentDescription(legend.id)}", null, null);
+            }
+
+            string TalentDescription(string id, bool lastingOnly = false)
+            {
+                var option = TalentTips.Find(id);
+                if (option == null) return "";
+                if (!string.IsNullOrEmpty(option.heroSummary)) return option.heroSummary;
+                if (option.modifiers?.Length > 0 && !string.IsNullOrEmpty(option.summary)) return option.summary;
+                var effects = option.effects ?? Array.Empty<GameEffect>();
+                string numbers = EffectText.Describe(lastingOnly ? effects.Where(GameState.IsLastingTalentEffect) : effects);
+                if (!string.IsNullOrEmpty(numbers)) return numbers;
+                return lastingOnly && effects.Length > 0 ? "既得的一次性收益會保留。" : option.summary ?? option.desc ?? "";
             }
 
             // ── 3. Common Talent Growth Roadmap ──
@@ -158,7 +156,7 @@ namespace Wuxia
             {
                 bool hasBtn = !string.IsNullOrEmpty(actionLabel) && actionRun != null;
                 int linesCount = detail.Count(c => c == '\n') + 1;
-                float h = linesCount >= 2 ? 108 : 82;
+                float h = 82 + (linesCount - 1) * 26;
                 var row = CreationRow("天賦條目", h);
                 var bg = row.gameObject.AddComponent<Image>();
                 bg.color = accent ? new Color(0.145f, 0.130f, 0.195f, 0.94f) : KoeiUiKit.IndigoButton;

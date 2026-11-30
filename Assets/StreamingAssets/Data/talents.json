@@ -1,5 +1,5 @@
 {
-  "budget": 30,
+  "budget": 25,
   "maxPicks": 8,
   "rerollFree": 0,
   "ceilingNote": "創角的潛力提升有限。秘笈、奇遇、秘境與師承可讓潛力更上一層。",
@@ -47,7 +47,7 @@
       "rarity": "common",
       "cost": 1,
       "weight": 10,
-      "exclusive": "",
+      "heroExclusive": "swift_feet",
       "modifiers": [
         {
           "key": "speed",
@@ -130,7 +130,7 @@
       "summary": "外派腳程＋0.5 格／旬",
       "category": "martial",
       "rarity": "rare",
-      "cost": 4,
+      "cost": 3,
       "weight": 10,
       "exclusive": "",
       "modifiers": [
@@ -144,35 +144,37 @@
       "id": "heavy_force",
       "name": "勢大力沉",
       "desc": "攻擊＋10%",
+      "heroSummary": "攻擊＋10%，戰鬥攻擊另 +8",
       "summary": "攻擊＋10%",
       "category": "martial",
       "rarity": "common",
       "cost": 3,
       "weight": 10,
-      "exclusive": "",
-      "modifiers": [
+      "modifiers": [{ "key": "attack", "value": 8, "heroOnly": true },
         {
           "key": "attackPct",
           "value": 10
         }
-      ]
+      ],
+      "heroExclusive": "brute_force"
     },
     {
       "id": "wind_speed",
       "name": "迅捷如風",
       "desc": "先手＋12%",
+      "heroSummary": "先手＋12%，戰鬥速度另 +4",
       "summary": "先手＋12%",
       "category": "martial",
       "rarity": "common",
       "cost": 2,
       "weight": 10,
-      "exclusive": "",
-      "modifiers": [
+      "modifiers": [{ "key": "speed", "value": 4, "heroOnly": true },
         {
           "key": "speedPct",
           "value": 12
         }
-      ]
+      ],
+      "heroExclusive": "swift_feet"
     },
     {
       "id": "needle_gap",
@@ -200,7 +202,7 @@
       "rarity": "common",
       "cost": 2,
       "weight": 10,
-      "exclusive": "",
+      "heroExclusive": "iron_shirt",
       "modifiers": [
         {
           "key": "defense",
@@ -217,7 +219,7 @@
       "rarity": "common",
       "cost": 2,
       "weight": 10,
-      "exclusive": "",
+      "heroExclusive": "brute_force",
       "modifiers": [
         {
           "key": "attack",
@@ -348,18 +350,19 @@
       "id": "diamond_body",
       "name": "金剛不壞",
       "desc": "受到的傷害 −20%",
+      "heroSummary": "受到的傷害 −20%，戰鬥防禦另 +7",
       "summary": "受到的傷害 −20%",
       "category": "martial",
       "rarity": "rare",
       "cost": 6,
       "weight": 10,
-      "exclusive": "",
-      "modifiers": [
+      "modifiers": [{ "key": "defense", "value": 7, "heroOnly": true },
         {
           "key": "reduction",
           "value": 20
         }
-      ]
+      ],
+      "heroExclusive": "iron_shirt"
     },
     {
       "id": "sure_promise",
@@ -599,7 +602,7 @@
       "effects": [
         {
           "key": "reputation",
-          "value": 5,
+          "value": 8,
           "ref": ""
         }
       ],
@@ -683,7 +686,8 @@
         }
       ],
       "weight": 9,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_sword"
     },
     {
       "id": "daoke",
@@ -704,7 +708,8 @@
         }
       ],
       "weight": 9,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_blade"
     },
     {
       "id": "quanjiao",
@@ -725,7 +730,8 @@
         }
       ],
       "weight": 9,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_fist"
     },
     {
       "id": "qiangbang",
@@ -746,7 +752,8 @@
         }
       ],
       "weight": 9,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_polearm"
     },
     {
       "id": "lieyan",
@@ -767,7 +774,8 @@
         }
       ],
       "weight": 9,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_hidden"
     },
     {
       "id": "tuna",
@@ -788,7 +796,8 @@
         }
       ],
       "weight": 9,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_neigong"
     },
     {
       "id": "qingling",
@@ -809,7 +818,8 @@
         }
       ],
       "weight": 9,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_qinggong"
     },
     {
       "id": "haoshi",
@@ -852,7 +862,7 @@
       "id": "lingtai",
       "name": "靈台清明",
       "rarity": "rare",
-      "cost": 7,
+      "cost": 6,
       "desc": "打坐時萬念俱寂，內息自行周天，連師父都說你是練內功的料。",
       "effects": [
         {
@@ -862,7 +872,7 @@
         },
         {
           "key": "studyPct",
-          "value": 20,
+          "value": 30,
           "ref": "neigong"
         },
         {
@@ -872,7 +882,8 @@
         }
       ],
       "weight": 6,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_neigong"
     },
     {
       "id": "tianxuan",
@@ -899,7 +910,7 @@
       "id": "wenji",
       "name": "聞雞起舞",
       "rarity": "rare",
-      "cost": 5,
+      "cost": 7,
       "desc": "雞鳴即起，夜半方歇。旁人一旬辦四件事，你辦得了五件。",
       "effects": [
         {
@@ -915,7 +926,7 @@
       "id": "qigu",
       "name": "奇骨天成",
       "rarity": "rare",
-      "cost": 4,
+      "cost": 5,
       "desc": "摸骨的老道說你骨相奇特，是塊練武的料，可惜生錯了年頭。（加在主修武學）",
       "effects": [
         {
@@ -962,12 +973,12 @@
       "effects": [
         {
           "key": "recruitPoolSize",
-          "value": 2,
+          "value": 1,
           "ref": ""
         },
         {
           "key": "recruitCostPct",
-          "value": -20,
+          "value": -25,
           "ref": ""
         }
       ],
@@ -1010,7 +1021,7 @@
         {
           "key": "studyPct",
           "ref": "sword",
-          "value": 15
+          "value": 30
         },
         {
           "key": "cap",
@@ -1019,7 +1030,8 @@
         }
       ],
       "weight": 4,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_sword"
     },
     {
       "id": "yaowang",
@@ -1072,7 +1084,7 @@
       "id": "zhuanjing",
       "name": "一門專精",
       "rarity": "rare",
-      "cost": 7,
+      "cost": 6,
       "desc": "十八般兵器你只練一樣，練到旁人看一眼便知是你。（加在主修武學）",
       "effects": [
         {
@@ -1099,7 +1111,7 @@
         {
           "key": "studyPct",
           "ref": "blade",
-          "value": 15
+          "value": 30
         },
         {
           "key": "cap",
@@ -1108,7 +1120,8 @@
         }
       ],
       "weight": 5,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_blade"
     },
     {
       "id": "tiezhang",
@@ -1120,7 +1133,7 @@
         {
           "key": "studyPct",
           "ref": "fist",
-          "value": 15
+          "value": 30
         },
         {
           "key": "cap",
@@ -1129,7 +1142,8 @@
         }
       ],
       "weight": 5,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_fist"
     },
     {
       "id": "bawang",
@@ -1141,7 +1155,7 @@
         {
           "key": "studyPct",
           "ref": "polearm",
-          "value": 15
+          "value": 30
         },
         {
           "key": "cap",
@@ -1150,7 +1164,8 @@
         }
       ],
       "weight": 5,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_polearm"
     },
     {
       "id": "feizhen",
@@ -1162,7 +1177,7 @@
         {
           "key": "studyPct",
           "ref": "hidden",
-          "value": 15
+          "value": 30
         },
         {
           "key": "cap",
@@ -1171,7 +1186,8 @@
         }
       ],
       "weight": 5,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_hidden"
     },
     {
       "id": "lingxu",
@@ -1183,7 +1199,7 @@
         {
           "key": "studyPct",
           "ref": "qinggong",
-          "value": 15
+          "value": 30
         },
         {
           "key": "cap",
@@ -1192,7 +1208,8 @@
         }
       ],
       "weight": 5,
-      "negative": false
+      "negative": false,
+      "heroExclusive": "p_qinggong"
     },
     {
       "id": "yixin",
@@ -1282,7 +1299,9 @@
       "id": "tianzong",
       "name": "天縱奇才",
       "rarity": "legendary",
-      "cost": 9,
+      "legendClass": "ongoing",
+      "unlockRank": "S",
+      "cost": 0,
       "desc": "百年難遇的武學奇才。別人十年才摸到的門檻，你三年就摸到了——但門檻還得自己跨。",
       "effects": [
         {
@@ -1311,7 +1330,9 @@
       "id": "wangzuo",
       "name": "王佐之才",
       "rarity": "legendary",
-      "cost": 8,
+      "legendClass": "ongoing",
+      "unlockRank": "S",
+      "cost": 0,
       "desc": "胸中自有丘壑，調度人事如臂使指。門中上下，無一人閒著，也無一人不服。",
       "effects": [
         {
@@ -1334,15 +1355,312 @@
       "negative": false
     },
     {
+      "id": "p_sword",
+      "name": "一劍照雪",
+      "desc": "劍法修習 +45%、劍法潛力 +1、命中 +12",
+      "summary": "劍法修習 +45%、劍法潛力 +1、命中 +12",
+      "rarity": "legendary",
+      "legendClass": "laterOnly",
+      "cost": 0,
+      "unlockRank": "SS",
+      "unlockSkill": "sword",
+      "unlockHint": "劍法 SS",
+      "effects": [
+        {
+          "key": "studyPct",
+          "value": 45,
+          "ref": "sword"
+        },
+        {
+          "key": "cap",
+          "value": 1,
+          "ref": "sword"
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "hit",
+          "value": 12
+        }
+      ],
+      "heroExclusive": "p_sword"
+    },
+    {
+      "id": "p_blade",
+      "name": "橫刀斷雨",
+      "desc": "刀法修習 +45%、刀法潛力 +1、攻擊 +10",
+      "summary": "刀法修習 +45%、刀法潛力 +1、攻擊 +10",
+      "rarity": "legendary",
+      "legendClass": "laterOnly",
+      "cost": 0,
+      "unlockRank": "SS",
+      "unlockSkill": "blade",
+      "unlockHint": "刀法 SS",
+      "effects": [
+        {
+          "key": "studyPct",
+          "value": 45,
+          "ref": "blade"
+        },
+        {
+          "key": "cap",
+          "value": 1,
+          "ref": "blade"
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "attack",
+          "value": 10
+        }
+      ],
+      "heroExclusive": "p_blade"
+    },
+    {
+      "id": "p_fist",
+      "name": "空山聽雷",
+      "desc": "拳掌修習 +45%、拳掌潛力 +1、普通攻擊加成 +12",
+      "summary": "拳掌修習 +45%、拳掌潛力 +1、普通攻擊加成 +12",
+      "rarity": "legendary",
+      "legendClass": "laterOnly",
+      "cost": 0,
+      "unlockRank": "S",
+      "unlockSkill": "fist",
+      "unlockHint": "拳掌 S",
+      "effects": [
+        {
+          "key": "studyPct",
+          "value": 45,
+          "ref": "fist"
+        },
+        {
+          "key": "cap",
+          "value": 1,
+          "ref": "fist"
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "basicAttack",
+          "value": 12
+        }
+      ],
+      "heroExclusive": "p_fist"
+    },
+    {
+      "id": "p_polearm",
+      "name": "雁門孤槍",
+      "desc": "槍棍修習 +45%、槍棍潛力 +1、攻擊 +10%",
+      "summary": "槍棍修習 +45%、槍棍潛力 +1、攻擊 +10%",
+      "rarity": "legendary",
+      "legendClass": "laterOnly",
+      "cost": 0,
+      "unlockRank": "S",
+      "unlockSkill": "polearm",
+      "unlockHint": "槍棍 S",
+      "effects": [
+        {
+          "key": "studyPct",
+          "value": 45,
+          "ref": "polearm"
+        },
+        {
+          "key": "cap",
+          "value": 1,
+          "ref": "polearm"
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "attackPct",
+          "value": 10
+        }
+      ],
+      "heroExclusive": "p_polearm"
+    },
+    {
+      "id": "p_hidden",
+      "name": "寒燈落星",
+      "desc": "暗器修習 +45%、暗器潛力 +1、會心 +12",
+      "summary": "暗器修習 +45%、暗器潛力 +1、會心 +12",
+      "rarity": "legendary",
+      "legendClass": "laterOnly",
+      "cost": 0,
+      "unlockRank": "S",
+      "unlockSkill": "hidden",
+      "unlockHint": "暗器 S",
+      "effects": [
+        {
+          "key": "studyPct",
+          "value": 45,
+          "ref": "hidden"
+        },
+        {
+          "key": "cap",
+          "value": 1,
+          "ref": "hidden"
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "crit",
+          "value": 12
+        }
+      ],
+      "heroExclusive": "p_hidden"
+    },
+    {
+      "id": "p_breath",
+      "name": "玄關抱月",
+      "desc": "內功修習 +45%、內功潛力 +1、內息 +3、真氣 +20%",
+      "summary": "內功修習 +45%、內功潛力 +1、內息 +3、真氣 +20%",
+      "rarity": "legendary",
+      "legendClass": "laterOnly",
+      "cost": 0,
+      "unlockRank": "S",
+      "unlockSkill": "neigong",
+      "unlockHint": "內功 S",
+      "effects": [
+        {
+          "key": "studyPct",
+          "value": 45,
+          "ref": "neigong"
+        },
+        {
+          "key": "cap",
+          "value": 1,
+          "ref": "neigong"
+        },
+        {
+          "key": "qi",
+          "value": 3,
+          "ref": ""
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "qiPct",
+          "value": 20
+        }
+      ],
+      "heroExclusive": "p_neigong"
+    },
+    {
+      "id": "p_step",
+      "name": "踏霧渡江",
+      "desc": "輕功修習 +45%、輕功潛力 +1、閃避 +12",
+      "summary": "輕功修習 +45%、輕功潛力 +1、閃避 +12",
+      "rarity": "legendary",
+      "legendClass": "laterOnly",
+      "cost": 0,
+      "unlockRank": "S",
+      "unlockSkill": "qinggong",
+      "unlockHint": "輕功 S",
+      "effects": [
+        {
+          "key": "studyPct",
+          "value": 45,
+          "ref": "qinggong"
+        },
+        {
+          "key": "cap",
+          "value": 1,
+          "ref": "qinggong"
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "dodge",
+          "value": 12
+        }
+      ],
+      "heroExclusive": "p_qinggong"
+    },
+    {
+      "id": "p_hermit",
+      "name": "石室藏春",
+      "desc": "生命 +40、防禦 +8",
+      "summary": "生命 +40、防禦 +8",
+      "rarity": "legendary",
+      "legendClass": "laterOnly",
+      "cost": 0,
+      "unlockRank": "S",
+      "unlockSkill": "",
+      "unlockHint": "總體戰力 S 且通關過江湖秘境",
+      "effects": [],
+      "modifiers": [
+        {
+          "key": "hp",
+          "value": 40
+        },
+        {
+          "key": "defense",
+          "value": 8
+        }
+      ],
+      "unlockSource": "realm"
+    },
+    {
+      "id": "p_teacher",
+      "name": "薪火入松",
+      "desc": "操練收益 +18%、教導收益 +18%",
+      "summary": "操練收益 +18%、教導收益 +18%",
+      "rarity": "legendary",
+      "legendClass": "laterOnly",
+      "cost": 0,
+      "unlockRank": "S",
+      "unlockSkill": "",
+      "unlockHint": "師父回山指點，或回山後總體戰力達 S",
+      "effects": [
+        {
+          "key": "trainBonusPct",
+          "value": 18,
+          "ref": ""
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "teaching",
+          "value": 18
+        }
+      ],
+      "unlockSource": "mentor"
+    },
+    {
+      "id": "p_wanderer",
+      "name": "孤舟問渡",
+      "desc": "外派腳程 +0.75 格／旬、速度 +5",
+      "summary": "外派腳程 +0.75 格／旬、速度 +5",
+      "rarity": "legendary",
+      "legendClass": "laterOnly",
+      "cost": 0,
+      "unlockRank": "SS",
+      "unlockSkill": "",
+      "unlockHint": "總體戰力 SS 且成功完成過巡山奇遇",
+      "effects": [],
+      "modifiers": [
+        {
+          "key": "march",
+          "value": 0.75
+        },
+        {
+          "key": "speed",
+          "value": 5
+        }
+      ],
+      "unlockSource": "road"
+    },
+    {
       "id": "fuke",
       "name": "富可敵國",
       "rarity": "legendary",
-      "cost": 8,
+      "legendClass": "creationOnly",
+      "cost": 0,
       "desc": "家中櫃坊遍布兩京，臨行前，母親往你包袱裡塞了一沓櫃坊憑帖。",
       "effects": [
         {
           "key": "silver",
-          "value": 300
+          "value": 150
         },
         {
           "key": "cha",

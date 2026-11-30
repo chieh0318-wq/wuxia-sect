@@ -52,7 +52,7 @@ namespace Wuxia
         private string currentCg;
         private int freeAttributes;
         private readonly int[] allocated = new int[AttributeSystem.Count];
-        private GameEffect[] talentEffects = Array.Empty<GameEffect>(), skillEffects = Array.Empty<GameEffect>();
+        private GameEffect[] skillEffects = Array.Empty<GameEffect>();
         private readonly Dictionary<string, int> legacyPicks = new();
         private LegacyItemDef legacyFocused;
 
@@ -117,9 +117,7 @@ namespace Wuxia
             RollTalents();
             if (fillTalents)
             {
-                // Every pick the cap allows and the whole budget spent (天賦點 0／30, as in the report): each slot takes
-                // the dearest compatible talent that still leaves 1 point for every slot after it, so the list mixes
-                // the long legendary names (王佐之才, 天選之人…) with the 1-point ones.
+                // Fill the capture's slots by taking the dearest compatible option that saves a point for each remaining slot.
                 var paid = offered.Where(option => option.cost > 0).OrderByDescending(option => option.cost)
                     .ThenByDescending(option => option.name.Length).ToList();
                 while (selected.Count < talents.maxPicks)
@@ -281,7 +279,7 @@ namespace Wuxia
 
         private void RollTalents()
         {
-            offered = (talents.talents ?? Array.Empty<CreationOption>()).Where(x => x != null && !TalentRules.Innate.Contains(x.id)).ToArray();
+            offered = (talents.talents ?? Array.Empty<CreationOption>()).Where(TalentRules.CreationTalent).ToArray();
         }
 
         private string talentFilter = "";
@@ -309,7 +307,8 @@ namespace Wuxia
                     ShowTalents(1f);
                 })
             };
-            ui.ShowCreation("天賦", Array.Empty<string>(), actions, CompleteTalents, CompleteTalents);
+            ui.ShowCreation("天賦", new[] { $"天賦點 {talents.budget}・最多 {talents.maxPicks} 格・創角傳說只可選一項（0 點）" },
+                actions, CompleteTalents, CompleteTalents);
             var sheet = Sheet(selected, ChosenSkills, "天賦");
             // v1126c PF: the picks live in the card's 已選天賦 drop-down (one row each, with 「×」 to drop it) instead of
             // a wrapping chip bar across the page.
@@ -337,7 +336,10 @@ namespace Wuxia
             ui.CreationTabs(new[] { "", "legendary", "rare", "common", "negative" }.Select(key =>
                 (key.Length == 0 ? "全部" : key == "negative" ? "負面補點" : RarityLabel(key), key == talentFilter,
                     (Action)(() => { talentFilter = key; ShowTalents(1f); }))));
-            var visible = offered.Where(option =>
+            var listedOptions = talentFilter == "legendary"
+                ? offered.Concat(TalentRules.All.Where(t => t.legendClass == "laterOnly"))
+                : offered;
+            var visible = listedOptions.Where(option =>
                     talentFilter.Length == 0
                     || (talentFilter == "negative" ? option.cost < 0 : option.rarity == talentFilter && option.cost >= 0))
                 .OrderBy(option => option.cost < 0 ? 3 : option.rarity == "legendary" ? 0 : option.rarity == "rare" ? 1 : 2)
@@ -388,9 +390,13 @@ namespace Wuxia
         private void ShowPick(CreationOption option, string group, int budget, int limit, Action redraw)
         {
             bool picked = selected.Contains(option);
-            bool available = picked ? Spent - option.cost <= budget : CanPick(option, budget, limit);
+            bool laterOnly = option.legendClass == "laterOnly";
+            bool available = !laterOnly && (picked ? Spent - option.cost <= budget : CanPick(option, budget, limit));
             string label = $"{option.name}　{group}";
-            ui.CreationChoice(label, option.desc, null, available ? () =>
+            string description = option.rarity == "legendary"
+                ? option.desc + (laterOnly ? $"｜創角不可選・{option.unlockHint}" : available || picked ? "｜創角可選" : "｜創角目前不可選")
+                : option.heroSummary ?? option.desc;
+            ui.CreationChoice(label, description, null, available ? () =>
             {
                 if (picked) selected.Remove(option);
                 else selected.Add(option);
@@ -518,7 +524,6 @@ namespace Wuxia
         private void CompleteTalents()
         {
             state.Protagonist.talents = SelectedIds;
-            talentEffects = selected.SelectMany(option => option.effects ?? Array.Empty<GameEffect>()).ToArray();
             Restore(skills.skills, state.Protagonist.skills);
             ShowSkills();
         }
@@ -674,7 +679,8 @@ namespace Wuxia
         {
             state.Protagonist.backgroundId = background?.id;
             state.ApplyEffects(background?.effects);
-            state.ApplyEffects(talentEffects);
+            foreach (string id in state.OwnedTalentsOf(GameState.HeroId))
+                state.ApplyCreationTalent(id);
             foreach (var art in (skills.skills ?? Array.Empty<CreationOption>())
                          .Where(option => option != null && state.Protagonist.skills.Contains(option.id)))
                 RankSystem.Learn(state.Protagonist.lines, art, creation: true);

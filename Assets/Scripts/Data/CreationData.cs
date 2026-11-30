@@ -4,14 +4,14 @@ using UnityEngine;
 
 namespace Wuxia
 {
-    [Serializable] public sealed class GameEffect { public string key, @ref; public float value; }
+    [Serializable] public sealed class GameEffect { public string key, @ref; public float value; public bool heroOnly; }
 
     [Serializable] public class CreationOption
     {
         public string id, name, desc, summary, image, rarity, category, grantsRank;
         public int cost, weight = 10, capBonus;
         public GameEffect[] effects, modifiers;
-        public string exclusive;
+        public string exclusive, heroExclusive, heroSummary, legendClass, unlockRank, unlockSkill, unlockSource, unlockHint;
     }
 
     [Serializable] public sealed class CharacterLook
@@ -58,7 +58,7 @@ namespace Wuxia
 
     [Serializable] internal sealed class TalentCatalog
     {
-        public int budget = 30, maxPicks = 8, rerollFree;
+        public int budget = 25, maxPicks = 8, rerollFree;
         /// <summary>Explains how to improve potential during creation and play.</summary>
         public string ceilingNote;
         public CreationOption[] talents;

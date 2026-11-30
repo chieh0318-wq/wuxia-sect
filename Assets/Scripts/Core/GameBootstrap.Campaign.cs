@@ -52,7 +52,7 @@ namespace Wuxia
                     var foe = GameState.FindFaction(raid.faction);
                     int month = (raid.due - 1) % 12 + 1;
                     lines.Add($"{foe.Label}從{state.WarNode(foe.seat)}出兵，預計{month}月抵達{state.WarNode(raid.target)}，兵力 {raid.troops}。");
-                    lines.Add($"守備加成 {raid.preparation}　援兵 {raid.aid}　{(raid.counter == "disrupted" ? "敵方斥候失聯" : "")}");
+                    lines.Add($"守備加成 {raid.preparation}　外援高手 {raid.aidName ?? "無"}　{(raid.counter == "disrupted" ? "敵方斥候失聯" : "")}");
                 }
                 else lines.Add(state.RaidReady ? "敵軍突然現身，守軍來不及選陣。" : "山道出現陌生人馬，敵軍來向與兵力未明。");
                 if (state.RaidReady) buttons.Add(("迎戰 ›", StartDefensiveCampaign));
@@ -61,7 +61,8 @@ namespace Wuxia
                     Add("遣細作", RaidOrder.Scout, 1);
                     Add("指派守將", RaidOrder.Garrison, 10);
                     Add("預先佈防", RaidOrder.Prepare, 1);
-                    Add("調請援兵", RaidOrder.Reinforce, 1);
+                    if (!raid.aidRequested && state.RaidAidOffer(raid) is string offer) lines.Add(offer);
+                    Add("號召高手", RaidOrder.Reinforce, 1);
                     Add("散布假消息", RaidOrder.Rumor, 1);
                     Add("刺殺敵探", RaidOrder.Intercept, 1);
                     Add("收買內線・銀兩 20", RaidOrder.Bribe, 1);

@@ -111,7 +111,7 @@ namespace Wuxia
                     bool won = captureCampaign.Won;
                     ClickCaptureCaption("收兵");
                     RequirePd2(!campaignOpen && state.HoldsNode(target.id) == won &&
-                        state.Reputation == fame + (won ? 6 : -2) &&
+                        state.Reputation == fame + (won ? state.ReputationEffect(GameState.CampaignWinReputation) : -2) &&
                         state.Silver == silver + (won ? 30 : 0) &&
                         state.Food == food + (won ? 20 : 0),
                         $"map settlement verified for {target.Label}; victory={won}; AP={ap}->{state.ActionPoints}");

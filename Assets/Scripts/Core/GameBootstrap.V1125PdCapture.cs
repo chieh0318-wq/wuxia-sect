@@ -51,7 +51,8 @@ namespace Wuxia
                 state.Story.sectRaid = new SectRaid
                 {
                     faction = "tubo", target = state.StartNode, due = state.MonthStamp + 1,
-                    troops = 810, detected = true, preparation = 9, aid = 350,
+                    troops = 810, detected = true, preparation = 9, aidRequested = true, aidFaction = "shaolin",
+                    aidName = "少林援師", aidRank = "A",
                     guards = new[] { GameState.HeroId, state.Disciples.First().id }
                 };
                 ShowRaidDesk();

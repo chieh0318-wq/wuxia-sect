@@ -137,11 +137,11 @@ namespace Wuxia
                                 if (portrait != null) MapUi.Portrait(tile, portrait, 3, 2, 23, 25);
                             }
                             string callSign = unit.Name.Split('　').Last();
-                            var unitLabel = MapUi.Text(tile, (unit.Commander ? "帥 " : "") + callSign,
+                            var unitLabel = MapUi.Text(tile, (unit.Commander ? "帥 " : unit.Guest ? "援 " : "") + callSign,
                                 26, 0, width - 34, 30, 17, Color.white, TextAnchor.MiddleCenter);
                             unitLabel.verticalOverflow = VerticalWrapMode.Truncate;
                             unitLabel.resizeTextMinSize = 14;
-                            MapUi.Text(tile, $"兵 {unit.Troops}　{SectCampaign.TroopNames[(int)unit.Kind]}",
+                            MapUi.Text(tile, unit.Guest ? "外援高手" : $"兵 {unit.Troops}　{SectCampaign.TroopNames[(int)unit.Kind]}",
                                 3, 50, width - 10, 23, 16, Color.white, TextAnchor.MiddleCenter);
                             int silhouettes = unit.Troops == 0 ? 0 : Mathf.Clamp(Mathf.CeilToInt(unit.Troops / 90f), 1, 12);
                             for (int j = 0; j < silhouettes; j++)
@@ -161,7 +161,7 @@ namespace Wuxia
                                 if (unit.Shield > 0)
                                     MapUi.Panel(tile, "護盾", 5, 43, (width - 14) * Mathf.Clamp01(unit.Shield / (float)Math.Max(1, unit.Capacity / 5)), 3, MapUi.Gold);
                             }
-                            if (allies && !fighting)
+                            if (allies && !fighting && !unit.Guest)
                             {
                                 var button = tile.gameObject.AddComponent<Button>();
                                 button.onClick.AddListener(() => { selected = Array.IndexOf(battle.Allies, unit); Draw(); });

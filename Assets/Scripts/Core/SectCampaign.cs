@@ -12,6 +12,7 @@ namespace Wuxia
     {
         internal string Id, Name;
         internal bool Rear, Commander;
+        internal bool Guest => Id?.StartsWith("raid_aid:", StringComparison.Ordinal) == true;
         internal int Troops, Capacity, Health, BaseHealth, Attack, Speed, Defense, Shield, Qi = 30;
         internal TroopKind Kind;
         internal string Portrait;
@@ -57,7 +58,7 @@ namespace Wuxia
         {
             Surprise = raid != null && !raid.detected;
             Prepared = Surprise ? 0 : raid?.preparation ?? 0;
-            Reserves = 100 + state.Disciples.Count * 45 + (state.Story.heldNodes?.Length ?? 0) * 80 + support + (raid?.aid ?? 0);
+            Reserves = 100 + state.Disciples.Count * 45 + (state.Story.heldNodes?.Length ?? 0) * 80 + support;
             var catalog = new BattleCatalog();
             var roster = BattleSetup.Create(state, new BattleRequest { expeditionParty = party, enemyCount = 1 }, catalog).party;
             Allies = roster.Select((fighter, i) =>
@@ -71,6 +72,7 @@ namespace Wuxia
                     BaseHealth = fighter.maxHp, Attack = fighter.Offense, Defense = fighter.defense /* v1126e #1: 外防／內防 averaged */, Speed = fighter.speed
                 };
             }).ToArray();
+            if (GameState.RaidAidUnit(raid) is WarUnit expert) Allies = Allies.Append(expert).ToArray();
             int divisions = Mathf.Clamp(1 + strength / 400, 1, 5);
             Enemies = Enumerable.Range(0, divisions).Select(i => new WarUnit
             {

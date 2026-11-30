@@ -32,7 +32,7 @@ namespace Wuxia
             File.WriteAllText(legacy, "{\"version\":1,\"year\":1,\"month\":2,\"silver\":200,\"food\":300,\"reputation\":7,\"buildings\":[],\"disciples\":[],\"story\":{\"sectRaid\":{\"faction\":\"funiu\",\"target\":\"xiaoshan\",\"aid\":350}}}");
             var state = GameState.LoadSave(data, legacy);
             Require(state != null && state.NeutralFame == 7 && state.GoodFame == 0 && state.EvilFame == 0, "legacy migration");
-            Require(state.Story.sectRaid != null && GameState.RaidAidUnit(state.Story.sectRaid) == null, "legacy numeric aid ignored");
+            Require(state.Story.sectRaid != null && state.RaidAidUnit(state.Story.sectRaid) == null, "legacy numeric aid ignored");
             int adjusted = state.ReputationEffect(50);
             state.GainReputation(50, ReputationKind.Good);
             state.GainReputation(50, ReputationKind.Evil);
@@ -60,16 +60,16 @@ namespace Wuxia
             fresh.Story.sectRaid = raid;
             Require(fresh.RaidBlock(RaidOrder.Reinforce) == null, "sworn ally available");
             var party = new[] { GameState.HeroId };
-            int reserves = new SectCampaign(fresh, party, foe, raid.troops, raid).Reserves;
+            var defenders = new SectCampaign(fresh, party, foe, raid).Allies.Select(u => u.Id).ToArray();
             float acceptance = fresh.RaidChance(RaidOrder.Reinforce, party[0]);
             SeedRaidRoll(acceptance, accept: true);
             string response = fresh.RunRaidOrder(RaidOrder.Reinforce, party);
             // v1129 S2C: a sworn sect sends up to three (掌門 or one 名宿 + 門人); the first named one is mirrored in aidName.
             Require(raid.aidFaction == shaolin.id && (shaolin.leader == raid.aidName || shaolin.notables.Any(n => n.name == raid.aidName)) &&
                 raid.helpers.Length == 3 && raid.helpers.Count(h => h.Named) == 1, "aid from existing expert: " + response);
-            var campaign = new SectCampaign(fresh, party, foe, raid.troops, raid);
-            Require(campaign.Reserves == reserves && campaign.Allies.Length == 1 + raid.helpers.Length &&
-                campaign.Allies.Skip(1).All(u => u.Guest && u.Capacity == 0 && u.Troops == 0), "aid enters battle with zero troops");
+            var campaign = new SectCampaign(fresh, party, foe, raid);
+            Require(campaign.Allies.Take(1).Select(u => u.Id).SequenceEqual(defenders) && campaign.Allies.Length == 1 + raid.helpers.Length &&
+                campaign.Allies.Skip(1).All(u => u.Guest && u.BaseHealth > 0 && !string.IsNullOrEmpty(u.Rank)), "named aid enters battle with real martial stats");
             campaign.Deploy();
             Require(campaign.Allies[1].Alive, "aid deploys alive");
             campaign.Advance(false);

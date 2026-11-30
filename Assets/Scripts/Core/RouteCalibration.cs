@@ -185,7 +185,7 @@ namespace Wuxia
             if (s.ExpansionBlock() == null && s.Silver >= 80 && s.ExpandSect(GameState.HeroId)) return true;
             foreach (string id in new[] { "council", "teahouse", "smithy", "steward_office", "hall", "workshop", "infirmary", "quarters", "master_pavilion" })
                 if (s.Silver >= 70 && Build(s, id, 40)) return true;
-            if (s.Disciples.Count < s.Beds && s.Silver >= 40 && s.Food >= 10 && s.TrySpendAp(1, "calib:recruit"))
+            if (s.Silver >= 40 && s.Food >= 10 && s.TrySpendAp(1, "calib:recruit"))
             {
                 s.Pay(new Cost { silver = s.Data.Start.recruitCost, food = 2 });
                 var template = s.Disciples.FirstOrDefault() ?? new DiscipleData();
@@ -277,8 +277,7 @@ namespace Wuxia
                 var party = new[] { GameState.HeroId }.Concat(s.Disciples.Where(d => d.injury < 3)
                     .OrderByDescending(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>()))).Take(4).Select(d => d.id)).ToArray();
                 if (s.Protagonist.injury >= 3 || !s.TrySpendAp(3, "calib:campaign")) return false;
-                int troops = Mathf.Clamp(f.disciples / 2, 200, 3200);
-                bool won = Fight(new SectCampaign(s, party, f, troops, support: s.CampaignSupport));
+                bool won = Fight(new SectCampaign(s, party, f));
                 if (won)
                 {
                     s.Story.heldNodes = (s.Story.heldNodes ?? Array.Empty<string>()).Append(node.id).ToArray();
@@ -320,7 +319,7 @@ namespace Wuxia
             var raid = s.Story.sectRaid;
             var foe = GameState.FindFaction(raid.faction);
             var guards = new[] { GameState.HeroId }.Concat(s.Disciples.Where(d => d.injury < 3).Take(4).Select(d => d.id)).ToArray();
-            bool won = foe != null && Fight(new SectCampaign(s, guards, foe, raid.troops, raid));
+            bool won = foe != null && Fight(new SectCampaign(s, guards, foe, raid));
             s.FinishRaid(won);
         }
     }

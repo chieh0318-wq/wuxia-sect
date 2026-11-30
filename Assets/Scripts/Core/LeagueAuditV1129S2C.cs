@@ -72,14 +72,14 @@ namespace Wuxia
             var s = new GameState(data);
             var ids = Near(s, 3);
             s.AuditForm(ids, GameState.HeroId);
-            var troops = ids.Select(id => s.AuditRealm(id).troops).ToArray();
+            var fighters = ids.SelectMany(id => s.FactionCombatRoster(GameState.FindFaction(id))).Select(p => p.id).ToArray();
             int fame = s.Reputation;
             Check(s.League.until == s.MonthStamp + 12, "league lasts at most 12 months (until = formed + 12)");
             s.League.until = s.MonthStamp; // the year is up
             var news = s.AuditLeagueMonth();
             Check(!s.League.Active && s.League.lastEnd == "time" && s.League.timedOut == 1, "12 months → league disbands");
             Check(s.League.shakenUntil <= s.MonthStamp && !ids.Any(s.LeagueShaken), "time-up is NOT 驚潰");
-            Check(ids.Select(id => s.AuditRealm(id).troops).SequenceEqual(troops) && s.Reputation == fame, "time-up: no troop loss, no fame");
+            Check(ids.SelectMany(id => s.FactionCombatRoster(GameState.FindFaction(id))).Select(p => p.id).SequenceEqual(fighters) && s.Reputation == fame, "time-up: rosters and fame unchanged");
             Check(news.Any(n => n.Contains("一年期滿") && n.Contains("散去")), "time-up story line reaches the monthly report");
             s.GainReputation(500, ReputationKind.Neutral);
             var t = new GameState(data);
@@ -250,7 +250,7 @@ namespace Wuxia
                 foeHelpers = helpers.Take(3).Select(h => new WarHelper { faction = "huayue", name = "敵" + h.name, rank = "B", role = "disciple" }).ToArray() };
             var foe = GameState.FindFaction("funiu");
             var roster = s.DefenseRoster(raid);
-            var campaign = new SectCampaign(s, roster, foe, raid.troops, raid);
+            var campaign = new SectCampaign(s, roster, foe, raid);
             campaign.Deploy();
             Check(campaign.Field(true).Length <= 4 && campaign.Allies.Length == roster.Length + 6, "門派戰役: everyone + 6 guests listed, only 4 of ours on the field");
             Check(campaign.Allies[0].Id == roster[0] && campaign.Enemies.Count(u => u.Guest) == 3, "commander first; league fighters stand with the attackers");
@@ -288,7 +288,7 @@ namespace Wuxia
             int before = s.GateWorks(raid);
             Check(s.AuditBuild("wall", 2) && s.AuditBuild("watchtower", 1), "test gate works placed");
             int after = s.GateWorks(raid);
-            var campaign = new SectCampaign(s, s.DefenseRoster(raid), GameState.FindFaction("funiu"), raid.troops, raid);
+            var campaign = new SectCampaign(s, s.DefenseRoster(raid), GameState.FindFaction("funiu"), raid);
             Check(after == before + 5 && campaign.Works == after && campaign.Surprise, "城牆 +2 / 哨塔 +1 always count, even on a surprise attack");
         }
 
@@ -308,7 +308,7 @@ namespace Wuxia
             var l = loaded.League;
             Check(l.Active && l.founders == ids.Length && l.until == l.formed + 12 && loaded.LeagueTargetsPlayer,
                 "old league: founders = members, 24-month deadline capped at 12, still aimed at the player");
-            Check(GameState.RaidAidUnits(loaded.Story.sectRaid).Length == 1 && GameState.RaidAidUnit(loaded.Story.sectRaid).Name == "道堅",
+            Check(loaded.RaidAidUnits(loaded.Story.sectRaid).Length == 1 && loaded.RaidAidUnit(loaded.Story.sectRaid).Name == "道堅",
                 "old single S2REP helper still fights");
             Check(loaded.Save(Path.Combine(directory, "after.json")), "re-saves");
         }
@@ -350,7 +350,7 @@ namespace Wuxia
             SeedFactionWorld();
             var realms = FactionWorld.realms.Where(r => Active(r) && LeagueEligible(FindFaction(r.id))).ToArray();
             var spare = FactionWorld.realms.Where(r => Active(r) && !LeagueEligible(FindFaction(r.id))).SelectMany(r => r.holdings).ToList();
-            var target = realms.OrderByDescending(r => r.holdings.Length).ThenByDescending(r => r.troops).FirstOrDefault();
+            var target = realms.OrderByDescending(r => r.holdings.Length).ThenByDescending(r => FactionRosterGrade(r.id)).FirstOrDefault();
             if (target == null) return null;
             foreach (string node in spare.Where(n => !target.holdings.Contains(n)))
             {

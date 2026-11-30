@@ -117,18 +117,19 @@ namespace Wuxia
             Check(hired > 0 && s.KeqingOf("sute").Length > 0, $"經濟勢力會雇客卿（共 {hired} 人）");
             Check(Orthodox.All(id => s.KeqingOf(id).Length == 0) && s.KeqingOf("yeyu").Length == 0, "名門與夜雨樓不雇客卿");
             var suteFaction = GameState.FindFaction("sute");
-            var campaign = new SectCampaign(s, new[] { GameState.HeroId }, suteFaction, 600);
+            var campaign = new SectCampaign(s, new[] { GameState.HeroId }, suteFaction);
             var kqUnits = campaign.Enemies.Where(u => u.Id?.StartsWith("keqing:") == true).ToArray();
-            Check(kqUnits.Length == s.KeqingOf("sute").Length && kqUnits.All(u => !string.IsNullOrEmpty(u.Name) && u.Attack > 0 && u.BaseHealth > 0 && u.Troops == 0),
-                $"客卿進入山門戰役（門派戰役）：{string.Join("、", kqUnits.Select(u => $"{u.Name} 血{u.BaseHealth} 攻{u.Attack} 防{u.Defense} 速{u.Speed}"))}；非兵力（兵 0）");
-            Check(campaign.Reserves == new SectCampaign(s, new[] { GameState.HeroId }, GameState.FindFaction("shaolin"), 600).Reserves,
-                "客卿不改變我方／敵方兵員數（不是 +N 兵力）");
+            Check(kqUnits.Length == s.KeqingOf("sute").Length && kqUnits.All(u => !string.IsNullOrEmpty(u.Name) && u.Attack > 0 && u.BaseHealth > 0 && !string.IsNullOrEmpty(u.Rank)),
+                $"客卿進入山門戰役（門派戰役）：{string.Join("、", kqUnits.Select(u => $"{u.Name} 血{u.BaseHealth} 攻{u.Attack} 防{u.Defense} 速{u.Speed}"))}；逐名列入出戰名冊");
+            Check(campaign.Allies.Length == 1 && campaign.Allies[0].Id == GameState.HeroId,
+                "客卿只加入受聘門派的出戰名冊");
             var req = new BattleRequest { encounter = BattleEncounter.Boss, ground = BattleGround.MountainGate, expeditionParty = new[] { GameState.HeroId },
-                enemyCount = 3, enemyLeadName = suteFaction.leader, enemyLeadPortrait = suteFaction.PortraitId, keqingFoes = s.KeqingFoes(suteFaction) };
+                enemyCount = 4, gateFaction = suteFaction, enemyLeadName = suteFaction.leader, enemyLeadPortrait = suteFaction.PortraitId, keqingFoes = s.KeqingFoes(suteFaction) };
             var (_, enemies) = BattleSetup.Create(s, req, new BattleCatalog());
             Check(enemies.Count(e => e.name.StartsWith("客卿・")) == Math.Min(3, s.KeqingOf("sute").Length),
                 $"攻打總舵的回合制戰鬥中客卿以具名高手出陣：{string.Join("、", enemies.Select(e => $"{e.name}(血{e.maxHp}/攻{e.attack})"))}");
-            md.AppendLine($"  - 粟特商團戰力（AI 對 AI）客卿加成 {s.KeqingPower("sute")}");
+            Check(s.MarchingPeople("sute").Count(p => p.id.StartsWith("keqing:")) == kqUnits.Length,
+                "粟特商團的 AI 派遣名冊也包含受聘客卿");
 
             // unpaid wages
             int beforeKq = s.KeqingOf("sute").Length;
@@ -172,7 +173,7 @@ namespace Wuxia
             md.AppendLine();
             md.AppendLine("年末數字為各種子中位數。銀=AI 銀庫，客=客卿人數。");
             md.AppendLine();
-            var header = "| 年 | " + string.Join(" | ", Houses.Select(id => GameState.FindFaction(id).Label + " 銀/客/兵")) + " | 名門名宿在世 | AI 資源點收入累計 | 雇/欠餉離/散 | 朝廷通牒 |";
+            var header = "| 年 | " + string.Join(" | ", Houses.Select(id => GameState.FindFaction(id).Label + " 銀/客")) + " | 名門名宿在世 | AI 資源點收入累計 | 雇/欠餉離/散 | 朝廷通牒 |";
             md.AppendLine(header);
             md.AppendLine("|" + string.Concat(Enumerable.Repeat("---|", 8)));
             var rows = new Dictionary<int, List<string[]>>();
@@ -212,7 +213,7 @@ namespace Wuxia
                     var cells = Houses.Select(id =>
                     {
                         var realm = FindRealm(sim, id);
-                        return realm?.holdings?.Length > 0 ? $"{realm.silver}/{sim.KeqingOf(id).Length}/{realm.troops}" : "滅";
+                        return realm?.holdings?.Length > 0 ? $"{realm.silver}/{sim.KeqingOf(id).Length}" : "滅";
                     }).Concat(new[] { $"{alive}/{Orthodox.Length}", w.aiResourceSilver.ToString(), $"{w.keqingHired}/{w.keqingLeftUnpaid}/{w.keqingScattered}" }).ToArray();
                     if (!rows.TryGetValue(year, out var list)) rows[year] = list = new List<string[]>();
                     list.Add(cells);
@@ -234,7 +235,7 @@ namespace Wuxia
             {
                 string Med(int col) => MedianCell(y3.Select(v => v[col]));
                 bool Kept(int col) => Med(col) == "滅" || int.Parse(Med(col).Split('/')[0]) > 9000;
-                Check(Kept(0) && Kept(1), $"第 3 年經濟勢力銀庫仍留得住（粟特 {Med(0)}、鹽幫 {Med(1)}；銀/客/兵）");
+                Check(Kept(0) && Kept(1), $"第 3 年經濟勢力銀庫仍留得住（粟特 {Med(0)}、鹽幫 {Med(1)}；銀/客）");
             }
             Check(courtUltimatums == 0, $"朝廷不送最後通牒（{courtUltimatums}）");
             Check(foreignAid == 0, $"不再出現外邦「輸糧借兵」（{foreignAid}）");

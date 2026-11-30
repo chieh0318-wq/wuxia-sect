@@ -130,7 +130,9 @@ namespace Wuxia
                     $"{SourceName(src)} {(runs.Count == 0 ? 0 : runs.Average(run => run.repBySource[src])):0}")));
                 md.AppendLine();
                 SandboxSection(md, runs, years, style == "conqueror");
-                md.AppendLine($"S5 攻山：勝 {runs.Sum(r => r.assaultWins)}／敗 {runs.Sum(r => r.assaults - r.assaultWins)}；"
+                md.AppendLine($"攻山：勝 {runs.Sum(r => r.assaultWins)}／敗 {runs.Sum(r => r.assaults - r.assaultWins)}；"
+                    + $"守城／來犯：勝 {runs.Sum(r => r.defWin)}／敗 {runs.Sum(r => r.defLoss)}；"
+                    + $"AI 宣戰 {runs.Sum(r => r.months.LastOrDefault()?.aiWars ?? 0)} 次、易主 {runs.Sum(r => r.months.LastOrDefault()?.aiWins ?? 0)} 次；"
                     + $"秘境年度試戰：勝 {runs.Sum(r => r.realmWins)}／敗 {runs.Sum(r => r.realmLosses)}。");
                 md.AppendLine();
                 foreach (var run in runs) md.AppendLine("- " + string.Join("；", run.personalGrowth));
@@ -304,8 +306,8 @@ namespace Wuxia
                 if (yearEnd > 0) ProbeRealm(s, initialFighters, realmFighters, yearEnd);
                 if (new[] { 1, 3, 5, 8, 10, 15 }.Contains(yearEnd))
                     current.realmSnapshots.Add($"第 {yearEnd} 年：" + string.Join("；", living.OrderByDescending(e => e.realm.holdings.Length)
-                        .ThenByDescending(e => e.realm.troops).Take(6).Select(e =>
-                        $"{e.faction.Label} 據點{e.realm.holdings.Length}・兵{e.realm.troops}・武{e.realm.martial}・防{e.realm.defenses}・態度{s.Attitude(e.faction)}{(s.InLeague(e.realm.id) ? "・盟" : "")}")));
+                        .ThenByDescending(e => s.FactionRosterGrade(e.realm.id)).Take(6).Select(e =>
+                        $"{e.faction.Label} 據點{e.realm.holdings.Length}・武{e.realm.martial}・防{e.realm.defenses}・態度{s.Attitude(e.faction)}{(s.InLeague(e.realm.id) ? "・盟" : "")}")));
                 samples.Add(new Sample
                 {
                     silver = s.Silver, food = s.Food, reputation = s.Reputation, members = s.Disciples.Count + 1,
@@ -380,11 +382,22 @@ namespace Wuxia
 
         private static ActionData Action(GameState s, string id) => s.Data.Actions.FirstOrDefault(a => a.id == id);
 
+        private static string AvailableWorker(GameState state, string action, int apCost) =>
+            new[] { GameState.HeroId }.Concat(state.Disciples.Select(d => d.id))
+                .FirstOrDefault(id => AssignmentSystem.Block(state, id, action, apCost) == null);
+
+        private static bool SpendWork(GameState state, string worker, string action, int apCost)
+        {
+            return worker != null && state.ActionPoints >= apCost &&
+                AssignmentSystem.Commit(state, new[] { worker }, action, apCost, recordWork: false) &&
+                state.TrySpendAp(apCost, "sim:" + action);
+        }
+
         /// <summary>督促操練 exactly as GameBootstrap runs it: pay the action cost and AP, TrainMartial, reputation × quality.</summary>
         private static bool Train(GameState s)
         {
             var action = Action(s, "train");
-            if (action == null || !s.CanPay(action.cost) || !s.TrySpendAp(action.apCost, "sim:train")) return false;
+            if (action == null || !s.CanPay(action.cost) || !SpendWork(s, GameState.HeroId, "train", action.apCost)) return false;
             s.Pay(action.cost);
             float quality = AssignmentSystem.Predict(s, "train", GameState.HeroId).Quality;
             var line = s.CurrentStudyLine(GameState.HeroId);
@@ -400,8 +413,9 @@ namespace Wuxia
         {
             var action = Action(s, "commerce");
             int ap = action?.apCost ?? 1;
-            if (!s.TrySpendAp(ap, "sim:commerce")) return;
-            float quality = AssignmentSystem.Predict(s, "commerce", GameState.HeroId).Quality;
+            string worker = AvailableWorker(s, "commerce", ap);
+            if (!SpendWork(s, worker, "commerce", ap)) return;
+            float quality = AssignmentSystem.Predict(s, "commerce", worker).Quality;
             if (action != null) s.Apply(s.ActionYield(action, quality, true)); // v1129 X: per-旬 carry
         }
 
@@ -434,7 +448,7 @@ namespace Wuxia
             if (s.ExpansionBlock() == null && s.Silver >= 80 && s.ExpandSect(GameState.HeroId)) return true;
             foreach (string id in new[] { "library", "council", "teahouse", "smithy", "steward_office", "hall", "workshop", "infirmary", "quarters", "master_pavilion" })
                 if (s.Silver >= 70 && Build(s, id, 40)) return true;
-            if (s.Disciples.Count < s.Beds && s.Silver >= 40 && s.Food >= 10 && s.TrySpendAp(1, "sim:recruit"))
+            if (s.Silver >= 40 && s.Food >= 10 && SpendWork(s, AvailableWorker(s, "recruit", 1), "recruit", 1))
             {
                 s.Pay(new Cost { silver = s.Data.Start.recruitCost, food = 2 });
                 var template = s.Disciples.FirstOrDefault() ?? new DiscipleData();
@@ -458,7 +472,8 @@ namespace Wuxia
             if (plot < 0) return false;
             int silver = s.BuildSilver(building.cost.silver);
             var action = Action(s, "build");
-            if (s.Silver < silver + reserve || !s.TrySpendAp(action?.apCost ?? 1, "sim:build")) return false;
+            int ap = action?.apCost ?? 1;
+            if (s.Silver < silver + reserve || !SpendWork(s, AvailableWorker(s, "build", ap), "build", ap)) return false;
             s.Pay(new Cost { silver = silver, food = building.cost.food });
             s.Buildings[plot] = building;
             return true;
@@ -566,9 +581,11 @@ namespace Wuxia
                     carryDays %= 10;
                     return true;
                 }
-                if (!s.TrySpendAp(2, "sim:campaign")) { Why("attackAp"); return false; }
-                var party = new[] { GameState.HeroId }.Concat(s.Disciples.Where(d => d.injury < 3)
-                    .OrderByDescending(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>()))).Take(5).Select(d => d.id)).ToArray();
+                if (s.ActionPoints < 2) { Why("attackAp"); return false; }
+                var party = new[] { GameState.HeroId }.Concat(s.Disciples
+                    .OrderByDescending(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>()))).Select(d => d.id))
+                    .Where(id => AssignmentSystem.Block(s, id) == null).Take(6).ToArray();
+                if (!AssignmentSystem.Commit(s, party, "combat", 2) || !s.TrySpendAp(2, "sim:campaign")) return false;
                 float diff = s.AssaultDifficulty(f);
                 var request = s.AssaultBattleRequest(f, party);
                 var (team, foes) = BattleSetup.Create(s, request, Catalog);
@@ -659,7 +676,7 @@ namespace Wuxia
             var foe = GameState.FindFaction(raid.faction);
             var guards = s.DefenseRoster(raid); // v1129 S2C 守方全員上場 (same as the game)
             if (guards.Length == 0) { current.defLoss++; s.FinishRaid(false); return; }
-            bool won = foe != null && Fight(new SectCampaign(s, guards, foe, raid.troops, raid));
+            bool won = foe != null && Fight(new SectCampaign(s, guards, foe, raid));
             if (won) current.defWin++; else current.defLoss++;
             s.FinishRaid(won);
         }

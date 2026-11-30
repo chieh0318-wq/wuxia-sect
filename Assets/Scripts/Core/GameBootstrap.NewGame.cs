@@ -491,6 +491,7 @@ namespace Wuxia
             var sheet = new CreationSheet
             {
                 name = hero.name, title = UiKit.HeroTitle(hero) == hero.name ? "" : UiKit.HeroTitle(hero), portrait = hero.portrait ?? hero.lookId, gender = hero.gender,
+                standee = CharacterFactory.HeroOriginStandee(hero.gender, hero.lookId ?? hero.portrait, background?.id, hero.title),
                 background = background?.name, attrs = attrs, lines = lines,
                 skillIds = skillIdArr, skillLevels = SkillMastery.InitCreationLevels(skillIdArr),
                 studyTalentMul = studyMul, studyTalentNote = studyNote,

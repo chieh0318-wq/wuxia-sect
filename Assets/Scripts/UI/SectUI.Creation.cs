@@ -10,6 +10,7 @@ namespace Wuxia
     internal sealed class CreationSheet
     {
         public string name, title, portrait, gender, background, picksHeading;
+        public Texture2D standee;
         public int[] attrs;
         public SkillLine[] lines;
         public string[] skillIds;
@@ -129,7 +130,7 @@ namespace Wuxia
             card.localScale = new Vector3(fit, fit, 1);
 
             var frame = Rect("肖像", card);
-            Anchor(frame, Vector2.up, Vector2.up, new(18, -152), new(126, -16));
+            Anchor(frame, Vector2.up, Vector2.up, new(16, -152), new(110, -16));
             frame.gameObject.AddComponent<Image>().color = new Color(.12f, .09f, .07f);
             var face = Rect("Face", frame);
             Fill(face, 3);
@@ -137,13 +138,33 @@ namespace Wuxia
             var raw = AddImage(face, texture);
             if (texture != null)
             {
-                float crop = 102f * texture.height / (130f * texture.width);
+                float crop = 88f * texture.height / (130f * texture.width);
                 raw.uvRect = crop <= 1 ? new Rect((1 - crop) / 2, 0, crop, 1) : new Rect(0, (1 - 1 / crop) / 2, 1, 1 / crop);
             }
-            CardLabel(sheet.name ?? "", 30, CardText, 140, -16, -14, -54).font = UiKit.Font("Names", font, sheet.name ?? "");
-            CardLabel(sheet.title ?? "", 21, CardGold, 140, -58, -14, -86);
-            CardLabel(string.IsNullOrEmpty(sheet.background) ? "出身未定" : "出身　" + sheet.background, 19, CardMuted,
-                140, -90, -14, -150, TextAnchor.UpperLeft);
+            bool hasStandee = sheet.standee != null;
+            int rightEdge = hasStandee ? -108 : -14;
+            CardLabel(sheet.name ?? "", 28, CardText, 120, -16, rightEdge, -54).font = UiKit.Font("Names", font, sheet.name ?? "");
+            CardLabel(sheet.title ?? "", 20, CardGold, 120, -56, rightEdge, -84);
+            CardLabel(string.IsNullOrEmpty(sheet.background) ? "出身未定" : "出身　" + sheet.background, 18, CardMuted,
+                120, -86, rightEdge, -150, TextAnchor.UpperLeft);
+
+            if (hasStandee)
+            {
+                var modelBox = Rect("場上3D造型", card);
+                Anchor(modelBox, Vector2.one, Vector2.one, new(-102, -152), new(-14, -16));
+                var modelBg = modelBox.gameObject.AddComponent<Image>();
+                modelBg.color = new Color(0.08f, 0.10f, 0.14f, 0.92f);
+                KoeiUiKit.AddKoeiCorners(modelBox, 8, 1.3f, KoeiUiKit.GoldAntique);
+                var modelArt = Rect("立牌造型", modelBox);
+                Anchor(modelArt, Vector2.zero, Vector2.one, new(4, 18), new(-4, -4));
+                var stImg = AddImage(modelArt, sheet.standee);
+                var fitter = modelArt.gameObject.AddComponent<AspectRatioFitter>();
+                fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                fitter.aspectRatio = sheet.standee.width / (float)Mathf.Max(1, sheet.standee.height);
+                var cap = Label(modelBox, "場上造型", 13, TextAnchor.MiddleCenter);
+                cap.color = KoeiUiKit.GoldBright;
+                Anchor(cap.rectTransform, Vector2.zero, Vector2.right, new(2, 2), new(-2, 18));
+            }
 
             float y = -166;
             foreach (var (label, left, total) in sheet.budgets)

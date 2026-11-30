@@ -237,7 +237,8 @@ namespace Wuxia
             float upkeep = building.upkeep;
             int age = ConstructionMonth - (record?.builtMonth ?? 1) + 1;
             int service = age > 0 && age % ServiceInterval == 0 ? Mathf.RoundToInt(upkeep) : 0;
-            float extraRep = building.id == "library" ? Mathf.Max(0, BuildingLevel("library") - 1) * 3f : 0f;
+            float extraRep = building.id == "library" ? Mathf.Max(0, BuildingLevel("library") - 1) * 3f
+                : (building.id == "hall" && BuildingLevel("hall") >= 2 ? 1f : 0f);
             return (building.income.silver * output, building.income.food * output,
                 building.income.reputation * output + extraRep,
                 building.income.materials * output, upkeep, service);

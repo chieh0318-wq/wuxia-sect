@@ -700,16 +700,15 @@ namespace Wuxia
 
             choosingBuilding = true;
             buildAction = action;
-            bool CanPickNow(BuildingData b) => state.IsAvailable(b) && (tutorial?.CanFund("build_any") == true || state.CanPay(BuildTotal(b)));
+            bool CanPickNow(BuildingData b) => state.IsAvailable(b) && state.CanPay(BuildTotal(b));
             // M6 / v1129: pre-select only a building that is both available AND currently affordable.
             buildChoice = state.Data.Buildings.FirstOrDefault(building => building.name == tutorial?.RecommendedBuilding && CanPickNow(building))
                 ?? state.Data.Buildings.FirstOrDefault(CanPickNow);
             ui.CloseBuilding();
             ui.CloseDialogue();
-            string aid = TutorialBuildAid();
             world.HighlightPlots(buildChoice != null);
             ShowBuildMenu();
-            ui.Message(aid + (buildChoice == null ? "目前銀兩或材料不足，尚無可直接興建的屋舍。" : $"已選【{buildChoice.name}】，點擊金框空地動工"));
+            ui.Message(buildChoice == null ? "目前銀兩或材料不足，尚無可直接興建的屋舍。" : $"已選【{buildChoice.name}】，點擊金框空地動工");
         }
 
         private Cost BuildTotal(BuildingData building) => new Cost
@@ -739,7 +738,7 @@ namespace Wuxia
                 string kind = building.resource ? "資源" : "特殊";
                 string plot = $"{kind}・占地 {GameState.Footprint(building)}・{building.size[0]:0.#} × {building.size[2]:0.#} 丈";
                 bool available = state.IsAvailable(building);
-                bool canAfford = tutorial?.CanFund("build_any") == true || state.CanPay(total);
+                bool canAfford = state.CanPay(total);
                 bool selectable = available && canAfford;
                 string reason = !available
                     ? (building.scale > state.SectScale ? $"　【須{GameState.Scales[building.scale].name}】"
@@ -752,39 +751,16 @@ namespace Wuxia
                 options.Add(($"{(picked && selectable ? "【已選】" : "")}{building.name}\n{cost}", $"{plot}{reason}\n{building.summary ?? building.description}", selectable ? (System.Action)(() =>
                 {
                     buildChoice = building;
-                    string aid = TutorialBuildAid();
                     world.HighlightPlots(true);
                     ShowBuildMenu();
-                    ui.Message($"{aid}已選【{building.name}】，點擊金框空地動工");
+                    ui.Message($"已選【{building.name}】，點擊金框空地動工");
                 }) : null, picked && selectable));
             }
             ui.ShowCommands("建造", options);
             ui.MarkBlueprint(tutorial?.RecommendedBuilding); // v1126c PC3 #11
         }
 
-        /// <summary>
-        /// Tutorial softlock guard: while 「擴建院落」 (build_any) is pending, top AP up to the build cost and silver /
-        /// food / materials up to the chosen building's price.
-        /// </summary>
-        private string TutorialBuildAid()
-        {
-            if (tutorial?.CanFund("build_any") != true || buildAction == null)
-                return "";
-            int ap = Mathf.Max(0, buildAction.apCost - state.ActionPoints);
-            var total = buildChoice == null ? new Cost() : BuildTotal(buildChoice);
-            var grant = new Yield
-            {
-                silver = Mathf.Max(0, total.silver - state.Silver),
-                food = Mathf.Max(0, total.food - state.Food),
-                materials = Mathf.Max(0, total.materials - state.Materials)
-            };
-            if (ap == 0 && grant.silver == 0 && grant.food == 0 && grant.materials == 0)
-                return "";
-            state.GrantAp(ap);
-            state.Apply(grant);
-            ui.Refresh(state);
-            return "【引導補助】門派撥付開山營造銀兩與行動力　";
-        }
+        private string TutorialBuildAid() => "";
 
         private void PlaceBuilding(int index)
         {

@@ -135,12 +135,12 @@
       "income": {
         "silver": 0,
         "food": 0,
-        "reputation": 3
+        "reputation": 1
       },
       "unique": true,
       "startBuilt": false,
       "actions": [],
-      "summary": "每旬穩定提升門派聲望（月 +3），僅佔 1 格之聲望建築",
+      "summary": "每月底提升門派聲望 +1（升級後增為 +2），僅佔 1 格之聲望建築",
       "footprint": 1,
       "scale": 0
     },

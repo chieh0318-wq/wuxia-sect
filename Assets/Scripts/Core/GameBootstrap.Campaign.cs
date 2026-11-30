@@ -58,7 +58,8 @@ namespace Wuxia
                     int month = (raid.due - 1) % 12 + 1;
                     lines.Add($"{foe.Label}從{state.WarNode(foe.seat)}派人來犯，預計{month}月抵達{state.WarNode(raid.target)}。");
                     lines.Add($"守備加成 {raid.preparation}（城牆哨塔 +{state.GateWorks(raid)}）　{(raid.counter == "disrupted" ? "敵方斥候失聯" : "")}");
-                    lines.Add("來犯名冊\n" + state.RaidRosterText(raid));
+                    lines.Add("來犯名冊");
+                    lines.AddRange(state.RaidRosterText(raid).Split('\n'));
                     var lent = state.RaidAidUnits(raid);
                     lines.Add(lent.Length == 0 ? "助陣　無" : $"助陣　{string.Join("、", lent.Select(u => u.Name))}");
                     if (raid.foeHelpers is { Length: > 0 })
@@ -248,7 +249,7 @@ namespace Wuxia
             void ChooseAssaultAid(string[] party)
             {
                 var invited = new List<WarHelper>();
-                var lines = new List<string> { AssaultRanks(foe), PartyRanks(party) };
+                var lines = AssaultRanks(foe).Split('\n').Append(PartyRanks(party)).ToList();
                 var allied = state.LeagueAssaultHelpers(foe);
                 var guarding = state.DefenderLeagueHelpers(foe);
                 var options = state.AssaultAidOptions(node.id, foe);

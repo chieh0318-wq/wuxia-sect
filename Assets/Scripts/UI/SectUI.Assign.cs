@@ -29,9 +29,11 @@ namespace Wuxia
                     onConfirm(picked.ToArray());
                 }));
                 string lead = picked.FirstOrDefault() ?? GameState.HeroId;
-                ShowCreation(title, new[] { limit == 1 ? "挑選一位執行此事。"
-                    : actionId == "campaign" ? $"可派 1～{limit} 位將領，首選者為主將。"
-                    : $"可派 1～{limit} 人。首選者領隊，戰鬥與途中判定使用此次隊伍。", preview?.Invoke(lead) }, buttons, null);
+                string prompt = limit == 1 ? "挑選一位執行此事。"
+                    : actionId == "campaign" ? $"可派 1～{limit} 人，首選者為主將。"
+                    : $"可派 1～{limit} 人。首選者領隊，戰鬥與途中判定使用此次隊伍。";
+                var previewLines = preview?.Invoke(lead)?.Split('\n') ?? Array.Empty<string>();
+                ShowCreation(title, new[] { prompt }.Concat(previewLines), buttons, null);
                 var ids = new[] { GameState.HeroId }.Concat(state.Disciples.Where(member => member != null).Select(member => member.id)).ToArray();
                 float width = PickerWidth();
                 AssignmentOutcomeTable(state, actionId, lead, outcomes?.Invoke(lead));

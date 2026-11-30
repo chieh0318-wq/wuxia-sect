@@ -46,6 +46,13 @@ namespace Wuxia
             state.Protagonist.talents = new[] { "double_duty" };
             Check(AssignmentSystem.Limit(state, hero) == 2, "兼程 applies to the hero");
 
+            int fill = Math.Max(0, beds - AssignmentSystem.RankedCount(state));
+            for (int i = 0; i < fill; i++)
+            {
+                string id = "s7_audit_" + i;
+                AssignmentSystem.StartAsNovice(state, id);
+                state.Story.assignments.Single(r => r.id == id).rank = 2;
+            }
             AssignmentSystem.Credit(state, novice.id, 12);
             Check(AssignmentSystem.PromotionBlock(state, novice.id) == "外門以上床位已滿",
                 "first ranked promotion requires an outer-or-higher bed");

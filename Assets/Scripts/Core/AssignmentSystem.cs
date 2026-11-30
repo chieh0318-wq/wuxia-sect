@@ -24,11 +24,13 @@ namespace Wuxia
 
         internal static readonly Rank[] Ladder =
         {
+            // v1129 X: contribution is credited per assignment and charges refill every 旬 (3× a month), so the
+            // promotion thresholds are ×3 (was 0/4/12/24/42) to keep the monthly-era promotion pace.
             new("雜役", 0, 1, 0, 100),
-            new("外門", 4, 1, 0, 250),
-            new("內門", 12, 2, 1, 500),
-            new("親傳", 24, 2, 2, 800),
-            new("長老", 42, 3, 3, 1200)
+            new("外門", 12, 1, 0, 250),
+            new("內門", 36, 2, 1, 500),
+            new("親傳", 72, 2, 2, 800),
+            new("長老", 126, 3, 3, 1200)
         };
 
         internal static readonly Rank Head = new("代掌門", 0, 3, 0, 1600);

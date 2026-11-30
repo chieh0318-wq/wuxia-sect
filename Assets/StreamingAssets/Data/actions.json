@@ -76,7 +76,7 @@
       "apCost": 1,
       "cost": {
         "silver": 0,
-        "food": 2
+        "food": 1
       },
       "effect": {
         "silver": 0,
@@ -93,7 +93,7 @@
       "apCost": 1,
       "cost": {
         "silver": 0,
-        "food": 3
+        "food": 1
       },
       "effect": {
         "silver": 0,
@@ -109,7 +109,7 @@
       "type": "generic",
       "apCost": 1,
       "cost": {
-        "silver": 3,
+        "silver": 1,
         "food": 0
       },
       "effect": {
@@ -143,7 +143,7 @@
       "type": "generic",
       "apCost": 1,
       "cost": {
-        "silver": 4,
+        "silver": 1,
         "food": 0
       },
       "effect": {
@@ -162,7 +162,7 @@
       "apCost": 1,
       "cost": {
         "silver": 0,
-        "food": 4
+        "food": 1
       },
       "effect": {
         "silver": 0,
@@ -196,7 +196,7 @@
       "type": "generic",
       "apCost": 1,
       "cost": {
-        "silver": 3,
+        "silver": 1,
         "food": 0
       },
       "effect": {
@@ -230,7 +230,7 @@
       "type": "generic",
       "apCost": 1,
       "cost": {
-        "silver": 5,
+        "silver": 2,
         "food": 0
       },
       "effect": {

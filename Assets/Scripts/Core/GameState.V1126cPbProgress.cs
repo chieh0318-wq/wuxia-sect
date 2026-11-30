@@ -161,7 +161,8 @@ namespace Wuxia
         internal static float PracticeProgressFor(SkillLine line, float points) => CanAdvance(line)
             ? ProgressFor(line, points / Mathf.Max(1, BalanceV1126c.Martial.drillProgress)) : 0;
 
-        internal float DrillGain(string teacher) => BalanceV1126c.Martial.drillProgress *
+        // v1129 X: × TurnScale — 督促操練 can now run every 旬 (3× a month), so one drill gives a third of the monthly-era gain.
+        internal float DrillGain(string teacher) => TurnScale * BalanceV1126c.Martial.drillProgress *
             AssignmentSystem.Predict(this, "train", teacher).Quality *
             (AssignmentSystem.Skill(this, teacher, "teaching") >= RankSystem.Index("B")
                 ? 1 + BalanceV1126c.Martial.teacherBonusPct / 100f : 1);

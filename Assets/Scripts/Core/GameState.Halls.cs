@@ -151,7 +151,7 @@ namespace Wuxia
             {
                 case "seclusion":
                 {
-                    float amount = (2.5f + (level - 1)) * quality;
+                    float amount = (2.5f + (level - 1)) * quality * TurnScale; // v1129 X: hall commands run every 旬
                     if (target == HeroId || string.IsNullOrEmpty(target))
                     {
                         var line = RankSystem.Major(Protagonist.lines, Protagonist.major);
@@ -197,12 +197,13 @@ namespace Wuxia
                     return $"{guest.Label}的朋友在客堂作客數日，賓主盡歡。聲望 +{repGain}、{guest.Label}關係 +4、下次奇遇機率 +25%。";
                 }
                 case "lecture":
+                    float lecture = 1.2f * quality * TurnScale; // v1129 X: hall commands run every 旬
                     foreach (var member in Disciples)
                     {
-                        TrainLine(RankSystem.BestCombat(member.lines), 1.2f * quality);
+                        TrainLine(RankSystem.BestCombat(member.lines), lecture);
                         member.loyalty = Mathf.Clamp(member.loyalty + 2, 0, 100);
                     }
-                    return $"{SparName(worker)}開壇傳功，全門弟子武學進度 +{1.2f * quality:0.0}、忠誠 +2。";
+                    return $"{SparName(worker)}開壇傳功，全門弟子武學進度 +{lecture:0.0}、忠誠 +2。";
             }
             return $"{function.name}完成。";
         }

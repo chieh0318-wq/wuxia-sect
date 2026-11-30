@@ -221,12 +221,13 @@ namespace Wuxia
             report.Lines.Add($"{Date}結算");
             TickConstruction(report);
             var (mSilver, mFood, mRep, mMat, mUpkeep, mService) = BuildingMonth();
-            // v1129: 1 turn = 1 旬 (10 days = 1/3 month); split recurring income/upkeep/rations cleanly per 旬.
-            int silver = mSilver > 0 ? System.Math.Max(1, (int)System.Math.Round(mSilver / 3.0)) : 0;
-            int food = mFood > 0 ? System.Math.Max(1, (int)System.Math.Round(mFood / 3.0)) : 0;
+            // v1129: 1 turn = 1 旬 (10 days = 1/3 month). v1129 X: split recurring income/upkeep/rations into exact
+            // thirds (XunShare) — the old Max(1, round(x/3)) turned 1/month into 3/month.
+            int silver = System.Math.Max(0, XunShare(mSilver));
+            int food = System.Math.Max(0, XunShare(mFood));
             int reputation = monthClosing ? mRep : 0;
-            int materials = mMat > 0 ? System.Math.Max(1, (int)System.Math.Round(mMat / 3.0)) : 0;
-            int upkeep = mUpkeep > 0 ? System.Math.Max(1, (int)System.Math.Round(mUpkeep / 3.0)) : 0;
+            int materials = System.Math.Max(0, XunShare(mMat));
+            int upkeep = System.Math.Max(0, XunShare(mUpkeep));
             int service = monthClosing ? mService : 0;
             if (service > 0) report.Lines.Add($"建築整修　銀兩 −{service}");
             Story.materials += materials;
@@ -250,7 +251,7 @@ namespace Wuxia
                     }
                 }
             }
-            int consumed = System.Math.Max(1, (int)System.Math.Round(MonthlyRations / 3.0));
+            int consumed = System.Math.Max(0, XunShare(MonthlyRations));
             Silver += silver - upkeep - service;
             Food += food - consumed;
             Reputation += reputation;

@@ -23,7 +23,7 @@ namespace Wuxia
                 "talk" => "門中問敘，銀兩、糧食、聲望皆 +0",
                 _ => action.summary
             };
-            string numbers = Changes(action.effect);
+            string numbers = ExpectedChanges(action, 1f);
             if (!string.IsNullOrEmpty(numbers))
                 detail += "　基礎：" + numbers;
             string skill = AssignmentSystem.Relevance(action.id).Skill;
@@ -34,8 +34,7 @@ namespace Wuxia
 
         private string AssignedPreview(ActionData action, string worker)
         {
-            var output = AssignedYield(action, AssignmentSystem.Predict(state, action.id, worker).Quality);
-            var parts = new List<string> { Changes(output) };
+            var parts = new List<string> { ExpectedChanges(action, AssignmentSystem.Predict(state, action.id, worker).Quality) };
             if (action.id == "train")
             {
                 var line = state.CurrentStudyLine(GameState.HeroId);
@@ -56,13 +55,24 @@ namespace Wuxia
             return string.Join("　", parts.Where(text => !string.IsNullOrEmpty(text)));
         }
 
-        private Yield AssignedYield(ActionData action, float quality) => new()
+        // v1129 X: per-旬 yield = base × quality × 1/3 with fractional carry (see GameState.V1129Xun.cs).
+        private Yield AssignedYield(ActionData action, float quality, bool commit = false) =>
+            state.ActionYield(action, quality, commit);
+
+        /// <summary>v1129 X: expected per-旬 yield with one decimal (the carry makes the long-run average exact).</summary>
+        private static string ExpectedChanges(ActionData action, float quality)
         {
-            silver = Mathf.RoundToInt(action.effect.silver * quality),
-            food = Mathf.RoundToInt(action.effect.food * quality),
-            materials = Mathf.RoundToInt(action.effect.materials * quality),
-            reputation = Mathf.RoundToInt(action.effect.reputation * quality)
-        };
+            var parts = new List<string>();
+            void Add(string label, int value)
+            {
+                if (value == 0) return;
+                float v = GameState.ExpectedActionYield(value, quality);
+                parts.Add($"{label} {(v >= 0 ? "+" : "")}{v:0.#}");
+            }
+            var e = action.effect ?? new Yield();
+            Add("銀兩", e.silver); Add("糧食", e.food); Add("材料", e.materials); Add("聲望", e.reputation);
+            return parts.Count == 0 ? "" : "每旬約 " + string.Join("、", parts);
+        }
 
         private IEnumerable<string> DrillSect(string leader)
         {

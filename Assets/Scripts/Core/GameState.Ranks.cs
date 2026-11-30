@@ -84,7 +84,7 @@ namespace Wuxia
                 Protagonist.skillLevels = SkillMastery.InitCreationLevels(Protagonist.skills);
             var line = Array.Find(Protagonist.lines ?? Array.Empty<SkillLine>(), l => l?.id == category);
             if (line != null && RankSystem.Index(line.cap) < RankSystem.Index(RankSystem.NormalMaxCap))
-                RankSystem.AddCapProgress(line, experience * 8f, RankSystem.Index(RankSystem.NormalMaxCap));
+                RankSystem.AddCapProgress(line, experience * BalanceV1126c.Martial.capXpPerExp, RankSystem.Index(RankSystem.NormalMaxCap));
 
             var target = Protagonist.skillLevels
                 .Where(s => s != null && s.level < SkillMastery.MaxLevel)
@@ -98,7 +98,7 @@ namespace Wuxia
             var opt = target.opt;
             int before = prog.level;
             // v1129: experience is already ~35-60 per session; scale cleanly (~1.1x) so 1-10 leveling spans multiple turns.
-            prog.xp += experience * 1.1f;
+            prog.xp += experience * BalanceV1126c.Martial.skillXpPerExp;
             while (prog.level < SkillMastery.MaxLevel)
             {
                 int need = SkillMastery.XpForNextLevel(prog.level, opt.cost);
@@ -125,7 +125,8 @@ namespace Wuxia
             if (!CanAdvance(line)) return 0;
             bool hero = worker == HeroId;
             var lines = MemberLines(worker);
-            float experience = BalanceV1126c.Martial.practiceProgress * Mathf.Max(.1f, 1 + Story.trainBonusPct / 100f) *
+            // v1129 X: × TurnScale (研讀／修習 can run every 旬).
+            float experience = TurnScale * BalanceV1126c.Martial.practiceProgress * Mathf.Max(.1f, 1 + Story.trainBonusPct / 100f) *
                 AssignmentSystem.Predict(this, "train", worker).Quality *
                 AttributeSystem.StudyFactor(AssignmentSystem.Attribute(this, worker, "wit"));
             // v1126b 決定 1: training speed comes from 悟性 only (武力 no longer adds its own share).

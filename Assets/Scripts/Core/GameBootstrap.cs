@@ -631,7 +631,7 @@ namespace Wuxia
                 !SpendActionAp(action)) return;
             string worker = party[0];
             var prediction = AssignmentSystem.Predict(state, action.id, worker);
-            var output = AssignedYield(action, prediction.Quality);
+            var output = AssignedYield(action, prediction.Quality, commit: true);
             AssignmentSystem.Commit(state, party);
             state.Pay(action.cost);
             foreach (string id in party) AssignmentSystem.Credit(state, id, 1);

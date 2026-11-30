@@ -126,10 +126,13 @@ namespace Wuxia
                     catMaxLevel[opt.category] = lv;
             }
 
-            // Fallback for disciples without explicit skillLevels: derive effective level from their top SkillLine ranks
+            // Fallback for disciples without explicit skillLevels: derive effective level from their top SkillLine ranks.
+            // v1129 X: a category that has a learned 秘笈 is governed by that book's level only (moves unlock at book
+            // Lv 1/4/7/10 — "升滿才學全"); before, a high line rank (e.g. A+ → Lv 9) silently overrode a Lv 3 book.
+            var bookCategories = new HashSet<string>(catMaxLevel.Keys);
             foreach (var line in lines ?? Array.Empty<SkillLine>())
             {
-                if (line == null || !CategoryMoves.ContainsKey(line.id)) continue;
+                if (line == null || !CategoryMoves.ContainsKey(line.id) || bookCategories.Contains(line.id)) continue;
                 int rankIdx = RankSystem.Index(line.rank);
                 if (rankIdx < 1) continue;
                 int derivedLv = Mathf.Clamp(rankIdx * 2 - 1, 1, 10);

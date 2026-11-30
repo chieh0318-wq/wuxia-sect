@@ -244,11 +244,13 @@ namespace Wuxia
                 bool isHero = id == HeroId;
                 int wit = AssignmentSystem.Attribute(this, id, "wit");
                 int luk = AssignmentSystem.Attribute(this, id, "luk");
-                float chance = Mathf.Clamp(0.24f + (wit - 10) * 0.015f + (luk - 10) * 0.008f, 0.14f, 0.55f);
+                // Monthly-design chance; v1129 X: rolled every 旬, so convert to the per-旬 chance with the same monthly odds.
+                float monthly = Mathf.Clamp(0.24f + (wit - 10) * 0.015f + (luk - 10) * 0.008f, 0.14f, 0.55f);
+                float chance = XunChance(monthly);
 
                 // 2a. Try in-place upgrade first (higher priority, does not take a new slot)
                 var readyUpgrade = (cfg.upgrades ?? Array.Empty<TalentUpgradeRule>()).FirstOrDefault(u => MeetsUpgradeRule(id, u));
-                if (readyUpgrade != null && UnityEngine.Random.value < chance + 0.10f)
+                if (readyUpgrade != null && UnityEngine.Random.value < XunChance(monthly + 0.10f))
                 {
                     var owned = OwnedTalentsOf(id).ToList();
                     int idx = owned.IndexOf(readyUpgrade.fromId);

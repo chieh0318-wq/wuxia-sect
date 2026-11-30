@@ -160,7 +160,8 @@ namespace Wuxia
         }
 
         /// <summary>Applies growth and favour for the final order (first = champion) and builds the result.</summary>
-        internal static float SparPractice(int place, float multiplier = 1) => BalanceV1126c.Martial.practiceProgress *
+        // v1129 X: × TurnScale (sparring can run every 旬).
+        internal static float SparPractice(int place, float multiplier = 1) => TurnScale * BalanceV1126c.Martial.practiceProgress *
             (place == 0 ? 1.2f : Mathf.Max(.5f, .9f - .1f * (place - 1))) * multiplier;
         internal const float SparInjuryChance = .15f;
 

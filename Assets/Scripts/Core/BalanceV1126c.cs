@@ -26,6 +26,9 @@ namespace Wuxia
             public int[] tierGainPct = { 100, 100, 100, 100, 95, 90, 85, 80, 75 };
             public int[] tierProgressMax = { 60, 90, 140, 220, 340, 500, 750, 1100, 1100 };
             public int seclusionTrainingMonths = 12; public int manualTrainingMonths = 36; public int masterReturnYear = 5;
+            // v1129 X: hero training experience → 1–10 秘笈 level XP and → potential (cap) XP. Experience per action is
+            // already × 1/3 per 旬 (GameState.TurnScale); these factors set the book-level / cap pace on top of that.
+            public float skillXpPerExp = 1.1f; public float capXpPerExp = 8f;
         }
 
         /// <summary>Sect housing: beds per 弟子廂房 (before 山門營造法式).</summary>

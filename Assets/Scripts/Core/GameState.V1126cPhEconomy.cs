@@ -65,7 +65,7 @@ namespace Wuxia
             }
             if (resource == 2)
             {
-                int bMat = materials > 0 ? Mathf.Max(1, Mathf.RoundToInt(materials / 3f)) : 0;
+                int bMat = Mathf.Max(0, XunShare(materials));
                 rows.Add(("建築每旬產出", bMat));
                 int resMat = RegionalResources.Where(r => PlayerOwnsResource(r.id)).Sum(r => r.materialsPerXun);
                 Add("附屬資源點", resMat);

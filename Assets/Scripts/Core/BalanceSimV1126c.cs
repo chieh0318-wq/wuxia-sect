@@ -25,7 +25,7 @@ namespace Wuxia
         private sealed class Sample
         {
             public int silver, food, reputation, members, topTier, heroTier, heroCap, techs, maxTechTier, routes, settled,
-                tradeYear, loyal, subjects, held, masters, grand, ap, income;
+                tradeYear, loyal, subjects, held, masters, grand, ap, income, discTier, discCap, bookLv2, bookLv1;
             public bool[] met;
         }
 
@@ -45,15 +45,18 @@ namespace Wuxia
             int years = int.TryParse(Environment.GetEnvironmentVariable("WUXIA_SIM_YEARS"), out int y) ? y : 15;
             int seeds = int.TryParse(Environment.GetEnvironmentVariable("WUXIA_SIM_SEEDS"), out int n) ? n : 20;
             string dir = @"C:\Dev\wuxia-ops";
-            string stem = Path.Combine(dir, "v1126c2_balance_sim" + (tag.Length > 0 ? "_" + tag : ""));
+            // v1129 X: one turn = one 旬; WUXIA_SIM_STEM picks the output file stem (default v1129_balance_sim).
+            string stem = Path.Combine(dir, (Environment.GetEnvironmentVariable("WUXIA_SIM_STEM") ?? "v1129_balance_sim") + (tag.Length > 0 ? "_" + tag : ""));
             BalanceV1126c.Reload();
+            // v1129 X A/B: WUXIA_SIM_LEGACY=1 replays the pre-X per-旬 scaling (see GameState.LegacyXunScaling).
+            GameState.LegacyXunScaling = Environment.GetEnvironmentVariable("WUXIA_SIM_LEGACY") == "1";
             var data = GameData.Load();
             var csv = new StringBuilder("style,seed,month,silver,food,reputation,members,topTier,heroTier,heroCap,techs,maxTechTier,routes,settled,tradeYear,loyal,subjects,held,masters,grand,apMax,netSilver," +
                 string.Join(",", GameState.RouteIds.Select(id => "met_" + id)) + "\n");
             var md = new StringBuilder();
-            md.AppendLine($"# v1126c 平衡模擬（{(tag.Length > 0 ? tag : "new")}）");
+            md.AppendLine($"# v1129 平衡模擬（一旬一回合；{(tag.Length > 0 ? tag : "new")}）");
             md.AppendLine();
-            md.AppendLine($"產生時間 {DateTime.Now:yyyy-MM-dd HH:mm}。{years} 年 × {seeds} 個種子 × {Styles.Length} 種玩法；每月走真正的 GameState.EndMonth。");
+            md.AppendLine($"產生時間 {DateTime.Now:yyyy-MM-dd HH:mm}。{years} 年 × {seeds} 個種子 × {Styles.Length} 種玩法；每旬（一回合）用旬補滿的行動力行動，再走真正的 GameState.EndMonth（每月三次）；表中取年末數字。");
             md.AppendLine($"種子 = 1126 + 7919×seed + 104729×玩法序號。聲望倍率 reputation.gainScalePct = {BalanceV1126c.Reputation.gainScalePct}%。");
             md.AppendLine();
             var routeTable = new List<string>();
@@ -77,8 +80,8 @@ namespace Wuxia
                 }
                 md.AppendLine($"## {StyleNames[si]}（{style}，{runs.Count} 局，各年末中位數）");
                 md.AppendLine();
-                md.AppendLine("| 年 | 銀兩 | 糧食 | 聲望 | 門人 | 最高階 | 主角主修/上限 | 科技數 | 最高科技重 | 商路(滿期) | 年商路收入 | 盟/附 | 據點 | 勝高手(宗師) | 行動力 | 月淨銀 |");
-                md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+                md.AppendLine("| 年 | 銀兩 | 糧食 | 聲望 | 門人 | 最高階 | 主角主修/上限 | 弟子主修/上限(中位) | 秘笈級 二點/一點 | 科技數 | 最高科技重 | 商路(滿期) | 年商路收入 | 盟/附 | 據點 | 勝高手(宗師) | 行動力 | 月淨銀 |");
+                md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
                 for (int year = 1; year <= years; year++)
                 {
                     int index = year * 12 - 1;
@@ -88,7 +91,7 @@ namespace Wuxia
                         return values.Length == 0 ? -1 : values[values.Length / 2];
                     }
                     md.AppendLine($"| {year} | {Med(s => s.silver)} | {Med(s => s.food)} | {Med(s => s.reputation)} | {Med(s => s.members)} | {RankSystem.At(Med(s => s.topTier))} | " +
-                        $"{RankSystem.At(Med(s => s.heroTier))}/{RankSystem.At(Med(s => s.heroCap))} | {Med(s => s.techs)} | {Med(s => s.maxTechTier)} | {Med(s => s.routes)}({Med(s => s.settled)}) | {Med(s => s.tradeYear)} | " +
+                        $"{RankSystem.At(Med(s => s.heroTier))}/{RankSystem.At(Med(s => s.heroCap))} | {RankSystem.At(Med(s => s.discTier))}/{RankSystem.At(Med(s => s.discCap))} | {Med(s => s.bookLv2)}/{Med(s => s.bookLv1)} | {Med(s => s.techs)} | {Med(s => s.maxTechTier)} | {Med(s => s.routes)}({Med(s => s.settled)}) | {Med(s => s.tradeYear)} | " +
                         $"{Med(s => s.loyal)}/{Med(s => s.subjects)} | {Med(s => s.held)} | {Med(s => s.masters)}({Med(s => s.grand)}) | {Med(s => s.ap)} | {Med(s => s.income)} |");
                 }
                 md.AppendLine();
@@ -115,6 +118,7 @@ namespace Wuxia
             foreach (string row in routeTable) md.AppendLine(row);
             File.WriteAllText(stem + ".csv", csv.ToString(), new UTF8Encoding(false));
             File.WriteAllText(stem + ".md", md.ToString(), new UTF8Encoding(false));
+            GameState.LegacyXunScaling = false;
             Debug.Log("[BalanceSim] done → " + stem + ".md");
         }
 
@@ -158,7 +162,8 @@ namespace Wuxia
         {
             var s = new GameState(data);
             var hero = s.Protagonist;
-            hero.skills = new[] { "qingping" };
+            hero.skills = new[] { "qingping", "xiaoshan13" }; // v1129 X: a 1-point and a 2-point 劍 book (Lv 3 → 10)
+            hero.skillLevels = SkillMastery.InitCreationLevels(hero.skills);
             hero.major = "sword";
             // 20 creation points tilted toward the style (order: 武力 身法 根骨 內力 悟性 魅力 幸運).
             hero.attrs = style switch
@@ -173,9 +178,10 @@ namespace Wuxia
             start = s.StartNode;
             var samples = new List<Sample>();
             int recruits = 0;
-            for (int month = 0; month < years * 12; month++)
+            int silverBefore = s.Silver;
+            for (int turn = 0; turn < years * 12 * GameState.XunPerMonth; turn++)
             {
-                int silverBefore = s.Silver;
+                int month = samples.Count;
                 Spend(s, map, ref recruits);
                 Track(s, "month", () =>
                 {
@@ -183,6 +189,7 @@ namespace Wuxia
                     if (s.PendingDiploEvent != null) s.ResolveDiploEvent(0);
                     s.EndMonth();
                 });
+                if (s.XunIndex != 0) continue; // v1129 X: sample once per month, after the 下旬 settlement
                 var victory = s.Victory;
                 int maxTier = GameState.TechTree.Where(node => s.HasTech(node.id)).Select(node => node.tier).DefaultIfEmpty(0).Max();
                 if (maxTier >= 4 && current.firstTier4 < 0) current.firstTier4 = month;
@@ -196,10 +203,20 @@ namespace Wuxia
                     routes = s.TradeRoutes, settled = s.SettledTradeRoutes, tradeYear = s.TradeYear,
                     loyal = victory.Loyal, subjects = victory.Subjects, held = victory.Held,
                     masters = s.MastersDefeated, grand = s.GrandmastersDefeated, ap = s.ApMax, income = s.Silver - silverBefore,
+                    discTier = Median(s.Disciples.Select(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>())))),
+                    discCap = Median(s.Disciples.Select(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>(), cap: true)))),
+                    bookLv2 = SkillMastery.LevelOf(hero.skillLevels, "xiaoshan13"), bookLv1 = SkillMastery.LevelOf(hero.skillLevels, "qingping"),
                     met = GameState.RouteIds.Select(id => s.Route(id).Met).ToArray()
                 });
+                silverBefore = s.Silver;
             }
             return samples.ToArray();
+        }
+
+        private static int Median(IEnumerable<int> values)
+        {
+            var sorted = values.OrderBy(v => v).ToArray();
+            return sorted.Length == 0 ? 0 : sorted[sorted.Length / 2];
         }
 
         private static string start = "xiaoshan";
@@ -247,7 +264,7 @@ namespace Wuxia
             s.TrainMartial(GameState.HeroId, fixedGain: gain * s.StudyMultiplier(line?.id ?? ""));
             foreach (var id in s.SparCandidates.Where(id => id != GameState.HeroId && !s.IsDispatched(id) && id != s.Story.delegateId))
                 s.PracticeMartial(id, gain);
-            s.Apply(new Yield { reputation = Mathf.RoundToInt(action.effect.reputation * quality) });
+            s.Apply(new Yield { reputation = s.ActionYield(action, quality, true).reputation }); // v1129 X: per-旬 carry
             return true;
         }
 
@@ -257,8 +274,7 @@ namespace Wuxia
             int ap = action?.apCost ?? 1;
             if (!s.TrySpendAp(ap, "sim:commerce")) return;
             float quality = AssignmentSystem.Predict(s, "commerce", GameState.HeroId).Quality;
-            s.Apply(new Yield { silver = Mathf.RoundToInt((action?.effect.silver ?? 5) * quality),
-                reputation = Mathf.RoundToInt((action?.effect.reputation ?? 0) * quality) });
+            if (action != null) s.Apply(s.ActionYield(action, quality, true)); // v1129 X: per-旬 carry
         }
 
         private static string[] TechOrder => style switch

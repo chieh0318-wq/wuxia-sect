@@ -277,13 +277,6 @@ namespace Wuxia
             people.Select((person, i) => WarUnit.FromFighter(BattleSetup.Member(this, person, null, false),
                 person.id, i == 0, i >= SectCampaign.FieldSize, RankSystem.BestCombat(person.lines)?.id == "hidden")).ToArray();
 
-        internal WarUnit[] KeqingWarUnits(MapFaction foe)
-        {
-            var people = KeqingFoes(foe).Select(p => FactionFighter(null, p.name, p.portrait, p.gender,
-                RankSystem.At(p.tier), p.line)).ToArray();
-            return FactionWarUnits(people);
-        }
-
         /// <summary>The same 客卿 for a turn battle at the house's own gate (they take the escort slots).</summary>
         internal KeqingFoe[] KeqingFoes(MapFaction foe)
         {

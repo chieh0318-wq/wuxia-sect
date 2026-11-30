@@ -668,8 +668,8 @@ namespace Wuxia
             // Local defences and faction intelligence.
             int y = faction == null && !held ? 160 : 262;
             Stat(20, "守備", held ? "本派" : outlaw ? OutlawGuard(node) : Defence(node.type));
-            string leaderRank = !known ? "？" : host is GameState game && !string.IsNullOrEmpty(faction.leader)
-                ? game.FighterRank(game.FactionFighter(faction, faction.leader)) : faction.leaderRank == "B+" ? "B" : faction.leaderRank ?? "—";
+            string leaderRank = !known ? "？" : host is GameState martialState && !string.IsNullOrEmpty(faction.leader)
+                ? martialState.FighterRank(martialState.FactionFighter(faction, faction.leader)) : faction.leaderRank == "B+" ? "B" : faction.leaderRank ?? "—";
             Stat(150, "掌門武階", leaderRank);
             Stat(280, "聲望", held && host is GameState owner ? owner.Reputation.ToString() : known ? faction.reputation.ToString() : faction == null ? "—" : "？");
             y += 58;

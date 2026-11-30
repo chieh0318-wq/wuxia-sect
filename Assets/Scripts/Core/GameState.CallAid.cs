@@ -236,7 +236,7 @@ namespace Wuxia
             var helpers = raid.helpers is { Length: > 0 } ? raid.helpers
                 : string.IsNullOrEmpty(raid.aidName) ? Array.Empty<WarHelper>()
                 : new[] { new WarHelper { faction = raid.aidFaction, name = raid.aidName, rank = raid.aidRank, role = "elder" } };
-            return helpers.Select((h, i) => HelperWarUnit(h, i, raid.counter == "謠言惑眾", false)).ToArray();
+            return helpers.Select(h => HelperWarUnit(h, raid.counter == "謠言惑眾", false)).ToArray();
         }
 
         /// <summary>The first helper (S2REP API, kept for the audit and old callers).</summary>
@@ -244,9 +244,9 @@ namespace Wuxia
 
         /// <summary>v1129 S2C: the attackers' borrowed fighters (各派三員) at our gate.</summary>
         internal WarUnit[] RaidFoeHelperUnits(SectRaid raid) =>
-            (raid?.foeHelpers ?? Array.Empty<WarHelper>()).Select((h, i) => HelperWarUnit(h, i, false, true)).ToArray();
+            (raid?.foeHelpers ?? Array.Empty<WarHelper>()).Select(h => HelperWarUnit(h, false, true)).ToArray();
 
-        private WarUnit HelperWarUnit(WarHelper helper, int index, bool rumoured, bool foe)
+        private WarUnit HelperWarUnit(WarHelper helper, bool rumoured, bool foe)
         {
             var person = HelperFighter(helper);
             var fighter = BattleSetup.Member(this, person, null, false);

@@ -357,6 +357,7 @@ namespace Wuxia
                 if (target.holdings.Length >= LeagueFirstHeld) break;
                 target.holdings = target.holdings.Append(node).ToArray();
             }
+            if (MonthStamp - 13 <= Policy.grace) Year += 1; // past the opening grace
             target.lastConquest = MonthStamp;
             League.nextTry = 0;
             return target.holdings.Length >= LeagueFirstHeld ? target.id : null;

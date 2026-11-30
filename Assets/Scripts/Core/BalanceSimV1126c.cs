@@ -287,7 +287,7 @@ namespace Wuxia
                 var league = s.League;
                 if (league.formedCount > 0 && current.firstLeague < 0) current.firstLeague = month;
                 if (league.broken > 0 && current.firstBreak < 0) current.firstBreak = month;
-                current.leagueTime = league.timedOut; current.leagueDwindle = league.dwindled; current.leagueRepel = league.broken;
+                current.leagueTime = league.timedOut; current.leagueDwindle = league.dwindled; current.leagueRepel = league.broken + league.aiBroken;
                 current.leagueAi = league.aiFormed; current.leagueJoined = league.playerJoins;
                 var living = (world.realms ?? Array.Empty<FactionRealm>()).Where(r => r.holdings?.Length > 0)
                     .Select(r => (realm: r, faction: GameState.FindFaction(r.id)))

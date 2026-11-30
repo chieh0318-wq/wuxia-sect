@@ -30,7 +30,7 @@ namespace Wuxia
         public int repelWave = -1;
         /// <summary>How the last league ended: time / dwindle / repel / fallen. Counters for the sim and the audit.</summary>
         public string lastEnd = "";
-        public int timedOut, dwindled, aiFormed, playerJoins;
+        public int timedOut, dwindled, aiFormed, playerJoins, aiBroken;
         public bool Active => members is { Length: > 0 };
     }
 
@@ -215,7 +215,7 @@ namespace Wuxia
             league.shaken = league.members;
             league.shakenUntil = MonthStamp + LeagueShakenMonths;
             league.members = Array.Empty<string>();
-            league.broken++;
+            if (player) league.broken++; else league.aiBroken++; // broken stays the player's breakthrough counter (sim)
             league.lastEnd = "repel";
             league.playerJoined = false;
             league.nextTry = MonthStamp + 6;
@@ -426,6 +426,8 @@ namespace Wuxia
         private bool TryFormLeagueAgainstRealm(List<string> news)
         {
             var league = League;
+            // Same opening grace as AI wars (FactionMonth: age > Policy.grace) — no league against a realm that merely starts large.
+            if (MonthStamp - 13 <= Policy.grace) return false;
             var map = FactionMap;
             int playerHeld = Story.heldNodes?.Length ?? 0;
             var realms = FactionWorld.realms.Where(r => Active(r) && r.patron != HeroId && LeagueEligible(FindFaction(r.id))).ToArray();
@@ -436,7 +438,8 @@ namespace Wuxia
                 int threshold = LeagueFirstHeld + LeagueStepHeld * league.aiTargets.Count(t => t == target.id);
                 if (target.holdings.Length < threshold) continue;
                 bool forceful = target.lastConquest > 0 && MonthStamp - target.lastConquest <= LeagueForceMonths;
-                bool top = target == strongest && target.holdings.Length >= playerHeld;
+                bool top = target == strongest && target.holdings.Length >= playerHeld &&
+                    realms.All(r => r == target || r.holdings.Length < target.holdings.Length); // clearly the strongest
                 if (!forceful && !top) continue;
                 var members = realms.Where(r => r != target && r.patron != target.id &&
                         !FactionWorld.accords.Any(a => a.kind == "aid" && Involves(a, r.id) && Involves(a, target.id)))

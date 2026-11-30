@@ -11,7 +11,7 @@ namespace Wuxia
         public string faction, name, portrait, gender, rank, personality;
         public string disposition;
         public bool held;
-        public int joinedMonth, strainedMonth, appealedXun;
+        public int age, joinedMonth, strainedMonth, appealedXun;
         internal string DiscipleId => "gate_" + faction + "_" + name;
         internal bool Available => disposition == "captured";
     }
@@ -35,17 +35,36 @@ namespace Wuxia
             _ => .07
         };
 
+        private static StoryCharacter[] gateCharacters;
+        internal static StoryCharacter GateCharacter(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            string shortName = name.Split('　').Last().Trim();
+            gateCharacters ??= M2Data.Load<CharacterCatalog>("characters").storyCharacters ?? Array.Empty<StoryCharacter>();
+            return gateCharacters.FirstOrDefault(person => person != null && person.name == shortName);
+        }
+
         internal bool GatePersonAvailable(string faction, string name) =>
             !GatePrisoners.Any(p => p.faction == faction && p.name == name && p.disposition != "released");
 
         internal GatePrisoner GateIdentity(MapFaction faction, string name, string portrait, string gender, string rank)
         {
             if (!GatePersonAvailable(faction.id, name)) return null;
+            var character = GateCharacter(name);
+            string disposition = character?.personality ?? "";
+            string personality;
+            if (disposition.Contains("剛烈") || disposition.Contains("剛直") || disposition.Contains("固執")) personality = "剛烈";
+            else if (disposition.Contains("務實") || disposition.Contains("圓滑") || disposition.Contains("精明")) personality = "審勢";
+            else personality = GateMoraleFor(faction) switch
+            {
+                GateMorale.Renowned => "剛烈",
+                GateMorale.Merchant => "審勢",
+                _ => "沉著"
+            };
             return new GatePrisoner
             {
-                faction = faction.id, name = name, portrait = portrait, gender = gender ?? "男", rank = rank ?? "B",
-                personality = GateMoraleFor(faction) == GateMorale.Renowned ? "剛烈" :
-                    GateMoraleFor(faction) == GateMorale.Merchant ? "審勢" : "沉著"
+                faction = faction.id, name = name, portrait = portrait, gender = character?.gender ?? gender ?? "男",
+                age = (character?.age ?? 0) > 0 ? character.age : 36, rank = rank ?? "B", personality = personality
             };
         }
 
@@ -144,7 +163,7 @@ namespace Wuxia
                     var recruit = new DiscipleData
                     {
                         id = p.DiscipleId, name = name, portrait = p.portrait, gender = p.gender,
-                        age = 36, rank = p.rank, cap = p.rank, personality = p.personality,
+                        age = p.age > 0 ? p.age : 36, rank = p.rank, cap = p.rank, personality = p.personality,
                         title = "入門弟子", loyalty = p.held ? 22 : 34, injury = 12,
                         origin = NameOf(p.faction)
                     };

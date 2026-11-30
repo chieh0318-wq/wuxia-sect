@@ -290,7 +290,12 @@ namespace Wuxia
         /// <summary>v1129 S2C 守方全員上場: the defending sect's own 名宿 stand at its gate (the 掌門 is the boss).</summary>
         internal static KeqingFoe[] DefenderNotables(MapFaction foe) =>
             (foe?.notables ?? Array.Empty<FactionNotable>()).Where(n => !string.IsNullOrWhiteSpace(n?.name) && !string.IsNullOrWhiteSpace(n.rank))
-                .Select(n => new KeqingFoe { name = n.name, portrait = "npc_am02", gender = "男", line = "", tier = RankSystem.Index(n.rank) })
+                .Select(n =>
+                {
+                    var person = GateCharacter(n.name);
+                    return new KeqingFoe { name = n.name, portrait = person?.portrait ?? "npc_am02",
+                        gender = person?.gender ?? "男", line = "", tier = RankSystem.Index(n.rank) };
+                })
                 .ToArray();
 
         /// <summary>v1129 S2C: one place that fills a 攻山 request's rosters (game and balance sim share it).</summary>

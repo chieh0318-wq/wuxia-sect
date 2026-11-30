@@ -245,13 +245,13 @@
       "description": "照料田畦，補充糧食",
       "summary": "照料田畦，補充糧食",
       "type": "generic",
-      "apCost": 1,
+      "apCost": 2,
       "cost": {
         "silver": 0,
         "food": 0
       },
       "effect": {
-        "food": 5
+        "food": 15
       }
     },
     {
@@ -260,13 +260,13 @@
       "description": "整備木料與礦料",
       "summary": "整備木料與礦料",
       "type": "generic",
-      "apCost": 1,
+      "apCost": 2,
       "cost": {
         "silver": 0,
         "food": 0
       },
       "effect": {
-        "materials": 4
+        "materials": 12
       }
     },
     {
@@ -275,28 +275,28 @@
       "description": "出售百工製品，補充銀兩",
       "summary": "出售百工製品，補充銀兩",
       "type": "generic",
-      "apCost": 1,
+      "apCost": 2,
       "cost": {
         "silver": 0,
         "food": 0
       },
       "effect": {
-        "silver": 5
+        "silver": 15
       }
     },
     {
       "id": "teahouse_trade",
       "name": "茶寮營生",
       "description": "派人照料山門茶寮、招攬崤函道往來客商，即時賺取銀兩。",
-      "summary": "消耗 1 行動力照料茶寮招攬茶客，立即賺取銀兩（依商賈能力加成）",
+      "summary": "消耗 2 行動力照料茶寮招攬茶客，立即賺取銀兩（依商賈能力加成）",
       "type": "generic",
-      "apCost": 1,
+      "apCost": 2,
       "cost": {
         "silver": 0,
         "food": 0
       },
       "effect": {
-        "silver": 6
+        "silver": 18
       }
     }
   ]

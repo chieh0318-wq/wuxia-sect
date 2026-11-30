@@ -253,7 +253,8 @@ namespace Wuxia
                 case "quarters": realm.troops += 15; break;
                 case "smith": case "library": realm.martial += 2; break;
                 case "infirmary": realm.defenses = Mathf.Min(90, realm.defenses + 3); break;
-                default: realm.silver = Mathf.Min(9000, realm.silver + 15); realm.food = Mathf.Min(9000, realm.food + 15); break;
+                // v1129 S2ECON: respect the economy-house cap (the flat 9000 snapped 商幫／世家 treasuries down to 9000).
+                default: realm.silver = Mathf.Max(realm.silver, Mathf.Min(SilverCap(factionId), realm.silver + 15)); realm.food = Mathf.Min(9000, realm.food + 15); break;
             }
             FactionWorld.aiGrowth++;
         }

@@ -206,6 +206,7 @@ namespace Wuxia
 
         internal void ApplyRegionalResourceTurn(MonthlyReport report)
         {
+            EconomyXun(report); // v1129 S2ECON: AI holders earn from their points too; 客卿 wages / hiring
             int silver = 0, food = 0, mat = 0, heal = 0;
             int ownedCount = 0;
             foreach (var res in RegionalResources)

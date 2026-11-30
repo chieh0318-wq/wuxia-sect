@@ -42,6 +42,11 @@ namespace Wuxia
         public SiegeLeague league = new();
         /// <summary>v1129 S: sandbox AI activity counters (evidence for the balance sim / report).</summary>
         public int playerAttacks, aiWarsDeclared, aiWarsWon, aiAccords, aiGrowth;
+        /// <summary>v1129 S2ECON: hired 客卿 (GameState.Guests), their cooldowns, AI claims on 無主 resource points, evidence counters.</summary>
+        public HiredKeqing[] keqing = Array.Empty<HiredKeqing>();
+        public KeqingCooldown[] keqingCooldowns = Array.Empty<KeqingCooldown>();
+        public ResourceClaim[] resourceClaims = Array.Empty<ResourceClaim>();
+        public int keqingHired, keqingLeftUnpaid, keqingScattered, keqingWagesPaid, aiResourceSilver, econMusters;
     }
 
     [Serializable] internal sealed class FactionPolicy
@@ -103,8 +108,10 @@ namespace Wuxia
                 int seats = realm.holdings.Length;
                 int marching = world.wars.Where(war => war.attacker == realm.id).Sum(war => war.troops);
                 realm.food = Mathf.Clamp(realm.food + seats * 32 - (realm.troops + marching) / 55, 0, 9000);
-                realm.silver = Mathf.Clamp(realm.silver + seats * 20 - realm.troops / 145 +
-                    6 * world.accords.Count(a => a.kind == "trade" && Involves(a, realm.id)), 0, 9000);
+                // v1129 S2ECON: economy houses keep their treasuries (cap 120000–200000, base 商路 income, dearer upkeep);
+                // everyone else keeps the 9000 cap. Resource-point income is paid per 旬 in EconomyXun.
+                realm.silver = Mathf.Clamp(realm.silver + RealmMonthlySilver(realm,
+                    world.accords.Count(a => a.kind == "trade" && Involves(a, realm.id))), 0, SilverCap(realm.id));
             }
             foreach (var war in world.wars.ToArray())
             {
@@ -120,7 +127,7 @@ namespace Wuxia
                 if (war.troops == 0)
                 {
                     if (war.declared >= MonthStamp) continue;
-                    war.troops = MarchingStrength(attacker);
+                    war.troops = JianghuMarch(attacker); // v1129 S2ECON: 邊防牽制
                     attacker.troops -= war.troops;
                     attacker.food = Mathf.Max(0, attacker.food - 24);
                     continue;
@@ -128,7 +135,7 @@ namespace Wuxia
                 if (war.due > MonthStamp) continue;
                 busy.Add(attacker.id);
                 busy.Add(defender.id);
-                float strength = war.troops + attacker.martial;
+                float strength = war.troops + attacker.martial + KeqingPower(attacker.id); // v1129 S2ECON: 客卿
                 float defense = Defense(defender);
                 bool won = strength > defense * UnityEngine.Random.Range(.85f, 1.15f);
                 attacker.troops += Mathf.RoundToInt(war.troops * (won ? .83f : .63f));
@@ -169,7 +176,7 @@ namespace Wuxia
                         .Select(other => (realm: other, days: FactionMap.Route(faction.seat, FindFaction(other.id).seat)?.Days ?? 999,
                             node: other.holdings.FirstOrDefault(node => !realm.holdings.Contains(node) && !HoldsNode(node))))
                         .Where(entry => entry.node != null && entry.days <= (expansion ? 45 : 28))
-                        .Where(entry => (MarchingStrength(realm) + realm.martial - entry.days * 2) / Defense(entry.realm) >=
+                        .Where(entry => (JianghuMarch(realm) + realm.martial + KeqingPower(realm.id) - entry.days * 2) / Defense(entry.realm) >=
                             Threshold(primary, entry.days, difficulty))
                         .OrderBy(entry => entry.days).FirstOrDefault();
                     if (target.realm != null)
@@ -185,7 +192,9 @@ namespace Wuxia
                     }
                 }
                 if (TryFactionAccord(realm, primary, news)) continue;
-                if (realm.food < 35 || realm.silver < 18) continue;
+                EconomyMuster(realm, faction); // v1129 S2ECON: 商幫／世家以銀養兵
+                int growthCost = GrowthSilver(realm.id);
+                if (realm.food < 35 || realm.silver < growthCost) continue;
                 if ((primary == "defense" || (secondary == "defense" && realm.defenses < 30)) && realm.defenses < 90)
                     realm.defenses += 7;
                 else if (primary == "prestige" && realm.martial < 150)
@@ -194,7 +203,7 @@ namespace Wuxia
                     realm.troops += Mathf.RoundToInt((18 + realm.holdings.Length * 4) * (.85f + .15f * difficulty));
                 else continue;
                 world.aiGrowth++; // v1129 S
-                realm.silver -= 18;
+                realm.silver -= growthCost;
                 realm.food -= 8;
                 if (MonthStamp % 6 == 0 && realm.troops > faction.disciples + 100)
                     news.Add(Bulletin(realm.id, $"{faction.Label}整飭軍伍，兵力漸盛。"));
@@ -259,7 +268,8 @@ namespace Wuxia
                 - Story.fieldDispatches.Length * 70;
             bool freeFront = FactionWorld.invasions.Length + (Story.sectRaid == null ? 0 : 1) < difficulty + 1 &&
                 Story.sectRaid?.faction != realm.id && !FactionWorld.invasions.Any(r => r.faction == realm.id);
-            if (hostile && freeFront && MonthStamp >= Story.raidResolvedMonth + 4 &&
+            // v1129 S2ECON: 朝廷 never fights the player — it offers 互市 (resources / technique) instead.
+            if (hostile && !faction.Court && freeFront && MonthStamp >= Story.raidResolvedMonth + 4 &&
                 FactionWorld.envoy == null && realm.food >= 40 && UnityEngine.Random.value < .30f &&
                 MarchingStrength(realm) / Mathf.Max(180, defense) >= Threshold(faction.aiPrimary, days, difficulty))
             {
@@ -269,9 +279,9 @@ namespace Wuxia
                 return true;
             }
             if (FactionWorld.envoy != null || UnityEngine.Random.value >= .025f ||
-                faction.type == "court" && (Patron != null || Attitude(faction) < 0)) return false;
-            string kind = faction.type == "court" ? "submission" :
-                faction.type == "foreign" && HasTie(faction.id, Diplomacy.Trade) && Patron == null ? "foreign_aid" :
+                faction.Court && (Patron != null || Attitude(faction) < 0)) return false;
+            // v1129 S2ECON: every 朝廷 office (incl. 節度使) proposes 互市; 外邦 are ordinary powers and offer trade (no 借兵).
+            string kind = faction.Court ? "submission" :
                 faction.type == "foreign" || faction.aiPrimary == "trade" ? "trade" : hostile ? "peace" : "aid";
             if (kind == "trade" && HasTie(faction.id, Diplomacy.Trade)) return false;
             FactionWorld.envoy = new FactionEnvoy { faction = faction.id, kind = kind, due = MonthStamp + 2,
@@ -283,7 +293,7 @@ namespace Wuxia
 
         internal static string OfferLabel(string kind) => kind switch
         {
-            "aid" => "互援", "trade" => "通商", "peace" => "求和", "submission" => "奉表臣服",
+            "aid" => "互援", "trade" => "通商", "peace" => "求和", "submission" => "奉表互市",
             "foreign_aid" => "輸糧借兵", _ => "最後通牒"
         };
 
@@ -389,7 +399,7 @@ namespace Wuxia
         private static string NameOf(string id) => FindFaction(id)?.Label ?? id;
         private string Bulletin(string id, string news) => (IsFactionKnown(id) ? "【已證實】" : "【傳聞】") + news;
         private static int MarchingStrength(FactionRealm realm) => Mathf.Max(1, realm.troops * 2 / 3);
-        private float Defense(FactionRealm realm) => Mathf.Max(70, realm.troops * .7f + realm.martial + realm.defenses +
+        private float Defense(FactionRealm realm) => Mathf.Max(70, realm.troops * .7f + realm.martial + realm.defenses + KeqingPower(realm.id) +
             FactionWorld.accords.Where(a => a.kind == "aid" && Involves(a, realm.id))
                 .Sum(a => (Realm(a.first == realm.id ? a.second : a.first)?.troops ?? 0) * .13f));
         private static float Threshold(string primary, int days, int difficulty) =>

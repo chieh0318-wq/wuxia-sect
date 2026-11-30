@@ -70,8 +70,7 @@ namespace Wuxia
             {
                 bool mine = state.PlayerOwnsResource(res.id);
                 bool inRange = state.CanRaidResource(res, out int hops);
-                var parentFac = GameState.FindFaction(res.parentFaction);
-                string ownerName = mine ? "本門掌控" : (parentFac?.Label ?? mapData.NodeLabel(res.parentNode));
+                string ownerName = state.ResourceHolderLabel(res); // v1129 S2ECON: current holder or 無主
                 string distTag = mine ? "已掌控" : (inRange ? (hops == 0 ? "同站・可奇襲" : "鄰近 1 站・可奇襲") : $"距 {hops} 站・須靠近");
                 string yieldText = string.Join("・", new[]
                 {

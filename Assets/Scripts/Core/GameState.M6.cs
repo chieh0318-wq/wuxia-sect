@@ -157,7 +157,8 @@ namespace Wuxia
         }
 
         internal bool CanResearch(TechNode node) => !HasTech(node.id) && (node.requires == null || HasTech(node.requires)) &&
-            TechGate(node) == null && BuildingLevel("library") > 0 && Silver >= node.silver && ActionPoints >= node.ap;
+            TechGate(node) == null && BuildingLevel("library") > 0 && Silver >= Mathf.CeilToInt(node.silver * (100 - CourtTechPct) / 100f) &&
+            ActionPoints >= node.ap;
 
         /// <summary>Researches a node, applying its permanent effects; returns the result line.</summary>
         internal string Research(TechNode node, string worker = null)
@@ -170,7 +171,7 @@ namespace Wuxia
                 return "客將不可由本門傳授崤山武學。";
             if (worker != null && AssignmentSystem.Block(this, worker) is string unavailable) return unavailable;
             float quality = worker == null ? 1 : AssignmentSystem.Predict(this, "study", worker).Quality;
-            int silver = Mathf.CeilToInt(node.silver / Mathf.Max(1, quality));
+            int silver = Mathf.CeilToInt(node.silver * (100 - CourtTechPct) / 100f / Mathf.Max(1, quality)); // v1129 S2ECON 朝廷互市
             if (Silver < silver) return "銀兩不足，買不起燈油紙墨。";
             if (!TrySpendAp(node.ap, "tech:" + node.id)) return "行動力不足。";
             Silver -= silver;

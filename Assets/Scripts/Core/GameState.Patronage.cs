@@ -8,9 +8,16 @@ namespace Wuxia
     {
         public string id, label;
         public int silver, food, reputation, orthodox, troops, legitimacy;
+        /// <summary>v1129 S2ECON 朝廷互市: monthly 建材 granted and 研習功法資費 discount (%).</summary>
+        public int materials, techPct;
 
-        internal string Benefit => legitimacy > 0
-            ? $"外交成功率＋{legitimacy}%、招募忠誠＋{legitimacy}。"
+        internal string Benefit => legitimacy > 0 || materials > 0 || techPct > 0
+            ? string.Join("；", new[]
+            {
+                legitimacy > 0 ? $"外交成功率＋{legitimacy}%、招募忠誠＋{legitimacy}" : null,
+                materials > 0 ? $"每月官撥建材＋{materials}" : null,
+                techPct > 0 ? $"研習功法資費 −{techPct}%" : null
+            }.Where(text => text != null)) + "。"
             : $"每次門派戰役可借兵 {troops}。";
         internal string Cost => silver > 0
             ? $"每月上繳銀兩 {silver}、糧食 {food}。"
@@ -20,9 +27,19 @@ namespace Wuxia
     public sealed partial class GameState
     {
         internal MapFaction Patron => FindFaction(Story.patronFaction);
-        internal static PatronageTerms Patronage(MapFaction faction) => faction?.Court == true
-            ? Diplomacy.Data.patronage?.FirstOrDefault(terms => terms.id == faction.type)
-            : null;
+        /// <summary>
+        /// v1129 S2ECON: only the 10 朝廷 offices offer terms, and they are 互市 (tribute for 名分, 建材 and 功法) from
+        /// economy.json courtExchange — 黑山 and the 外邦 are no longer 朝廷, so the old 外邦借兵 600 is gone.
+        /// </summary>
+        internal static PatronageTerms Patronage(MapFaction faction)
+        {
+            if (faction?.Court != true) return null;
+            string id = faction.type == "court" ? "court" : "military";
+            return (Economy.courtExchange is { Length: > 0 } exchange ? exchange : Diplomacy.Data.patronage)
+                ?.FirstOrDefault(terms => terms != null && terms.id == id);
+        }
+        /// <summary>v1129 S2ECON: 朝廷互市 discount on 研習功法 silver (0 without a court tie).</summary>
+        internal int CourtTechPct => Mathf.Clamp(Patronage(Patron)?.techPct ?? 0, 0, 80);
         internal int CampaignSupport => Patronage(Patron)?.troops ?? 0;
         internal int Legitimacy => Patronage(Patron)?.legitimacy ?? 0;
 
@@ -75,6 +92,7 @@ namespace Wuxia
 
         internal void PatronMonth(MonthlyReport report)
         {
+            MigrateEconomyV1129(report);
             var patron = Patron;
             var terms = Patronage(patron);
             if (terms == null) return;
@@ -86,7 +104,9 @@ namespace Wuxia
             if (terms.silver == 0) return;
             Silver -= terms.silver;
             Food -= terms.food;
-            report.Lines.Add($"上繳{patron.Label}　銀兩 −{terms.silver}、糧食 −{terms.food}。");
+            Story.materials += terms.materials;
+            report.Lines.Add($"上繳{patron.Label}　銀兩 −{terms.silver}、糧食 −{terms.food}" +
+                (terms.materials > 0 ? $"；官撥建材 +{terms.materials}。" : "。"));
         }
     }
 }

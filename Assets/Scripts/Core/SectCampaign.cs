@@ -81,6 +81,8 @@ namespace Wuxia
                 Capacity = strength / divisions + (i < strength % divisions ? 1 : 0),
                 Attack = 21 + Math.Min(20, foe.reputation / 5), Defense = 6, Speed = 15 + i * 2
             }).ToArray();
+            // v1129 S2ECON: a house's hired 客卿 stand in the front line as named masters (not extra troops).
+            Enemies = Enemies.Concat(state.KeqingWarUnits(foe)).ToArray();
         }
 
         internal static int CommandCapacity(GameState state, string id)

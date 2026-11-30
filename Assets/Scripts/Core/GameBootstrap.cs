@@ -1192,7 +1192,7 @@ namespace Wuxia
             {
                 if (party == null || party.Length == 0) return;
                 if (!state.TrySpendAp(1, "raid_resource")) return;
-                var parentFac = GameState.FindFaction(res.parentFaction);
+                var parentFac = state.ResourceHolderFaction(res); // v1129 S2ECON: whoever holds the point now
                 string foeName = parentFac != null ? $"{parentFac.Label}守衛" : "資源點守衛";
                 int baseStr = parentFac != null ? state.EffectiveFactionStrength(parentFac) : 65;
                 var request = BattleRequest.MapAssault(foeName, $"{res.name}守將", parentFac?.PortraitId ?? "",

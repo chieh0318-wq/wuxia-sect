@@ -253,6 +253,7 @@ namespace Wuxia
                 state.Story.usedPortraits ??= Array.Empty<StoryValue>();
                 foreach (var disciple in state.Disciples)
                 {
+                    if (disciple.title is "雜役" or "雜役弟子") disciple.title = AssignmentSystem.Ladder[0].Name;
                     // Named disciples always resync to their own portrait, overriding stale ids from old saves.
                     if (state.IsNamedDisciple(disciple.id) && PortraitService.FindPortrait(disciple.id) != null)
                         disciple.portrait = disciple.id;

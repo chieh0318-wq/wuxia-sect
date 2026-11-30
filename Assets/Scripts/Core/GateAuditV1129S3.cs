@@ -30,7 +30,7 @@ namespace Wuxia
                 leader.gateMorale = kind;
                 if (named) leader.gateIdentity = new GatePrisoner { name = "掌門", faction = "shaolin" };
                 var field = new List<BattleCombatant> { leader, Unit("長老", 1) };
-                field.AddRange(Enumerable.Range(0, 10).Select(i => Unit("雜役" + i)));
+                field.AddRange(Enumerable.Range(0, 10).Select(i => Unit("寨丁" + i)));
                 var model = new BattleModel(new List<BattleCombatant> { Unit("主角", player: true) }, field, catalog,
                     seed, () => false, () => ("", 0, 0));
                 return (model, field);
@@ -49,7 +49,7 @@ namespace Wuxia
             monastery.Step("attack", famous.First(u => u.gateRank == 1));
             Check(monastery.DefenderMorale == 20, "長老倒下 −20");
             stronghold.Step("attack", bandit[0]);
-            Check(stronghold.DefenderMorale == 5 && stronghold.EnemyReserveCount == 0 && !stronghold.Won, "山寨雜役潰散，長老仍守");
+            Check(stronghold.DefenderMorale == 5 && stronghold.EnemyReserveCount == 0 && !stronghold.Won, "寨丁潰散，長老仍守");
             house.Step("attack", merchant[0]);
             Check(house.Won && house.EnemyReserveCount == 0 && house.GateOutcomes.Count == 0,
                 "商幫投降可結束戰鬥，無名者不入監");

@@ -25,7 +25,7 @@ namespace Wuxia
             Check(AssignmentSystem.Commit(state, one, "gather_materials", 1) && state.TrySpendAp(1, "s7-audit") &&
                 state.ActionPoints == ap - 1 && AssignmentSystem.Block(state, hero) == "本旬行動已用完", "paid work uses action pool and global AP");
 
-            var novice = new DiscipleData { id = "s7_audit_novice", name = "試招雜役", talents = new[] { "double_duty" } };
+            var novice = new DiscipleData { id = "s7_audit_novice", name = "試招記名弟子", talents = new[] { "double_duty" } };
             int beds = state.Beds;
             for (int i = 0; i <= beds; i++)
                 state.Disciples.Add(new DiscipleData { id = "s7_audit_" + i, name = "試招門人" });

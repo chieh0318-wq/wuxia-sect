@@ -334,7 +334,7 @@ namespace Wuxia
             float breadth = Mathf.Lerp(.87f, 1.13f, look.build) * (look.gender == "女" ? .93f : 1);
             root.localScale = new Vector3(breadth, 1, 1);
             Color ink = Tint(look.hairColor, new Color(.12f, .095f, .086f));
-            Color robe = Tint(look.robeColor, look.role == "雜役" ? new Color(.45f, .39f, .31f) : new Color(.28f, .38f, .42f));
+            Color robe = Tint(look.robeColor, (look.role is "記名弟子" or "雜役") ? new Color(.45f, .39f, .31f) : new Color(.28f, .38f, .42f));
             robe = Color.Lerp(robe, new Color(.45f, .42f, .37f), .22f);
             Color lining = Color.Lerp(robe, new Color(.79f, .68f, .53f), .64f);
             Color sash = Tint(look.sashColor, robe * .64f);

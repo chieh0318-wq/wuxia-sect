@@ -25,7 +25,7 @@ namespace Wuxia
         {
             // v1129 X: contribution is credited per assignment and charges refill every 旬 (3× a month), so the
             // promotion thresholds are ×3 (was 0/4/12/24/42) to keep the monthly-era promotion pace.
-            new("雜役", 0, 1, 0),
+            new("記名弟子", 0, 1, 0),
             new("外門", 12, 1, 0),
             new("內門", 36, 1, 1),
             new("親傳", 72, 1, 2),

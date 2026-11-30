@@ -141,7 +141,7 @@ namespace Wuxia
         {
             var targets = PoachableTargets();
             ui.ShowCreation("私下挖角・他派門人",
-                new[] { $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　新收雜役不限名額　｜　點選人物查看詳情與所屬門派情報；挖角須耗行動力 2 與厚禮。" },
+                new[] { $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　新收記名弟子不限名額　｜　點選人物查看詳情與所屬門派情報；挖角須耗行動力 2 與厚禮。" },
                 new[] { ("返回招賢", (Action)(() => OpenRecruitment(recruitmentAction))) }, null);
             if (targets.Length == 0)
             {
@@ -452,7 +452,7 @@ namespace Wuxia
                     FillCandidates();
                 }));
             ui.ShowCreation(activeMethod.name,
-                new[] { $"銀兩 {state.Silver}　已收徒 {accepted}／{Recruitment.maxAcceptPerVisit}　新收雜役不限床位。", $"外門以上床位 {AssignmentSystem.RankedCount(state)}／{state.Beds}　點姓名可查候選人詳情。" }, buttons, null);
+                new[] { $"銀兩 {state.Silver}　已收徒 {accepted}／{Recruitment.maxAcceptPerVisit}　新收記名弟子不限床位。", $"外門以上床位 {AssignmentSystem.RankedCount(state)}／{state.Beds}　點姓名可查候選人詳情。" }, buttons, null);
             ui.RecruitPicker(candidates, recruitSort, RecruitPrice, RecruitRestriction, ShowCandidates, ReviewCandidate);
         }
 
@@ -478,7 +478,7 @@ namespace Wuxia
                 return;
             state.Pay(cost, silver);
             state.Apply(recruitmentAction.effect);
-            candidate.title ??= "雜役";
+            candidate.title ??= "記名弟子";
             candidate.trait ??= candidate.personality;
             state.Disciples.Add(candidate);
             AssignmentSystem.StartAsNovice(state, candidate.id);
@@ -496,7 +496,7 @@ namespace Wuxia
             if (doneVisit) candidates = null;
             ui.Refresh(state);
             ShowCommands();
-            ShowActionResult("招收弟子", before, $"{candidate.name}以雜役身分入門，入門忠誠 {candidate.loyalty}／100。",
+            ShowActionResult("招收弟子", before, $"{candidate.name}以記名弟子身分入門，入門忠誠 {candidate.loyalty}／100。",
                 doneVisit ? (Action)null : ShowCandidates,
                 speakerId: candidate.id,
                 spokenLine: candidate.story?.acceptText ?? $"弟子{candidate.name}拜見掌門！往後必勤勉修習，不負山門栽培。");

@@ -190,7 +190,7 @@ namespace Wuxia
             var tInner = new HierarchyTier { rankTitle = "內門弟子（各房執事）", maxSeats = AssignmentSystem.SeatLimit(state, 2) };
             var tOuter = new HierarchyTier { rankTitle = "外門弟子", maxSeats = AssignmentSystem.SeatLimit(state, 1) };
 
-            var tNovice = new HierarchyTier { rankTitle = "雜役", maxSeats = -1 };
+            var tNovice = new HierarchyTier { rankTitle = "記名弟子", maxSeats = -1 };
 
             void AddNode(HierarchyTier tier, StoryCharacter p)
             {

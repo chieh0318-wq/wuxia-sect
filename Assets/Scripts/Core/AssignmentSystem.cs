@@ -93,7 +93,7 @@ namespace Wuxia
                 record.used++;
                 if (action != null)
                 {
-                    if (action is "combat" or "campaign" or "build" or "farming" or "gather_materials")
+                    if (action is "combat" or "campaign" or "build" or "build_plot" or "farming" or "gather_materials")
                         state.StrainRecruit(id);
                     state.PracticeWork(id, Relevance(action).Skill);
                     state.RecordTalentActivity(id, action);
@@ -194,12 +194,13 @@ namespace Wuxia
             float clamped = AttributeSystem.WorkQuality(rank, value, basis);
             string talentKey = TalentKeyFor(actionId, skill);
             float talentPct = talentKey == null ? 0f : state.TalentValue(id, talentKey, 20);
-            float total = clamped * (1f + talentPct / 100f) * state.LoyaltyFactor(id);
+            float withTalent = clamped * (1f + talentPct / 100f);
+            float total = withTalent * state.LoyaltyFactor(id);
             string skillLabel = skill == null ? $"基礎（{RankSystem.At(rank)}）" : $"{EffectText.LineName(skill)} {RankSystem.At(rank)}";
             int attrIdx = AttributeSystem.Index(attribute);
             string attrName = attribute == "cha" ? "口才" : attrIdx >= 0 ? AttributeSystem.Names[attrIdx] : attribute;
             return new QualityBreakdown(skill, skillLabel, rank, attrName, value, basis,
-                baseQ, skillBonus, attrBonus, unclamped, clamped, talentKey, talentPct, total - clamped, total);
+                baseQ, skillBonus, attrBonus, unclamped, clamped, talentKey, talentPct, withTalent - clamped, total);
         }
 
         internal static (float Success, float Quality, string Detail) Predict(GameState state, string actionId, string id)

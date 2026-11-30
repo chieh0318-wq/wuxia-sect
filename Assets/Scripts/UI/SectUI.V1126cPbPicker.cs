@@ -159,6 +159,8 @@ namespace Wuxia
             bool isBuild = action == "build_plot";
             float clampDelta = b.ClampedBase - b.Unclamped;
             var otherParts = new List<string>();
+            float loyalty = state.LoyaltyFactor(id);
+            if (loyalty < 1f) otherParts.Add($"忠誠對出力 ×{loyalty:0.##}");
             if (Mathf.Abs(clampDelta) >= 0.005f)
                 otherParts.Add($"基礎上下限（60%～180%）{clampDelta:+0%;-0%}");
             if (isBuild)

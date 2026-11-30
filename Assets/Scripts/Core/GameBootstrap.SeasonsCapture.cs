@@ -54,6 +54,10 @@ namespace Wuxia
                 {
                     SectSeason season = state.Season;
                     string suffix = SeasonArt.Suffix(season);
+                    if (Resources.Load<Texture2D>("Seasons/" + suffix) == null ||
+                        Resources.Load<Texture2D>("WorldMap/map_city_major_" + suffix) == null ||
+                        Resources.Load<Texture2D>("WorldMap/map_sect_peak_" + suffix) == null)
+                        throw new InvalidOperationException("Missing seasonal textures for " + suffix);
                     ui.Refresh(state);
                     yield return null;
                     Shot("courtyard_" + suffix);

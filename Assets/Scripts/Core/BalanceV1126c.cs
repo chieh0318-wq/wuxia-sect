@@ -29,6 +29,9 @@ namespace Wuxia
             // v1129 X: hero training experience → 1–10 秘笈 level XP and → potential (cap) XP. Experience per action is
             // already × 1/3 per 旬 (GameState.TurnScale); these factors set the book-level / cap pace on top of that.
             public float skillXpPerExp = 1.1f; public float capXpPerExp = 8f;
+            // v1129 S: disciples' potential (cap) also grows from drilling / sparring (before: never — every recruit stayed at
+            // its rolled cap forever, sim median C/C for 15 years). Factor on the drill amount; clamped to 天生上限 A+.
+            public float discipleCapXpPerExp = .5f;
         }
 
         /// <summary>Sect housing: beds per 弟子廂房 (before 山門營造法式).</summary>

@@ -133,9 +133,9 @@ namespace Wuxia
                     finished("行動力或出勤次數不足。");
                     return;
                 }
-                int strength = state.EffectiveFactionStrength(foe);
-                int enemyTotal = Mathf.Clamp(3 + strength / 22, 4, 10);
-                float diff = Mathf.Clamp(0.85f + strength / 160f, 0.85f, 1.45f);
+                // v1129 S: shared with the balance sim; adds AI defenses, leader rank vs hero 主修 and 包圍網 state.
+                int enemyTotal = state.AssaultEnemyCount(foe);
+                float diff = state.AssaultDifficulty(foe);
                 var req = new BattleRequest
                 {
                     encounter = BattleEncounter.Boss,
@@ -153,6 +153,7 @@ namespace Wuxia
                         {
                             state.Story.heldNodes = (state.Story.heldNodes ?? Array.Empty<string>()).Append(node.id).Distinct().ToArray();
                             state.ClaimStrongholdFromAI(node.id, foe.id);
+                            state.StartConsolidation(); // v1129 S: 安撫 the new stronghold before the next 攻山
                             state.ApplyEffects(new[] { new GameEffect { key = "relation", @ref = foe.id, value = -25 } });
                             state.Apply(new Yield { reputation = GameState.CampaignWinReputation, silver = 35, food = 25 });
                             foreach (string id in party) AssignmentSystem.Credit(state, id, 3);
@@ -164,7 +165,8 @@ namespace Wuxia
                         ui.Refresh(state);
                         ShowCommands();
                         finished(won
-                            ? $"傾巢攻山大捷！我方 {party.Length} 人擊敗{foe.Label}守山眾高手，奪下{node.Label}（已可切入該據點建設或拆除原有建築）！銀兩＋35、糧食＋25、聲望＋{GameState.CampaignWinReputation}。"
+                            ? $"傾巢攻山大捷！我方 {party.Length} 人擊敗{foe.Label}守山眾高手，奪下{node.Label}（已可切入該據點建設或拆除原有建築）！銀兩＋35、糧食＋25、聲望＋{GameState.CampaignWinReputation}。" +
+                              (state.Story.siegeReadyXun > state.XunStamp ? $"新地須安撫 {state.Story.siegeReadyXun - state.XunStamp} 旬，方可再攻山。" : "")
                             : $"攻山失利，{foe.Label}守山高手頑強，眾人負傷撤回（聲望 −2）。");
                         if (won && node.id == "xiaoshan" && state.RouteFlag("reclaimed_xiaoshan") == 0)
                             TriggerReclaimXiaoshanStory();

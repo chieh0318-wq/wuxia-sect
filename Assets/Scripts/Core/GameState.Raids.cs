@@ -118,6 +118,7 @@ namespace Wuxia
             string location = WarNode(raid.target);
             if (won)
             {
+                LeagueRepelled(raid.faction); // v1129 S: 包圍網 members lose heart when repelled
                 Apply(new Yield { reputation = 4, silver = 15 });
                 return $"{location}守住了。銀兩＋15、聲望＋4。";
             }
@@ -125,7 +126,10 @@ namespace Wuxia
             Food = Mathf.Max(0, Food - 25);
             Reputation -= 5;
             if (raid.target != StartNode)
+            {
                 Story.heldNodes = (Story.heldNodes ?? Array.Empty<string>()).Where(id => id != raid.target).ToArray();
+                ReturnNodeToRealm(raid.target, raid.faction); // v1129 S: the attacker garrisons the lost node
+            }
             return $"{prefix}{location}{(raid.target == StartNode ? "遭洗劫" : "失守")}。銀兩最多損失35、糧食最多損失25、聲望 −5。";
         }
     }

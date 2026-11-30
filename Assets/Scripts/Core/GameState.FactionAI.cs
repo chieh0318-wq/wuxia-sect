@@ -38,6 +38,10 @@ namespace Wuxia
         public FactionAccord[] accords = Array.Empty<FactionAccord>();
         public FactionEnvoy envoy;
         public SectRaid[] invasions = Array.Empty<SectRaid>();
+        /// <summary>v1129 S: 包圍網 (coalition of nearby rivals against a fast-growing player) — see GameState.V1129Siege.</summary>
+        public SiegeLeague league = new();
+        /// <summary>v1129 S: sandbox AI activity counters (evidence for the balance sim / report).</summary>
+        public int playerAttacks, aiWarsDeclared, aiWarsWon, aiAccords, aiGrowth;
     }
 
     [Serializable] internal sealed class FactionPolicy
@@ -134,6 +138,7 @@ namespace Wuxia
                     defender.holdings = defender.holdings.Where(node => node != war.target).ToArray();
                     attacker.holdings = attacker.holdings.Append(war.target).Distinct().ToArray();
                     attacker.troops = Mathf.Max(20, attacker.troops - 35);
+                    world.aiWarsWon++; // v1129 S
                     if (!Active(defender))
                     {
                         defender.patron = attacker.id;
@@ -174,6 +179,7 @@ namespace Wuxia
                             attacker = realm.id, defender = target.realm.id, target = target.node, declared = MonthStamp,
                             due = MonthStamp + 2 + target.days / 30
                         }).ToArray();
+                        world.aiWarsDeclared++; // v1129 S
                         news.Add(Bulletin(realm.id, $"{faction.Label}向{NameOf(target.realm.id)}宣戰。"));
                         continue;
                     }
@@ -187,11 +193,13 @@ namespace Wuxia
                 else if (realm.troops < Mathf.Max(240, faction.disciples * 2))
                     realm.troops += Mathf.RoundToInt((18 + realm.holdings.Length * 4) * (.85f + .15f * difficulty));
                 else continue;
+                world.aiGrowth++; // v1129 S
                 realm.silver -= 18;
                 realm.food -= 8;
                 if (MonthStamp % 6 == 0 && realm.troops > faction.disciples + 100)
                     news.Add(Bulletin(realm.id, $"{faction.Label}整飭軍伍，兵力漸盛。"));
             }
+            SiegeLeagueMonth(news); // v1129 S: 包圍網
             report.Lines.Add("江湖大事");
             report.Lines.AddRange(news.Count == 0 ? new[] { "未聞要事。" } : news.ToArray());
             var rising = world.realms.Where(r => Active(r) && !FindFaction(r.id).Court)
@@ -224,6 +232,7 @@ namespace Wuxia
             }
             partner.realm.nextOffer = Math.Max(partner.realm.nextOffer, MonthStamp + 2);
             MakeAccord(realm.id, partner.realm.id, kind, length);
+            FactionWorld.aiAccords++; // v1129 S
             news.Add(Bulletin(realm.id, $"{faction.Label}與{NameOf(partner.realm.id)}{(kind == "trade" ? "互通商旅" : "立約互援")}。"));
             return true;
         }
@@ -333,6 +342,7 @@ namespace Wuxia
                 if (Story.sectRaid == null) Story.sectRaid = invasion;
                 else FactionWorld.invasions = FactionWorld.invasions.Append(invasion).ToArray();
                 FactionWorld.raids++;
+                FactionWorld.playerAttacks++; // v1129 S
                 return $"{faction.Label}已出兵，宜遣細作探查。";
             }
             return "議約未成，使者告辭。";

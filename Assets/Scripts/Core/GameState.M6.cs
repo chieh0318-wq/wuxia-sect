@@ -150,6 +150,7 @@ namespace Wuxia
             if (!foe.Outlaw && Attitude(foe) > -25)
                 return foe.Court ? $"攻打將與{foe.Label}為敵，須先在外交交惡。"
                     : $"與{foe.Label}尚未敵對，須先在外交交惡。";
+            if (SiegeBlock(foe) is string siege) return siege; // v1129 S: 叩關 rank gate & 安撫 after a conquest
             if (PartyNode != node.id) return "須先率隊抵達此地。";
             if (ActionPoints < 2) return "攻打需要 2 點行動力。";
             return null;

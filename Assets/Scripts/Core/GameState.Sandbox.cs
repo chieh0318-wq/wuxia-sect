@@ -118,6 +118,7 @@ namespace Wuxia
         {
             var rec = GetOrCreateStronghold(nodeId, previousFactionId);
             rec.ownerFaction = "player";
+            OnPlayerConquered(nodeId); // v1129 S: the node leaves the living AI realm (income, wars, 包圍網)
             // Also automatically claim any regional resource nodes tethered to this conquered stronghold!
             foreach (var res in RegionalResources.Where(r => r.parentNode == nodeId))
                 SetResourceOwnerPlayer(res.id, true);
@@ -251,6 +252,7 @@ namespace Wuxia
             {
                 string pick = AiBuildPool[UnityEngine.Random.Range(0, AiBuildPool.Length)];
                 rec.buildingIds[emptySlot] = pick;
+                AiBuildingGrowth(builder.id, pick); // v1129 S: the building really strengthens the realm
                 string bName = Data.Buildings.FirstOrDefault(b => b.id == pick)?.name ?? pick;
                 report?.Lines.Add($"江湖動態：{builder.Label}於{WorldMapData.Load().NodeLabel(builder.seat)}擴建了【{bName}】，實力更進一層。");
             }
@@ -263,11 +265,12 @@ namespace Wuxia
                 if (a != b)
                 {
                     int roll = UnityEngine.Random.Range(0, 3);
-                    if (roll == 0)
+                    // v1129 S: the trade / rift rumours now change the living world (were text only).
+                    if (roll == 0 && AiRumourTrade(a.id, b.id))
                         report?.Lines.Add($"江湖動態：{a.Label}與{b.Label}互派使者通商結好，聲勢漸隆。");
-                    else if (roll == 1)
+                    else if (roll == 1 && AiRumourArt(a.id))
                         report?.Lines.Add($"江湖動態：{a.Label}門下弟子於秘境偶得前朝劍譜，門中武風大盛。");
-                    else
+                    else if (roll == 2 && AiRumourRift(a.id, b.id))
                         report?.Lines.Add($"江湖動態：{a.Label}與{b.Label}因外圍資源歸屬生隙，雙方關係趨緊。");
                 }
             }

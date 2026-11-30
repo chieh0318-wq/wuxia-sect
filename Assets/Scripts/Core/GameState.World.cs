@@ -64,17 +64,24 @@ namespace Wuxia
         {
             if (days <= 0)
                 return;
-            int day = Day + days;
-            while (day > DaysPerMonth)
+            // v1129 S: one turn = one 旬 — every 旬 boundary crossed on the road runs the 旬 settlement (EndMonth moves
+            // the calendar to day 11 / 21 / next month's 1). The old loop only ticked at month ends, so a 20-day march
+            // from the 1st skipped two 旬 of income, AP refills and dispatch progress.
+            int remaining = days;
+            while (remaining > 0)
             {
-                day -= DaysPerMonth;
-                Story.day = 1;
+                int toNext = (Day < 11 ? 11 : Day < 21 ? 21 : DaysPerMonth + 1) - Day;
+                if (remaining < toNext)
+                {
+                    Story.day = Day + remaining;
+                    break;
+                }
+                remaining -= toNext;
                 var before = (Silver, Food, Reputation);
                 var report = EndMonth();
                 report.Net = (Silver - before.Silver, Food - before.Food, Reputation - before.Reputation);
                 PendingReports.Add(report);
             }
-            Story.day = day;
         }
 
         public bool IsFactionKnown(string id) =>

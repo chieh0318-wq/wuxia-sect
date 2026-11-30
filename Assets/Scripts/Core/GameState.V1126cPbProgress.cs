@@ -153,6 +153,9 @@ namespace Wuxia
         private string PracticeMartialLine(string id, SkillLine line, float amount)
         {
             string before = MartialLineProgress(line);
+            // v1129 S: disciples' cap grows slowly with practice (up to 天生上限 A+); the hero's cap grows in AdvanceHeroSkillLevel.
+            if (id != HeroId && line != null && amount > 0 && BalanceV1126c.Martial.discipleCapXpPerExp > 0)
+                RankSystem.AddCapProgress(line, amount * BalanceV1126c.Martial.discipleCapXpPerExp, RankSystem.Index(RankSystem.CreationMaxCap));
             TrainLine(line, amount / Mathf.Max(1, BalanceV1126c.Martial.drillProgress));
             if (line != null && !CanAdvance(line))
             {

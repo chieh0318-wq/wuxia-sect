@@ -27,13 +27,21 @@ namespace Wuxia
             public int silver, food, reputation, members, topTier, heroTier, heroCap, techs, maxTechTier, routes, settled,
                 tradeYear, loyal, subjects, held, masters, grand, ap, income, discTier, discCap, bookLv2, bookLv1;
             public bool[] met;
+            // v1129 S: sandbox AI / 包圍網 evidence (cumulative counters unless noted)
+            public int hostile, realms, maxRealmHold, playerAttacks, defWin, defLoss, league, leagueFormed, leagueBroken,
+                assaults, assaultWins, aiWars, aiWins, aiAccords, aiGrowth, discTop;
+            public float assaultDiff;
         }
 
         private sealed class Run
         {
             public Sample[] months;
             public readonly Dictionary<string, int> repBySource = Sources.ToDictionary(s => s, _ => 0);
-            public int firstTier4 = -1, firstSss = -1;
+            public int firstTier4 = -1, firstSss = -1, firstS = -1, firstSs = -1, firstLeague = -1, firstBreak = -1;
+            public readonly Dictionary<string, int> breakthroughs = new();
+            public readonly List<string> news = new();
+            public readonly List<string> realmSnapshots = new();
+            public int assaults, assaultWins, defWin, defLoss; public float diffSum;
         }
 
         private static string style;
@@ -63,6 +71,9 @@ namespace Wuxia
             for (int si = 0; si < Styles.Length; si++)
             {
                 style = Styles[si];
+                // v1129 S: WUXIA_SIM_STYLES=conqueror,balanced limits the run (quick tuning passes).
+                string only = Environment.GetEnvironmentVariable("WUXIA_SIM_STYLES");
+                if (!string.IsNullOrEmpty(only) && !only.Split(',').Contains(style)) continue;
                 var runs = new List<Run>();
                 for (int seed = 0; seed < seeds; seed++)
                 {
@@ -110,7 +121,10 @@ namespace Wuxia
                 md.AppendLine("聲望來源（每局平均，全期）：" + string.Join("、", Sources.Select(src =>
                     $"{SourceName(src)} {(runs.Count == 0 ? 0 : runs.Average(run => run.repBySource[src])):0}")));
                 md.AppendLine();
+                SandboxSection(md, runs, years, style == "conqueror");
             }
+            md.AppendLine("攻城步驟計數（除錯）：" + string.Join("、", WhyCount.Select(kv => kv.Key + " " + kv.Value)));
+            md.AppendLine();
             md.AppendLine("## 總表：各玩法破關年");
             md.AppendLine();
             md.AppendLine("| 玩法 | 破關之路 | 達成局數／中位年（P10–P90） |");
@@ -120,6 +134,48 @@ namespace Wuxia
             File.WriteAllText(stem + ".md", md.ToString(), new UTF8Encoding(false));
             GameState.LegacyXunScaling = false;
             Debug.Log("[BalanceSim] done → " + stem + ".md");
+        }
+
+        /// <summary>v1129 S: per-year sandbox AI / conquest / 包圍網 table (medians of per-year deltas; league = % of runs).</summary>
+        private static void SandboxSection(StringBuilder md, List<Run> runs, int years, bool detail)
+        {
+            if (runs.Count == 0) return;
+            md.AppendLine(detail ? "### 武力征服逐年（中位數；「年內」= 當年新增；包圍網 = 年末處於包圍網中的局數）" : "### 沙盒勢力逐年（中位數）");
+            md.AppendLine();
+            md.AppendLine("| 年 | 據點 | 活躍勢力 | 敵對勢力 | 最大勢力據點 | 對玩家出兵(年內) | 守城 勝/敗(年內) | 攻山 次/勝(年內) | 平均攻山難度 | 包圍網(年末) | AI宣戰/易主/結約/成長(年內) | 主角主修/上限 | 弟子中位/最高 | 聲望 |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+            for (int year = 1; year <= years; year++)
+            {
+                int index = year * 12 - 1, prev = index - 12;
+                var live = runs.Where(r => r.months.Length > index).ToArray();
+                int Med(Func<Sample, int> pick) => Median(live.Select(r => pick(r.months[index])));
+                int Delta(Func<Sample, int> pick) => Median(live.Select(r => pick(r.months[index]) - (prev >= 0 ? pick(r.months[prev]) : 0)));
+                float diff = live.Select(r => r.months[index].assaultDiff).DefaultIfEmpty(0).Average();
+                md.AppendLine($"| {year} | {Med(s => s.held)} | {Med(s => s.realms)} | {Med(s => s.hostile)} | {Med(s => s.maxRealmHold)} | {Delta(s => s.playerAttacks)} | " +
+                    $"{Delta(s => s.defWin)}/{Delta(s => s.defLoss)} | {Delta(s => s.assaults)}/{Delta(s => s.assaultWins)} | {diff:0.00} | {live.Count(r => r.months[index].league > 0)}/{live.Length} | " +
+                    $"{Delta(s => s.aiWars)}/{Delta(s => s.aiWins)}/{Delta(s => s.aiAccords)}/{Delta(s => s.aiGrowth)} | {RankSystem.At(Med(s => s.heroTier))}/{RankSystem.At(Med(s => s.heroCap))} | " +
+                    $"{RankSystem.At(Med(s => s.discTier))}/{RankSystem.At(Med(s => s.discTop))} | {Med(s => s.reputation)} |");
+            }
+            md.AppendLine();
+            md.AppendLine($"- 包圍網成立：{Percentiles(runs.Select(r => r.firstLeague).ToArray(), runs.Count)}");
+            md.AppendLine($"- 包圍網首次被擊潰：{Percentiles(runs.Select(r => r.firstBreak).ToArray(), runs.Count)}");
+            md.AppendLine($"- 主角主修首達 S：{Percentiles(runs.Select(r => r.firstS).ToArray(), runs.Count)}；SS：{Percentiles(runs.Select(r => r.firstSs).ToArray(), runs.Count)}");
+            foreach (string id in runs.SelectMany(r => r.breakthroughs.Keys).Distinct())
+                md.AppendLine($"- 突破「{RankSystem.Catalog.breakthroughs?.FirstOrDefault(b => b.id == id)?.name ?? id}」：{Percentiles(runs.Select(r => r.breakthroughs.TryGetValue(id, out int m) ? m : -1).ToArray(), runs.Count)}");
+            int total = runs.Sum(r => r.assaults);
+            if (total > 0) md.AppendLine($"- 攻山總勝率 {runs.Sum(r => r.assaultWins) * 100f / total:0}%（{total} 戰）；守城勝率 {runs.Sum(r => r.defWin) * 100f / Math.Max(1, runs.Sum(r => r.defWin + r.defLoss)):0}%（{runs.Sum(r => r.defWin + r.defLoss)} 戰）");
+            md.AppendLine();
+            if (!detail) return;
+            md.AppendLine("#### 第 1 局：各勢力據點／實力（年末前 6 大）");
+            md.AppendLine();
+            foreach (string line in runs[0].realmSnapshots) md.AppendLine("- " + line);
+            md.AppendLine();
+            md.AppendLine("#### 第 1 局：江湖大事節錄（月結報告原文，關鍵字：包圍網／宣戰／易主／通牒／出兵／守住／失守／結約／擴建）");
+            md.AppendLine();
+            foreach (string line in runs[0].news.Where(l => l.Contains("包圍網") || l.Contains("出兵") || l.Contains("失守") || l.Contains("守住了")).Take(40)
+                .Concat(runs[0].news.Where(l => !(l.Contains("包圍網") || l.Contains("出兵") || l.Contains("失守") || l.Contains("守住了"))).Take(30)))
+                md.AppendLine("- " + line);
+            md.AppendLine();
         }
 
         private static string SourceName(string src) => src switch
@@ -179,21 +235,43 @@ namespace Wuxia
             var samples = new List<Sample>();
             int recruits = 0;
             int silverBefore = s.Silver;
+            partyNode = start; skipTurns = 0; carryDays = 0;
             for (int turn = 0; turn < years * 12 * GameState.XunPerMonth; turn++)
             {
                 int month = samples.Count;
-                Spend(s, map, ref recruits);
+                // v1129 S: a march of N days really passes N/10 旬 with no orders given (WorldMapScreen → AdvanceDays).
+                if (skipTurns > 0) skipTurns--;
+                else Spend(s, map, ref recruits);
                 Track(s, "month", () =>
                 {
                     if (s.RaidReady) DefendRaid(s);
                     if (s.PendingDiploEvent != null) s.ResolveDiploEvent(0);
-                    s.EndMonth();
+                    var report = s.EndMonth();
+                    if (current.news.Count < 400)
+                        foreach (string line in report.Lines)
+                            if (NewsKeys.Any(line.Contains)) current.news.Add($"{s.Year}年{s.Month}月　{line}");
                 });
+                foreach (string b in s.Protagonist.breakthroughs ?? Array.Empty<string>())
+                    if (!current.breakthroughs.ContainsKey(b)) current.breakthroughs[b] = month;
                 if (s.XunIndex != 0) continue; // v1129 X: sample once per month, after the 下旬 settlement
                 var victory = s.Victory;
                 int maxTier = GameState.TechTree.Where(node => s.HasTech(node.id)).Select(node => node.tier).DefaultIfEmpty(0).Max();
                 if (maxTier >= 4 && current.firstTier4 < 0) current.firstTier4 = month;
                 if (s.HeroMajorTier >= RankSystem.Index("SSS") && current.firstSss < 0) current.firstSss = month;
+                if (s.HeroMajorTier >= RankSystem.Index("S") && current.firstS < 0) current.firstS = month;
+                if (s.HeroMajorTier >= RankSystem.Index("SS") && current.firstSs < 0) current.firstSs = month;
+                var world = s.FactionWorld;
+                var league = s.League;
+                if (league.formedCount > 0 && current.firstLeague < 0) current.firstLeague = month;
+                if (league.broken > 0 && current.firstBreak < 0) current.firstBreak = month;
+                var living = (world.realms ?? Array.Empty<FactionRealm>()).Where(r => r.holdings?.Length > 0)
+                    .Select(r => (realm: r, faction: GameState.FindFaction(r.id)))
+                    .Where(e => e.faction != null && !e.faction.Court && !e.faction.special).ToArray();
+                int yearEnd = (month + 1) % 12 == 0 ? (month + 1) / 12 : 0;
+                if (new[] { 1, 3, 5, 8, 10, 15 }.Contains(yearEnd))
+                    current.realmSnapshots.Add($"第 {yearEnd} 年：" + string.Join("；", living.OrderByDescending(e => e.realm.holdings.Length)
+                        .ThenByDescending(e => e.realm.troops).Take(6).Select(e =>
+                        $"{e.faction.Label} 據點{e.realm.holdings.Length}・兵{e.realm.troops}・武{e.realm.martial}・防{e.realm.defenses}・態度{s.Attitude(e.faction)}{(s.InLeague(e.realm.id) ? "・盟" : "")}")));
                 samples.Add(new Sample
                 {
                     silver = s.Silver, food = s.Food, reputation = s.Reputation, members = s.Disciples.Count + 1,
@@ -206,7 +284,15 @@ namespace Wuxia
                     discTier = Median(s.Disciples.Select(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>())))),
                     discCap = Median(s.Disciples.Select(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>(), cap: true)))),
                     bookLv2 = SkillMastery.LevelOf(hero.skillLevels, "xiaoshan13"), bookLv1 = SkillMastery.LevelOf(hero.skillLevels, "qingping"),
-                    met = GameState.RouteIds.Select(id => s.Route(id).Met).ToArray()
+                    met = GameState.RouteIds.Select(id => s.Route(id).Met).ToArray(),
+                    hostile = living.Count(e => s.Attitude(e.faction) <= -25), realms = living.Length,
+                    maxRealmHold = living.Select(e => e.realm.holdings.Length).DefaultIfEmpty(0).Max(),
+                    playerAttacks = world.playerAttacks, defWin = current.defWin, defLoss = current.defLoss,
+                    league = league.Active ? 1 : 0, leagueFormed = league.formedCount, leagueBroken = league.broken,
+                    assaults = current.assaults, assaultWins = current.assaultWins,
+                    aiWars = world.aiWarsDeclared, aiWins = world.aiWarsWon, aiAccords = world.aiAccords, aiGrowth = world.aiGrowth,
+                    discTop = s.Disciples.Select(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>()))).DefaultIfEmpty(0).Max(),
+                    assaultDiff = current.assaults == 0 ? 0 : current.diffSum / current.assaults
                 });
                 silverBefore = s.Silver;
             }
@@ -220,6 +306,10 @@ namespace Wuxia
         }
 
         private static string start = "xiaoshan";
+        private static string partyNode = "xiaoshan";
+        private static int skipTurns, carryDays;
+        private static readonly BattleCatalog Catalog = new();
+        private static readonly string[] NewsKeys = { "包圍網", "宣戰", "易主", "最後通牒", "出兵", "互通商旅", "立約互援", "守住", "失守", "遭洗劫", "擴建了", "通商結好", "生隙", "偶得" };
 
         private static void Spend(GameState s, WorldMapData map, ref int recruits)
         {
@@ -234,7 +324,11 @@ namespace Wuxia
                 if (developed) continue;
                 if (style == "merchant" && Track(s, "trade", () => TradeStep(s, map, includeCourt: true))) continue;
                 if (style == "diplomat" && Track(s, "diplomacy", () => DiplomacyStep(s, map))) continue;
-                if (style == "conqueror" && Track(s, "conquest", () => ConquestStep(s, map))) continue;
+                if (style == "conqueror" && Track(s, "conquest", () => ConquestStep(s, map)))
+                {
+                    if (skipTurns > 0) return; // on the road: the rest of this 旬 passes while marching
+                    continue;
+                }
                 if (style == "martial" && Track(s, "champion", () => ChampionStep(s, map))) continue;
                 if (style == "balanced" && (Track(s, "trade", () => TradeStep(s, map, false)) ||
                     Track(s, "diplomacy", () => DiplomacyStep(s, map)) || Track(s, "champion", () => ChampionStep(s, map)))) continue;
@@ -380,37 +474,105 @@ namespace Wuxia
             return false;
         }
 
+        /// <summary>
+        /// v1129 S: conquest exactly as the player does it — march the party leg by leg along real roads (leg AP via
+        /// TravelCost, days → 旬 that pass with no orders), then 舉派攻山 with GameBootstrap.StartOffensiveCampaign's
+        /// turn-based boss battle (BattleSetup.Create + BattleModel auto-play, difficulty GameState.AssaultDifficulty).
+        /// Before (v1126c–X): an instant SectCampaign troop battle every 旬 from home, no travel, and the conquered node
+        /// stayed in the AI realm → 22–24 strongholds in year 1.
+        /// </summary>
         private static bool ConquestStep(GameState s, WorldMapData map)
         {
-            if (s.ActionPoints < 3) return false;
-            foreach (var f in Near(map, f => !f.special && !f.Court))
+            var realms = s.FactionWorld.realms ?? Array.Empty<FactionRealm>();
+            var options = new List<(MapFaction f, MapNode node, int days)>();
+            foreach (var f in map.Factions.Where(f => !f.special && !f.Court))
             {
-                if (!s.IsFactionKnown(f.id)) { if (Act(s, "envoy", f)) return true; continue; }
-                var node = map.Holdings(f).FirstOrDefault(n => n.id != start && !s.HoldsNode(n.id));
-                if (node == null) continue;
+                var realm = realms.FirstOrDefault(r => r.id == f.id);
+                var holdings = realm?.holdings ?? map.Holdings(f).Select(n => n.id).ToArray();
+                foreach (string id in holdings)
+                {
+                    if (id == start || s.HoldsNode(id) || !map.Nodes.TryGetValue(id, out var node)) continue;
+                    options.Add((f, node, id == partyNode ? 0 : map.Route(partyNode, id)?.Days ?? 999));
+                }
+            }
+            foreach (var (f, node, days) in options.OrderBy(o => o.days))
+            {
+                if (days > 60) { Why("far"); break; }
+                if (!s.IsFactionKnown(f.id)) { Why("unknown"); if (Act(s, "envoy", f)) return true; continue; }
                 if (!f.Outlaw && s.Attitude(f) > -25)
                 {
+                    Why("friendly");
+                    // Friendly sects are absorbed the diplomatic way (附庸 → 併入 adds their strongholds to heldNodes).
+                    if (s.HasTie(f.id, Diplomacy.Vassal) && Act(s, "merge", f)) return true;
+                    if (s.Attitude(f) >= 40 && Act(s, "vassal", f)) return true;
                     if (s.Reputation >= 6 && Act(s, "intimidate", f)) return true;
                     continue;
                 }
-                if (s.HasTie(f.id, Diplomacy.Alliance | Diplomacy.Pact)) continue;
+                if (s.HasTie(f.id, Diplomacy.Alliance | Diplomacy.Pact) || s.Patron?.id == f.id) { Why("tie"); continue; }
+                if (s.Protagonist.injury >= 3) { Why("injured"); return false; }
+                if (s.SiegeBlock(f) is string siege)
+                {
+                    if (s.Story.siegeReadyXun > s.XunStamp) { Why("consolidate"); return false; } // settle first
+                    Why("rank");
+                    continue; // leader too strong for now: next target
+                }
+                if (partyNode != node.id)
+                {
+                    var route = map.Route(partyNode, node.id);
+                    if (route == null || route.Nodes.Count < 2) continue;
+                    var leg = map.Route(partyNode, route.Nodes[1]);
+                    int ap = s.TravelCost(leg.Ap);
+                    // Leave with full AP only when the leg itself needs it; never start a leg we cannot pay for.
+                    if (s.ActionPoints < ap || !s.TrySpendAp(ap, "sim:travel")) { Why("travelAp"); return false; }
+                    Why("travel");
+                    partyNode = route.Nodes[1];
+                    s.PartyNode = partyNode;
+                    carryDays += leg.Days;
+                    skipTurns = carryDays / 10;
+                    carryDays %= 10;
+                    return true;
+                }
+                if (!s.TrySpendAp(2, "sim:campaign")) { Why("attackAp"); return false; }
                 var party = new[] { GameState.HeroId }.Concat(s.Disciples.Where(d => d.injury < 3)
-                    .OrderByDescending(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>()))).Take(4).Select(d => d.id)).ToArray();
-                if (s.Protagonist.injury >= 3 || !s.TrySpendAp(3, "sim:campaign")) return false;
-                int troops = Mathf.Clamp(f.disciples / 2, 200, 3200);
-                bool won = Fight(new SectCampaign(s, party, f, troops, support: s.CampaignSupport));
-                // Same outcome literals as GameBootstrap.Campaign (victory / defeat).
+                    .OrderByDescending(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>()))).Take(5).Select(d => d.id)).ToArray();
+                float diff = s.AssaultDifficulty(f);
+                var request = new BattleRequest
+                {
+                    encounter = BattleEncounter.Boss, ground = BattleGround.MountainGate, expeditionParty = party,
+                    enemyCount = s.AssaultEnemyCount(f), enemyLeadName = string.IsNullOrWhiteSpace(f.leader) ? f.Label + "掌門" : f.leader,
+                    enemyLeadPortrait = f.PortraitId, leadAsStandee = true, commanderDuel = true, difficulty = diff
+                };
+                var (team, foes) = BattleSetup.Create(s, request, Catalog);
+                bool won = BattleSimV1126eCore.Fight(team, foes, Catalog, UnityEngine.Random.Range(0, int.MaxValue)).won;
+                current.assaults++;
+                current.diffSum += diff;
+                // Same outcome literals as GameBootstrap.StartOffensiveCampaign (victory / defeat).
                 if (won)
                 {
-                    s.Story.heldNodes = (s.Story.heldNodes ?? Array.Empty<string>()).Append(node.id).ToArray();
+                    current.assaultWins++;
+                    s.Story.heldNodes = (s.Story.heldNodes ?? Array.Empty<string>()).Append(node.id).Distinct().ToArray();
+                    s.ClaimStrongholdFromAI(node.id, f.id);
+                    s.StartConsolidation();
                     s.ApplyEffects(new[] { new GameEffect { key = "relation", @ref = f.id, value = -25 } });
-                    s.Apply(new Yield { reputation = GameState.CampaignWinReputation, silver = 30, food = 20 });
+                    s.Apply(new Yield { reputation = GameState.CampaignWinReputation, silver = 35, food = 25 });
+                    foreach (string id in party) AssignmentSystem.Credit(s, id, 3);
                 }
-                else s.Apply(new Yield { reputation = -2 });
+                else
+                {
+                    s.Apply(new Yield { reputation = -2 });
+                    // A beaten party limps home (the march back passes time) before trying again.
+                    var home = map.Route(partyNode, start);
+                    if (home != null) { carryDays += home.Days; skipTurns = carryDays / 10; carryDays %= 10; }
+                    partyNode = start;
+                    s.PartyNode = start;
+                }
                 return true;
             }
             return false;
         }
+
+        internal static readonly Dictionary<string, int> WhyCount = new();
+        private static void Why(string key) => WhyCount[key] = WhyCount.TryGetValue(key, out int n) ? n + 1 : 1;
 
         private static bool Fight(SectCampaign battle)
         {
@@ -442,6 +604,7 @@ namespace Wuxia
             var foe = GameState.FindFaction(raid.faction);
             var guards = new[] { GameState.HeroId }.Concat(s.Disciples.Where(d => d.injury < 3).Take(4).Select(d => d.id)).ToArray();
             bool won = foe != null && Fight(new SectCampaign(s, guards, foe, raid.troops, raid));
+            if (won) current.defWin++; else current.defLoss++;
             s.FinishRaid(won);
         }
     }

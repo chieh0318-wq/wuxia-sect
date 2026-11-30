@@ -58,6 +58,17 @@ namespace Wuxia
         private readonly List<BattleEvent> events = new();
         private readonly int intentSeed;
         private int cursor;
+        private readonly GateMorale gate;
+        private bool leaderFell;
+        public int? EnemyMorale { get; private set; }
+
+        internal static int OpeningMorale(GateMorale kind) => kind switch
+        {
+            GateMorale.Renowned => 80,
+            GateMorale.Bandit => 45,
+            GateMorale.Merchant => 30,
+            _ => 60
+        };
 
         public int Round { get; private set; }
         public int PartyReserveCount => partyReserve.Count;
@@ -73,6 +84,8 @@ namespace Wuxia
         {
             this.party = party;
             this.enemies = enemies;
+            gate = enemies.FirstOrDefault()?.gateMorale ?? GateMorale.None;
+            if (gate != GateMorale.None) EnemyMorale = OpeningMorale(gate);
             while (this.party.Count > MaxActivePerSide)
             {
                 partyReserve.Enqueue(this.party[MaxActivePerSide]);
@@ -219,6 +232,8 @@ namespace Wuxia
                 if (turns <= 1) actor.statuses.Remove(id);
                 else actor.statuses[id] = turns - 1;
             }
+
+            if (damage > 0 && !actor.Alive) ReinforceFallen(actor);
 
             while (++cursor < order.Count && !order[cursor].Alive) { }
             if (cursor == order.Count && !Finished) StartRound();
@@ -424,8 +439,14 @@ namespace Wuxia
 
         private void ReinforceFallen(BattleCombatant fallen)
         {
+            if (!fallen.isPlayer && EnemyMorale.HasValue) OnGateDefenderFell(fallen);
             var active = fallen.isPlayer ? party : enemies;
             var reserve = fallen.isPlayer ? partyReserve : enemyReserve;
+            ReplaceSlot(fallen, active, reserve);
+        }
+
+        private void ReplaceSlot(BattleCombatant fallen, List<BattleCombatant> active, Queue<BattleCombatant> reserve)
+        {
             if (reserve.Count == 0) return;
             int idx = active.IndexOf(fallen);
             if (idx < 0) return;
@@ -440,6 +461,43 @@ namespace Wuxia
                 return;
             }
             Emit($"◆ 援軍補位！{next.name} 躍入戰陣接戰（尚餘候補 {reserve.Count} 人）！", next, next, "援軍上陣！", recovery: true);
+        }
+
+        private void OnGateDefenderFell(BattleCombatant fallen)
+        {
+            int loss = fallen.gateRank switch { 2 => 40, 1 => 20, _ => 5 };
+            int morale = Math.Max(0, EnemyMorale.Value - loss);
+            EnemyMorale = morale;
+            leaderFell |= fallen.gateRank == 2;
+            Emit($"◆ {fallen.name}倒地，守山陣中旌旗一晃（士氣 −{loss}）。", target: fallen);
+            int threshold = gate switch
+            {
+                GateMorale.Renowned => 5,
+                GateMorale.Bandit => 20,
+                GateMorale.Merchant => 15,
+                _ => 10
+            };
+            if (morale > threshold) return;
+
+            bool surrender = gate == GateMorale.Merchant && leaderFell;
+            bool rout = leaderFell && gate != GateMorale.Renowned && morale == 0;
+            bool CanLeave(BattleCombatant unit) => (rout && (surrender || unit.gateRank < 2))
+                || (unit.gateRank == 0 && (gate != GateMorale.Renowned || unit.hp * 3 <= unit.maxHp));
+
+            var waiting = enemyReserve.ToArray();
+            enemyReserve.Clear();
+            foreach (var unit in waiting.Where(unit => !CanLeave(unit))) enemyReserve.Enqueue(unit);
+            var fleeing = enemies.Where(unit => unit.Alive && CanLeave(unit)).ToArray();
+            foreach (var unit in fleeing)
+            {
+                unit.hp = 0;
+                unit.intent = null;
+                // Detached units never go through the defeat or prisoner path.
+                ReplaceSlot(unit, enemies, enemyReserve);
+            }
+            if (fleeing.Length + waiting.Count(CanLeave) > 0)
+                Emit(surrender ? "◆ 守門眾人把兵刃擱在石階上：「掌門既倒，我等願降！」"
+                    : "◆ 陣腳已亂，幾道人影棄旗翻過山脊，再也不曾回頭。");
         }
 
         private void Apply(BattleCombatant target, string id)

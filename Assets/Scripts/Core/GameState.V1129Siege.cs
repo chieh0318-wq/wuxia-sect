@@ -148,7 +148,15 @@ namespace Wuxia
             return null;
         }
 
-        internal int AssaultEnemyCount(MapFaction foe) => Mathf.Clamp(3 + EffectiveFactionStrength(foe) / 22, 4, 10);
+        internal static GateMorale GateMoraleFor(MapFaction foe) => foe.id switch
+        {
+            "shaolin" or "emei" or "louguan" or "chicheng" or "zhurong" or "wulong" => GateMorale.Renowned,
+            "sute" or "yanbang" or "nongchao" or "cuishi" => GateMorale.Merchant,
+            _ => foe.type == "bandit" ? GateMorale.Bandit : GateMorale.Ordinary
+        };
+
+        internal int AssaultEnemyCount(MapFaction foe) => Math.Max(
+            11 + Mathf.Clamp(EffectiveFactionStrength(foe) / 22, 0, 5), 1 + DefenderNotables(foe).Length + 3);
 
         /// <summary>v1129 S: a conquered node leaves every AI realm (it used to stay in their holdings and income).</summary>
         internal void OnPlayerConquered(string nodeId)

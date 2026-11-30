@@ -296,6 +296,8 @@ namespace Wuxia
         /// <summary>v1129 S2C: one place that fills a 攻山 request's rosters (game and balance sim share it).</summary>
         internal void FillAssaultRoster(BattleRequest req, MapFaction foe, IEnumerable<WarHelper> invited)
         {
+            req.gateMorale = GateMoraleFor(foe);
+            req.minionNames = new[] { foe.Label + "守門弟子", foe.Label + "巡山門人", foe.Label + "護院" };
             req.keqingFoes = KeqingFoes(foe);
             req.defenderNotables = DefenderNotables(foe);
             req.foeGuests = DefenderLeagueHelpers(foe);

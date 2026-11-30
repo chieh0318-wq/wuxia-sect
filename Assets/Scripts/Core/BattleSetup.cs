@@ -33,6 +33,8 @@ namespace Wuxia
         public bool personalArts, isInstrument;
         /// <summary>v1129 S2C: a fighter lent by another sect (助陣) — hits at GameState.GuestCohesion, half 內力 when switched in.</summary>
         public bool guest;
+        public GateMorale gateMorale;
+        public int gateRank;
         public readonly Dictionary<string, int> statuses = new();
         public bool Alive => hp > 0;
     }
@@ -43,12 +45,15 @@ namespace Wuxia
         Boss
     }
 
+    internal enum GateMorale { None, Renowned, Ordinary, Bandit, Merchant }
+
     internal enum BattleGround { Road, MountainGate, Fortification }
 
     internal sealed class BattleRequest
     {
         public BattleEncounter encounter;
         public BattleGround ground;
+        public GateMorale gateMorale;
         public string enemyLeadPortrait = "npc_am01";
         public string enemyLeadName = "山賊頭目";
         public int enemyCount = 3;
@@ -140,6 +145,8 @@ namespace Wuxia
             enemies.Add(new BattleCombatant
             {
                 name = req.enemyLeadName,
+                gateMorale = req.gateMorale,
+                gateRank = 2,
                 spriteId = leadStandee != null || req.leadAsStandee ? null : "enemy_boss",
                 standee = leadStandee,
                 portraitId = req.enemyLeadPortrait,
@@ -156,7 +163,7 @@ namespace Wuxia
             string[] minionSprites = { "enemy_scout", "enemy_axe", "enemy_assassin" };
             string[] minionProfiles = { "scout", "axe", "assassin" };
             string[] minionNames = req.minionNames is { Length: > 0 } ? req.minionNames : new[] { "山賊斥候", "山寨悍匪", "黑衣刺客" };
-            int count = Mathf.Clamp(req.enemyCount, 1, 4);
+            int count = req.gateMorale == GateMorale.None ? Mathf.Clamp(req.enemyCount, 1, 4) : req.enemyCount;
             for (int i = 1; i < count; i++)
             {
                 int mHp = Mathf.RoundToInt(stats.MaxHp * 0.58f * diff);
@@ -170,7 +177,7 @@ namespace Wuxia
                     level = 8 + Mathf.RoundToInt(diff * 4),
                     hp = mHp, maxHp = mHp, qi = 60, maxQi = 60,
                     attack = Mathf.RoundToInt((req.IsBoss ? partyHp * .055f : Offense(stats) * .52f) * diff),
-                    speed = Math.Max(10, stats.Speed - 4 + i),
+                    speed = Math.Max(10, stats.Speed - 4 + i % 3),
                     defense = Math.Max(5, Offense(stats) / 5),
                     enemyProfile = minionProfiles[(i - 1) % minionProfiles.Length],
                     dodge = 0.06f
@@ -207,6 +214,7 @@ namespace Wuxia
                 var unit = new BattleCombatant
                 {
                     name = foe.name,
+                    gateRank = named[k].notable ? 1 : 0,
                     spriteId = "enemy_" + profile,
                     portraitId = foe.portrait,
                     gender = foe.gender ?? "男",

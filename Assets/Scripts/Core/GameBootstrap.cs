@@ -80,6 +80,9 @@ namespace Wuxia
             else if (Array.IndexOf(args, "-wuxiaSeasonCapture") is int seasonCapture &&
                 seasonCapture >= 0 && seasonCapture + 1 < args.Length)
                 StartCoroutine(CaptureSeasons(args[seasonCapture + 1]));
+            else if (Application.isBatchMode && Array.IndexOf(args, "-wuxiaSandboxCapture") is int sandboxCapture &&
+                sandboxCapture >= 0 && sandboxCapture + 1 < args.Length)
+                StartCoroutine(CaptureSandbox(args[sandboxCapture + 1]));
             else if (diplomacyCapture >= 0 && diplomacyCapture + 1 < args.Length)
                 StartCoroutine(CaptureDiplomacy(args[diplomacyCapture + 1]));
             // Smoke tests: "-wuxiaQuitAfter 20" exits cleanly after N seconds so no process has to be killed.

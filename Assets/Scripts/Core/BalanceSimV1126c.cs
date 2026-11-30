@@ -41,7 +41,8 @@ namespace Wuxia
             public readonly Dictionary<string, int> breakthroughs = new();
             public readonly List<string> news = new();
             public readonly List<string> realmSnapshots = new();
-            public int assaults, assaultWins, defWin, defLoss; public float diffSum;
+            public int assaults, assaultWins, defWin, defLoss, realmWins, realmLosses;
+            public readonly List<string> personalGrowth = new(); public float diffSum;
             // v1129 S2C: how leagues ended (last sample) and how many were aimed at AI realms
             public int leagueTime, leagueDwindle, leagueRepel, leagueAi, leagueJoined;
         }
@@ -129,6 +130,11 @@ namespace Wuxia
                     $"{SourceName(src)} {(runs.Count == 0 ? 0 : runs.Average(run => run.repBySource[src])):0}")));
                 md.AppendLine();
                 SandboxSection(md, runs, years, style == "conqueror");
+                md.AppendLine($"S5 攻山：勝 {runs.Sum(r => r.assaultWins)}／敗 {runs.Sum(r => r.assaults - r.assaultWins)}；"
+                    + $"秘境年度試戰：勝 {runs.Sum(r => r.realmWins)}／敗 {runs.Sum(r => r.realmLosses)}。");
+                md.AppendLine();
+                foreach (var run in runs) md.AppendLine("- " + string.Join("；", run.personalGrowth));
+                md.AppendLine();
             }
             md.AppendLine("攻城步驟計數（除錯）：" + string.Join("、", WhyCount.Select(kv => kv.Key + " " + kv.Value)));
             md.AppendLine();
@@ -247,6 +253,7 @@ namespace Wuxia
             var map = WorldMapData.Load();
             start = s.StartNode;
             var samples = new List<Sample>();
+            var initialFighters = s.SandboxRanks();
             int recruits = 0;
             int silverBefore = s.Silver;
             partyNode = start; skipTurns = 0; carryDays = 0;
@@ -293,6 +300,7 @@ namespace Wuxia
                     .Select(r => (realm: r, faction: GameState.FindFaction(r.id)))
                     .Where(e => e.faction != null && !e.faction.Court && !e.faction.special).ToArray();
                 int yearEnd = (month + 1) % 12 == 0 ? (month + 1) / 12 : 0;
+                if (yearEnd > 0) ProbeRealm(s, initialFighters, yearEnd);
                 if (new[] { 1, 3, 5, 8, 10, 15 }.Contains(yearEnd))
                     current.realmSnapshots.Add($"第 {yearEnd} 年：" + string.Join("；", living.OrderByDescending(e => e.realm.holdings.Length)
                         .ThenByDescending(e => e.realm.troops).Take(6).Select(e =>
@@ -561,13 +569,7 @@ namespace Wuxia
                 var party = new[] { GameState.HeroId }.Concat(s.Disciples.Where(d => d.injury < 3)
                     .OrderByDescending(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>()))).Take(5).Select(d => d.id)).ToArray();
                 float diff = s.AssaultDifficulty(f);
-                var request = new BattleRequest
-                {
-                    encounter = BattleEncounter.Boss, ground = BattleGround.MountainGate, expeditionParty = party,
-                    enemyCount = s.AssaultEnemyCount(f), enemyLeadName = string.IsNullOrWhiteSpace(f.leader) ? f.Label + "掌門" : f.leader,
-                    enemyLeadPortrait = f.PortraitId, leadAsStandee = true, commanderDuel = true, difficulty = diff
-                };
-                s.FillAssaultRoster(request, f, null); // v1129 S2C: same rosters as the game (no invitation in the sim)
+                var request = s.AssaultBattleRequest(f, party);
                 var (team, foes) = BattleSetup.Create(s, request, Catalog);
                 bool won = BattleSimV1126eCore.Fight(team, foes, Catalog, UnityEngine.Random.Range(0, int.MaxValue),
                     captives => s.TakeGatePrisoners(captives)).won;
@@ -596,6 +598,30 @@ namespace Wuxia
                 return true;
             }
             return false;
+        }
+
+        private static void ProbeRealm(GameState state, Dictionary<string, string> initial, int year)
+        {
+            var now = state.SandboxRanks();
+            int Count(string prefix) => initial.Count(entry => entry.Key.StartsWith(prefix, StringComparison.Ordinal)
+                && RankSystem.Index(now[entry.Key]) > RankSystem.Index(entry.Value));
+            var bosses = SecretRealms.All.Where(r => r.boss != null).ToArray();
+            current.personalGrowth.Add($"第 {year} 年：勢力晉階 {Count("faction:")} 人、秘境晉階 {Count("encounter:")} 位");
+            var random = UnityEngine.Random.state;
+            try
+            {
+                foreach (var realm in bosses)
+                {
+                    var request = RealmContent.Battle(realm.boss, BattleGround.MountainGate);
+                    request.expeditionParty = new[] { GameState.HeroId }.Concat(state.Disciples.Where(d => d.injury < 3)
+                        .OrderByDescending(d => RankSystem.Index(state.FighterRank(d))).Take(2).Select(d => d.id)).ToArray();
+                    var (team, foes) = BattleSetup.Create(state, request, Catalog);
+                    if (BattleSimV1126eCore.Fight(team, foes, Catalog, UnityEngine.Random.Range(0, int.MaxValue)).won)
+                        current.realmWins++;
+                    else current.realmLosses++;
+                }
+            }
+            finally { UnityEngine.Random.state = random; }
         }
 
         internal static readonly Dictionary<string, int> WhyCount = new();

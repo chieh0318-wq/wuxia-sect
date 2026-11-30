@@ -66,7 +66,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "leg_guqin", name = "焦尾古琴", category = "武器裝備", icon = "item_flute", cost = 22, maxQty = 1,
+                id = "leg_guqin", name = "焦尾古琴", category = "武器裝備", icon = "item_guqin", cost = 22, maxQty = 1,
                 desc = "名匠所斫七弦古琴（樂器類・內功兵器），弦音所至群敵震懾，亦能清心普善、調氣療傷。",
                 statsText = "樂器・內功 +16・內力 +35・回氣 +1",
                 gear = new GearItem { slot = "武器", name = "焦尾古琴", grade = "珍品", qiPower = 16, qi = 35, qiRegen = 1 }

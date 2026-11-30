@@ -167,7 +167,9 @@ namespace Wuxia
             ? ProgressFor(line, points / Mathf.Max(1, BalanceV1126c.Martial.drillProgress)) : 0;
 
         // v1129 X: × TurnScale — 督促操練 can now run every 旬 (3× a month), so one drill gives a third of the monthly-era gain.
+        // v1129 T: 修習進度 bonuses (聞鐘即起、傳道之才、劍／外功 tech) count for the drill too, as for 研讀 and 切磋.
         internal float DrillGain(string teacher) => TurnScale * BalanceV1126c.Martial.drillProgress *
+            Mathf.Max(.1f, 1 + Story.trainBonusPct / 100f) *
             AssignmentSystem.Predict(this, "train", teacher).Quality *
             (AssignmentSystem.Skill(this, teacher, "teaching") >= RankSystem.Index("B")
                 ? 1 + BalanceV1126c.Martial.teacherBonusPct / 100f : 1);

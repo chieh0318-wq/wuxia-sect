@@ -259,7 +259,7 @@
               "effects": [
                 { "key": "relation", "value": -15, "ref": "yeyu" },
                 { "key": "charRelation", "value": -10, "ref": "leader_yeyu" },
-                { "key": "reputation", "value": 6, "ref": "" },
+                { "key": "reputation", "ref": "good", "value": 6, "ref": "" },
                 { "key": "loyaltyAll", "value": 3, "ref": "" }
               ],
               "setFlag": "master_yeyu_hostile",
@@ -1409,7 +1409,7 @@
               "text": "扣下秦小樓，要秦無咎親自來談",
               "effects": [
                 { "key": "relation", "value": -10, "ref": "funiu" },
-                { "key": "reputation", "value": 2, "ref": "" },
+                { "key": "reputation", "ref": "evil", "value": 2, "ref": "" },
                 { "key": "knownFaction", "value": 1, "ref": "funiu" }
               ],
               "setFlag": "xiaolou_held",
@@ -1554,7 +1554,7 @@
               "text": "把府吏打發走，人我保了",
               "effects": [
                 {
-                  "key": "reputation",
+                  "key": "reputation", "ref": "good",
                   "value": 3,
                   "ref": ""
                 },
@@ -2331,7 +2331,7 @@
               "text": "今夜便去截那支駝隊",
               "effects": [
                 {
-                  "key": "reputation",
+                  "key": "reputation", "ref": "evil",
                   "value": 5,
                   "ref": ""
                 },
@@ -2471,7 +2471,7 @@
                   "ref": ""
                 },
                 {
-                  "key": "reputation",
+                  "key": "reputation", "ref": "good",
                   "value": 2,
                   "ref": ""
                 }
@@ -2575,7 +2575,7 @@
               "text": "去縣衙告里正",
               "effects": [
                 {
-                  "key": "reputation",
+                  "key": "reputation", "ref": "good",
                   "value": 5,
                   "ref": ""
                 },
@@ -2593,7 +2593,7 @@
               "text": "夜裡去「勸勸」里正",
               "effects": [
                 {
-                  "key": "reputation",
+                  "key": "reputation", "ref": "evil",
                   "value": 3,
                   "ref": ""
                 },
@@ -2712,7 +2712,7 @@
                   "ref": "polearm"
                 },
                 {
-                  "key": "reputation",
+                  "key": "reputation", "ref": "good",
                   "value": 3,
                   "ref": ""
                 },
@@ -2969,7 +2969,7 @@
               "text": "夜裡把人接出來",
               "effects": [
                 {
-                  "key": "reputation",
+                  "key": "reputation", "ref": "good",
                   "value": 2,
                   "ref": ""
                 },
@@ -3733,7 +3733,7 @@
                   "ref": "anxi_dhf"
                 },
                 {
-                  "key": "reputation",
+                  "key": "reputation", "ref": "good",
                   "value": 8,
                   "ref": ""
                 }
@@ -3856,7 +3856,7 @@
               "text": "提醒張懷遠提防阿史德翰",
               "effects": [
                 { "key": "relation", "value": -10, "ref": "fanyang_jds" },
-                { "key": "reputation", "value": 4, "ref": "" }
+                { "key": "reputation", "ref": "good", "value": 4, "ref": "" }
               ],
               "setFlag": "fanyang_warned",
               "next": "q_leader_fanyang_jds_2a",
@@ -4630,7 +4630,7 @@
                   "ref": "yanbang"
                 },
                 {
-                  "key": "reputation",
+                  "key": "reputation", "ref": "good",
                   "value": 3,
                   "ref": ""
                 }
@@ -5410,7 +5410,7 @@
               "text": "打一場，贏了讓他立誓不擾鄉里",
               "effects": [
                 {
-                  "key": "reputation",
+                  "key": "reputation", "ref": "good",
                   "value": 5,
                   "ref": ""
                 },
@@ -5954,7 +5954,7 @@
                   "ref": "tuqishi"
                 },
                 {
-                  "key": "reputation",
+                  "key": "reputation", "ref": "good",
                   "value": 5,
                   "ref": ""
                 }
@@ -6201,7 +6201,7 @@
                   "ref": "emei"
                 },
                 {
-                  "key": "reputation",
+                  "key": "reputation", "ref": "good",
                   "value": 2,
                   "ref": ""
                 }

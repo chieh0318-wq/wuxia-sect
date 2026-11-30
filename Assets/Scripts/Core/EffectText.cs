@@ -40,7 +40,7 @@ namespace Wuxia
             {
                 case "silver": return $"銀兩\u00A0{signed}";
                 case "food": return $"糧食\u00A0{signed}";
-                case "reputation": return $"聲望\u00A0{state?.ReputationEffect(value) ?? value:+0;-0;0}";
+                case "reputation": return $"{(value < 0 && string.IsNullOrEmpty(effect.@ref) ? "聲望" : GameState.FameLabel(effect.@ref))}\u00A0{state?.ReputationEffect(value) ?? value:+0;-0;0}";
                 case "knownFaction": return $"掌握{GameState.FindFaction(effect.@ref)?.Label ?? effect.@ref}的情報";
                 case "monthlyTerms": return $"給付期 {value} 個月";
                 case "monthlyFood": return $"每月糧食 {signed}";

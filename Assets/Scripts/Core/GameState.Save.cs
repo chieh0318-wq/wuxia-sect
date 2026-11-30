@@ -37,6 +37,8 @@ namespace Wuxia
         private sealed class SaveData
         {
             public int version, year, month, silver, food, reputation, actionPoints;
+            public bool hasFameAxes;
+            public int goodFame, evilFame, neutralFame;
             public string[] buildings;
             public DiscipleData[] disciples;
             public ProtagonistData protagonist;
@@ -107,7 +109,8 @@ namespace Wuxia
                 var snapshot = new SaveData
                 {
                     version = SaveVersion, year = Year, month = Month, silver = Silver, food = Food,
-                    reputation = Reputation, actionPoints = ActionPoints,
+                    reputation = Reputation, actionPoints = ActionPoints, hasFameAxes = true,
+                    goodFame = GoodFame, evilFame = EvilFame, neutralFame = NeutralFame,
                     buildings = Buildings.Select(building => building?.id ?? "").ToArray(),
                     disciples = Disciples.ToArray(), protagonist = Protagonist, story = Story
                 };
@@ -178,7 +181,9 @@ namespace Wuxia
                 var state = new GameState(data)
                 {
                     Year = snapshot.year, Month = snapshot.month, Silver = snapshot.silver, Food = snapshot.food,
-                    Reputation = snapshot.reputation
+                    GoodFame = snapshot.hasFameAxes ? snapshot.goodFame : 0,
+                    EvilFame = snapshot.hasFameAxes ? snapshot.evilFame : 0,
+                    NeutralFame = snapshot.hasFameAxes ? snapshot.neutralFame : snapshot.reputation
                 };
                 if (snapshot.protagonist != null)
                 {

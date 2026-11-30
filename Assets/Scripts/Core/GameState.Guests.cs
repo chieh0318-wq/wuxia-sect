@@ -186,7 +186,16 @@ namespace Wuxia
         private int KeqingReserve(string employer, int extraWage) =>
             (KeqingWages(employer) + extraWage) * XunPerMonth * Mathf.Max(1, EconomyHouseOf(employer)?.reserveMonths ?? 18);
 
-        /// <summary>AI-vs-AI weight of a house's 客卿 (each tier step counts like 8 points of leader martial).</summary>
+        private bool OnCooldown(string id) =>
+            (FactionWorld.keqingCooldowns ?? Array.Empty<KeqingCooldown>()).Any(c => c != null && c.id == id && c.until > XunStamp);
+
+        private void SetCooldown(string id, int xun)
+        {
+            FactionWorld.keqingCooldowns = (FactionWorld.keqingCooldowns ?? Array.Empty<KeqingCooldown>())
+                .Where(c => c != null && c.id != id && c.until > XunStamp)
+                .Append(new KeqingCooldown { id = id, until = XunStamp + xun }).ToArray();
+        }
+
         private void RemoveKeqing(HiredKeqing hired)
         {
             FactionWorld.keqing = FactionWorld.keqing.Where(k => k != hired).ToArray();
@@ -264,15 +273,15 @@ namespace Wuxia
             }
         }
 
-        internal WarUnit[] FactionWarUnits(DiscipleData[] people, BattleCatalog catalog) =>
-            people.Select((person, i) => WarUnit.FromFighter(BattleSetup.Member(this, person, catalog, false),
-                person.id, i == 0, i >= SectCampaign.FieldSize)).ToArray();
+        internal WarUnit[] FactionWarUnits(DiscipleData[] people) =>
+            people.Select((person, i) => WarUnit.FromFighter(BattleSetup.Member(this, person, null, false),
+                person.id, i == 0, i >= SectCampaign.FieldSize, RankSystem.BestCombat(person.lines)?.id == "hidden")).ToArray();
 
         internal WarUnit[] KeqingWarUnits(MapFaction foe)
         {
             var people = KeqingFoes(foe).Select(p => FactionFighter(null, p.name, p.portrait, p.gender,
                 RankSystem.At(p.tier), p.line)).ToArray();
-            return FactionWarUnits(people, new BattleCatalog());
+            return FactionWarUnits(people);
         }
 
         /// <summary>The same 客卿 for a turn battle at the house's own gate (they take the escort slots).</summary>

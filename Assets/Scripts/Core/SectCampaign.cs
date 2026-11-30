@@ -10,7 +10,7 @@ namespace Wuxia
     internal sealed class WarUnit
     {
         internal string Id, Name;
-        internal bool Rear, Commander;
+        internal bool Rear, Commander, Ranged;
         internal bool Guest => Id?.StartsWith("raid_aid:", StringComparison.Ordinal) == true;
         internal int Health, BaseHealth, Attack, Speed, Defense, Qi = 30, MaxQi = 30;
         internal string Portrait, Rank;
@@ -19,10 +19,10 @@ namespace Wuxia
         internal void Deploy() => Health = BaseHealth;
         internal void Hit(int damage) => Health = Math.Max(0, Health - damage);
 
-        internal static WarUnit FromFighter(BattleCombatant fighter, string id, bool commander = false, bool rear = false) => new()
+        internal static WarUnit FromFighter(BattleCombatant fighter, string id, bool commander = false, bool rear = false, bool ranged = false) => new()
         {
             Id = id, Name = fighter.name, Portrait = fighter.portraitId, Rank = fighter.rank,
-            Commander = commander, Rear = rear, BaseHealth = fighter.maxHp, Attack = fighter.Offense,
+            Commander = commander, Rear = rear, Ranged = ranged, Health = fighter.maxHp, BaseHealth = fighter.maxHp, Attack = fighter.Offense,
             Defense = fighter.defense, Speed = fighter.speed, Qi = fighter.qi, MaxQi = fighter.maxQi
         };
     }
@@ -50,12 +50,12 @@ namespace Wuxia
             Surprise = raid != null && !raid.detected;
             Prepared = Surprise ? 0 : raid?.preparation ?? 0;
             Works = state.GateWorks(raid);
-            var catalog = new BattleCatalog();
-            var roster = BattleSetup.Create(state, new BattleRequest { expeditionParty = party, enemyCount = 1 }, catalog).party;
-            Allies = roster.Select((fighter, i) => WarUnit.FromFighter(fighter, fighter.memberId, i == 0, i >= FieldSize)).ToArray();
+            var roster = BattleSetup.Party(state, new BattleRequest { expeditionParty = party }, null);
+            Allies = roster.Select((fighter, i) => WarUnit.FromFighter(fighter, fighter.memberId, i == 0, i >= FieldSize,
+                RankSystem.BestCombat(state.MemberLines(fighter.memberId))?.id == "hidden")).ToArray();
             var lent = state.RaidAidUnits(raid);
             Allies = Allies.Take(FieldSize).Concat(lent).Concat(Allies.Skip(FieldSize)).ToArray();
-            Enemies = state.FactionWarUnits(raid == null ? state.FactionCombatRoster(foe) : state.RaidRoster(raid), catalog)
+            Enemies = state.FactionWarUnits(raid == null ? state.FactionCombatRoster(foe) : state.RaidRoster(raid))
                 .Concat(state.RaidFoeHelperUnits(raid)).ToArray();
             EnemyGuestsFirst = Enemies.Any(u => u.Guest) && Enemies.Length >= 2 * Allies.Length;
         }
@@ -106,11 +106,14 @@ namespace Wuxia
                 if (!unit.Alive) continue;
                 var targets = Field(!ally);
                 if (targets.Length == 0) break;
-                var target = targets.FirstOrDefault(candidate => !candidate.Rear) ?? targets[0];
+                bool volley = unit.Ranged && ally && Formation == WarFormation.Geese;
+                var target = volley ? targets.FirstOrDefault(candidate => candidate.Rear) : null;
+                target ??= unit.Ranged ? targets.OrderBy(candidate => candidate.Health).First()
+                    : targets.FirstOrDefault(candidate => !candidate.Rear) ?? targets[0];
                 const int cost = 12;
                 bool charge = !rally && unit.Qi >= cost;
                 unit.Qi = charge ? unit.Qi - cost : Math.Min(unit.MaxQi, unit.Qi + 6);
-                int offense = unit.Attack + (charge ? 10 : 0);
+                int offense = unit.Attack + (charge ? 10 : 0) + (volley ? 6 : 0);
                 if (ally) offense += Morale + (!Surprise && Formation == WarFormation.Spear ? 7 : 0);
                 int defense = target.Defense;
                 if (!ally) defense += Prepared + Works + (rally ? 5 : 0) + (!Surprise && Formation == WarFormation.Circle ? 7 : 0);

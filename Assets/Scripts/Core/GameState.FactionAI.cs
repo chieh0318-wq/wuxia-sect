@@ -46,7 +46,7 @@ namespace Wuxia
         /// <summary>v1129 S: 包圍網 (coalition of nearby rivals against a fast-growing player) — see GameState.V1129Siege.</summary>
         public SiegeLeague league = new();
         /// <summary>v1129 S: sandbox AI activity counters (evidence for the balance sim / report).</summary>
-        public int playerAttacks, aiWarsDeclared, aiWarsWon, aiAccords, aiGrowth;
+        public int playerAttacks, aiWarsDeclared, aiWarsResolved, aiWarsWon, aiAccords, aiGrowth;
         /// <summary>v1129 S2ECON: hired 客卿 (GameState.Guests), their cooldowns, AI claims on 無主 resource points, evidence counters.</summary>
         public HiredKeqing[] keqing = Array.Empty<HiredKeqing>();
         public KeqingCooldown[] keqingCooldowns = Array.Empty<KeqingCooldown>();
@@ -140,6 +140,7 @@ namespace Wuxia
                 var available = FactionCombatRoster(FindFaction(attacker.id)).ToDictionary(person => person.id);
                 var march = war.fighters.Where(available.ContainsKey).Select(id => available[id]).ToArray();
                 bool won = ResolveFactionBattle(march, defender);
+                world.aiWarsResolved++;
                 if (won && Policy.annex && (defender.holdings.Length > 1 || age >= Policy.occupationMonths))
                 {
                     defender.holdings = defender.holdings.Where(node => node != war.target).ToArray();
@@ -416,15 +417,14 @@ namespace Wuxia
         private bool ResolveFactionBattle(DiscipleData[] march, FactionRealm defender)
         {
             if (march.Length == 0) return false;
-            var catalog = new BattleCatalog();
             var defenders = FactionCombatRoster(FindFaction(defender.id)).ToList();
             foreach (var accord in FactionWorld.accords.Where(a => a.kind == "aid" && Involves(a, defender.id)))
             {
                 string id = accord.first == defender.id ? accord.second : accord.first;
                 if (Active(Realm(id))) defenders.AddRange(ComposeHelpers(FindFaction(id), AidMode.League, false).Select(HelperFighter));
             }
-            return TakeCampaign(new SectCampaign(FactionWarUnits(march, catalog),
-                FactionWarUnits(defenders.ToArray(), catalog), defender.defenses));
+            return TakeCampaign(new SectCampaign(FactionWarUnits(march),
+                FactionWarUnits(defenders.ToArray()), defender.defenses));
         }
 
         private static bool TakeCampaign(SectCampaign campaign)

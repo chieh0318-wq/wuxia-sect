@@ -29,7 +29,7 @@ namespace Wuxia
             public bool[] met;
             // v1129 S: sandbox AI / 包圍網 evidence (cumulative counters unless noted)
             public int hostile, realms, maxRealmHold, playerAttacks, defWin, defLoss, league, leagueFormed, leagueBroken,
-                assaults, assaultWins, aiWars, aiWins, aiAccords, aiGrowth, discTop;
+                assaults, assaultWins, aiWars, aiResolved, aiWins, aiAccords, aiGrowth, discTop;
             public float assaultDiff;
         }
 
@@ -132,7 +132,7 @@ namespace Wuxia
                 SandboxSection(md, runs, years, style == "conqueror");
                 md.AppendLine($"攻山：勝 {runs.Sum(r => r.assaultWins)}／敗 {runs.Sum(r => r.assaults - r.assaultWins)}；"
                     + $"守城／來犯：勝 {runs.Sum(r => r.defWin)}／敗 {runs.Sum(r => r.defLoss)}；"
-                    + $"AI 宣戰 {runs.Sum(r => r.months.LastOrDefault()?.aiWars ?? 0)} 次、易主 {runs.Sum(r => r.months.LastOrDefault()?.aiWins ?? 0)} 次；"
+                    + $"AI 宣戰 {runs.Sum(r => r.months.LastOrDefault()?.aiWars ?? 0)} 次、交戰 {runs.Sum(r => r.months.LastOrDefault()?.aiResolved ?? 0)} 次、易主 {runs.Sum(r => r.months.LastOrDefault()?.aiWins ?? 0)} 次；"
                     + $"秘境年度試戰：勝 {runs.Sum(r => r.realmWins)}／敗 {runs.Sum(r => r.realmLosses)}。");
                 md.AppendLine();
                 foreach (var run in runs) md.AppendLine("- " + string.Join("；", run.personalGrowth));
@@ -326,7 +326,7 @@ namespace Wuxia
                     playerAttacks = world.playerAttacks, defWin = current.defWin, defLoss = current.defLoss,
                     league = league.Active ? 1 : 0, leagueFormed = league.formedCount, leagueBroken = league.broken,
                     assaults = current.assaults, assaultWins = current.assaultWins,
-                    aiWars = world.aiWarsDeclared, aiWins = world.aiWarsWon, aiAccords = world.aiAccords, aiGrowth = world.aiGrowth,
+                    aiWars = world.aiWarsDeclared, aiResolved = world.aiWarsResolved, aiWins = world.aiWarsWon, aiAccords = world.aiAccords, aiGrowth = world.aiGrowth,
                     discTop = s.Disciples.Select(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>()))).DefaultIfEmpty(0).Max(),
                     assaultDiff = current.assaults == 0 ? 0 : current.diffSum / current.assaults
                 });

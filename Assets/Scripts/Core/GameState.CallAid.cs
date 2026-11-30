@@ -228,7 +228,7 @@ namespace Wuxia
 
         /// <summary>
         /// Every helper on our side of the 門派戰役. Saves from S2REP carry a single aidName (no helpers array) — it still
-        /// fights. Each fighter is a zero-troop named unit (S2REP stats: 氣血 85＋12×段位 …), attack × <see cref="GuestCohesion"/>.
+        /// fights. Each helper uses live martial stats and keeps the existing 外援 cohesion penalty.
         /// </summary>
         internal WarUnit[] RaidAidUnits(SectRaid raid)
         {
@@ -249,7 +249,7 @@ namespace Wuxia
         private WarUnit HelperWarUnit(WarHelper helper, int index, bool rumoured, bool foe)
         {
             var person = HelperFighter(helper);
-            var fighter = BattleSetup.Member(this, person, new BattleCatalog(), false);
+            var fighter = BattleSetup.Member(this, person, null, false);
             var unit = WarUnit.FromFighter(fighter, "raid_aid:" + person.id, rear: !foe);
             unit.Attack = Mathf.RoundToInt(unit.Attack * GuestCohesion);
             if (rumoured) unit.Qi /= 2;

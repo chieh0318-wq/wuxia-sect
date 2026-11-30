@@ -127,6 +127,28 @@ namespace Wuxia
         {
             if (req.IsSparring)
                 return Sparring(state, req, catalog);
+            var players = Party(state, req, catalog);
+
+            if (req.defendingGate)
+            {
+                players[0].gateMorale = GateMorale.Ordinary;
+                for (int i = 0; i < players.Count; i++)
+                {
+                    var unit = players[i];
+                    unit.gateRank = unit.memberId == GameState.HeroId ? 2
+                        : i == 0 || AssignmentSystem.Grade(state, unit.memberId) == AssignmentSystem.Ladder.Length - 1 ? 1 : 0;
+                    unit.outerDefense += req.defenseBonus;
+                    unit.innerDefense += req.defenseBonus;
+                }
+            }
+
+            var enemies = EnemyRoster(state, req, catalog);
+            AddGuests(state, players, enemies, req, catalog);
+            return (players, enemies);
+        }
+
+        internal static List<BattleCombatant> Party(GameState state, BattleRequest req, BattleCatalog catalog)
+        {
             var players = new List<BattleCombatant>();
             var ids = req.expeditionParty ?? new[] { GameState.HeroId }
                 .Concat(state.Disciples.Where(member => member != null).Take(2).Select(member => member.id)).ToArray();
@@ -146,22 +168,7 @@ namespace Wuxia
             }
             if (players.Count == 0) players.Add(Hero(state, catalog));
 
-            if (req.defendingGate)
-            {
-                players[0].gateMorale = GateMorale.Ordinary;
-                for (int i = 0; i < players.Count; i++)
-                {
-                    var unit = players[i];
-                    unit.gateRank = unit.memberId == GameState.HeroId ? 2
-                        : i == 0 || AssignmentSystem.Grade(state, unit.memberId) == AssignmentSystem.Ladder.Length - 1 ? 1 : 0;
-                    unit.outerDefense += req.defenseBonus;
-                    unit.innerDefense += req.defenseBonus;
-                }
-            }
-
-            var enemies = EnemyRoster(state, req, catalog);
-            AddGuests(state, players, enemies, req, catalog);
-            return (players, enemies);
+            return players;
         }
 
         internal static List<BattleCombatant> EnemyRoster(GameState state, BattleRequest req, BattleCatalog catalog)
@@ -262,8 +269,9 @@ namespace Wuxia
         {
             var stats = state.HeroStats;
             bool instrument = SkillMoveCatalog.IsInstrumentName(state.Equipped("武器")?.name);
-            var baseMoves = MartialArts.KnownMoves(state.ProtagonistArts, state.Protagonist.major, catalog.Skills.ContainsKey);
-            var bookMoves = SkillMoveCatalog.RegisterCombatantMoves(catalog, "hero", state.Protagonist.skillLevels, state.Protagonist.lines, instrument);
+            var baseMoves = catalog == null ? Array.Empty<string>() :
+                MartialArts.KnownMoves(state.ProtagonistArts, state.Protagonist.major, catalog.Skills.ContainsKey);
+            var bookMoves = catalog == null ? Array.Empty<string>() : SkillMoveCatalog.RegisterCombatantMoves(catalog, "hero", state.Protagonist.skillLevels, state.Protagonist.lines, instrument);
             var allMoves = bookMoves.Concat(baseMoves).Distinct().Take(6).ToArray();
             return state.ApplyBattleTalents(GameState.HeroId, new BattleCombatant
             {
@@ -272,7 +280,7 @@ namespace Wuxia
                 rank = state.FighterRank(state.Protagonist.lines, state.Protagonist.weapon),
                 name = !string.IsNullOrWhiteSpace(state.Protagonist.name) ? state.Protagonist.name
                     : state.Protagonist.title,
-                standee = CharacterFactory.HeroOriginStandee(state.Protagonist.gender,
+                standee = catalog == null ? null : CharacterFactory.HeroOriginStandee(state.Protagonist.gender,
                     state.Protagonist.lookId ?? state.Protagonist.portrait,
                     state.Protagonist.backgroundId, state.Protagonist.title),
                 portraitId = state.Protagonist.portrait ?? state.Protagonist.lookId,
@@ -291,7 +299,7 @@ namespace Wuxia
                 internalAttack = InnerAttack(stats.QiPower),
                 personalArts = true,
                 knownMoves = allMoves,
-                moves = MartialArts.Moves(state.ProtagonistArts,
+                moves = catalog == null ? null : MartialArts.Moves(state.ProtagonistArts,
                     RankSystem.Major(state.Protagonist.lines, state.Protagonist.major)?.id, catalog.Skills.ContainsKey)
             });
         }
@@ -302,9 +310,9 @@ namespace Wuxia
                 ? d.lines
                 : RankSystem.Seed(null, d.rank, d.cap, RankSystem.BaseCap, RankSystem.BaseRank);
             var derived = AttributeSystem.Derive(state.DiscipleAttributes(d), lines, state.WeaponRankDelta(d.weapon));
-            var baseMoves = MartialArts.KnownMoves(state.ArtsOf(d), RankSystem.BestCombat(lines)?.id, catalog.Skills.ContainsKey);
+            var baseMoves = catalog == null ? Array.Empty<string>() : MartialArts.KnownMoves(state.ArtsOf(d), RankSystem.BestCombat(lines)?.id, catalog.Skills.ContainsKey);
             bool inst = SkillMoveCatalog.IsInstrumentName(d.weapon);
-            var bookMoves = SkillMoveCatalog.RegisterCombatantMoves(catalog, d.id ?? d.name, null, lines, inst);
+            var bookMoves = catalog == null ? Array.Empty<string>() : SkillMoveCatalog.RegisterCombatantMoves(catalog, d.id ?? d.name, null, lines, inst);
             var allMoves = bookMoves.Concat(baseMoves).Distinct().Take(6).ToArray();
             float loyalty = GameState.LoyaltyFactor(d.loyalty);
             return state.ApplyBattleTalents(d.id, new BattleCombatant
@@ -328,7 +336,7 @@ namespace Wuxia
                 internalAttack = Mathf.RoundToInt(InnerAttack(derived.QiPower) * loyalty),
                 personalArts = true,
                 knownMoves = allMoves,
-                moves = MartialArts.Moves(state.ArtsOf(d), RankSystem.BestCombat(lines)?.id, catalog.Skills.ContainsKey)
+                moves = catalog == null ? null : MartialArts.Moves(state.ArtsOf(d), RankSystem.BestCombat(lines)?.id, catalog.Skills.ContainsKey)
             });
         }
     }

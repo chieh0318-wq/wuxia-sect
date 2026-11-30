@@ -148,7 +148,12 @@ namespace Wuxia
             $"{EffectText.LineName(line.id)} {line.rank}／{line.cap}　" +
             (CanAdvance(line) ? $"{line.progress:0.#}／{MartialProgressMaxFor(line)}" : "已達上限");
 
-        internal string PracticeMartial(string id, float amount) => PracticeMartialLine(id, CurrentStudyLine(id), amount);
+        // v1129 S: a disciple whose rank has reached its cap has no advanceable line (CurrentStudyLine → null), so drills
+        // did nothing and the cap could never grow — sim disciples sat at C/C for 15 years. Fall back to the disciple's
+        // best combat line still under 天生上限 A+, so the slow cap growth in PracticeMartialLine applies.
+        internal string PracticeMartial(string id, float amount) => PracticeMartialLine(id, CurrentStudyLine(id) ?? (id == HeroId ? null :
+            MemberLines(id).Where(line => RankSystem.IsCombat(line?.id) && RankSystem.Index(line.cap) < RankSystem.Index(RankSystem.CreationMaxCap))
+                .OrderByDescending(line => RankSystem.Index(line.rank)).FirstOrDefault()), amount);
 
         private string PracticeMartialLine(string id, SkillLine line, float amount)
         {

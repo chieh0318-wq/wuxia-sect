@@ -105,12 +105,16 @@ namespace Wuxia
                 if (member == null) continue;
                 int months = Math.Max(0, MonthStamp - p.joinedMonth);
                 member.loyalty = Math.Max(member.loyalty, Math.Min(55, 22 + 2 * months));
-                if (member.loyalty >= 40 || p.strainedMonth != MonthStamp - 1 || IsDispatched(member.id)
-                    || roll() >= .18f) continue;
+                if (member.loyalty >= 40 || p.strainedMonth != MonthStamp - 1 || IsDispatched(member.id)) continue;
+                float chance = roll();
+                if (chance >= .18f) continue;
                 Disciples.Remove(member);
                 if (Story.delegateId == member.id) Story.delegateId = null;
-                p.disposition = "released";
-                report.Lines.Add($"{member.name}夜裏捲起行囊，循小道下山。山腳有人提燈相候，正是{member.origin}的舊識。");
+                bool returned = chance < .09f;
+                p.disposition = returned ? "released" : "departed";
+                report.Lines.Add(returned
+                    ? $"{member.name}夜裏捲起行囊，循小道下山。山腳有人提燈相候，正是{member.origin}的舊識。"
+                    : $"{member.name}趁夜離山，只留一封短箋：「門下已無可留之處，願掌門珍重。」");
             }
         }
 

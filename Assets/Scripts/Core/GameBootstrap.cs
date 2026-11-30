@@ -478,6 +478,8 @@ namespace Wuxia
                         : "六大職能皆已派駐專責熟手，每旬自動執行", (System.Action)ShowSpecialistOverview, state.UnassignedSpecialistCount() > 0),
                     ("門派政務　›", $"收支、弟子與建築，可直接派人辦事　{HousingInfo()}", (System.Action)ShowSect, false),
                     ("外派名單・飛鴿傳書 ›", "查閱外派進度，或緊急召回隊伍", (System.Action)ShowFieldDispatches, state.Story.fieldDispatches.Length > 0),
+                    ("山門俘虜 ›", "查閱山門戰後押候發落的人", (System.Action)ShowGatePrisoners,
+                        state.GatePrisoners.Any(p => p.Available)),
                     ("門中位階 ›", "查閱貢獻並升階", (System.Action)(() => ui.ShowRankLadder(state, null)), false),
                     ("更改門號 ›", $"現用門號：{state.SectName}（可自由輸入或隨機取名）", (System.Action)OpenRenameSectModal, false),
                     ("主角　›", $"{state.Protagonist.name}：換裝備、調主修、修練、用秘笈", (System.Action)ShowProtagonist, false)
@@ -1017,7 +1019,10 @@ namespace Wuxia
             for (int i = 0; i < state.Buildings.Length; i++)
                 if (state.Buildings[i] != null && state.IsUnderConstruction(i))
                     constructingBefore.Add(i);
+            var previousMembers = state.Disciples.ToArray();
             var report = state.EndMonth();
+            foreach (var member in previousMembers.Where(member => !state.Disciples.Contains(member)))
+                world?.RemoveDisciple(member);
             if (world != null && world.Alive)
             {
                 foreach (int slot in constructingBefore)

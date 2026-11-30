@@ -505,7 +505,8 @@ namespace Wuxia
                 RefreshActionButtons();
                 string reserveTag = (model.PartyReserveCount > 0 || model.EnemyReserveCount > 0)
                     ? $"\n我援 {model.PartyReserveCount}・敵援 {model.EnemyReserveCount}" : "";
-                roundLabel.text = $"第 {model.Round} 回合{reserveTag}";
+                roundLabel.text = $"第 {model.Round} 回合{reserveTag}" +
+                    (model.DefenderMorale is int morale ? $"\n守山士氣 {morale}" : "");
                 var actor = model.Finished ? null : model.Actor;
                 actorLabel.text = !busy && model.NeedsCommand
                     ? $"{actor.name} 下指令　內力 {actor.qi}/{actor.maxQi}"
@@ -710,6 +711,7 @@ namespace Wuxia
                     AudioManager.Jingle("victory");
                     if (captureRound == null) LegacySystem.AwardPoints(10);
                 }
+                req.onGateAftermath?.Invoke(model.GateOutcomes.Where(p => won || !p.Available));
                 req.onComplete?.Invoke(won);
             }
         }

@@ -64,10 +64,12 @@ namespace Wuxia
             float acceptance = fresh.RaidChance(RaidOrder.Reinforce, party[0]);
             SeedRaidRoll(acceptance, accept: true);
             string response = fresh.RunRaidOrder(RaidOrder.Reinforce, party);
-            Require(raid.aidFaction == shaolin.id && shaolin.notables.Any(n => n.name == raid.aidName), "aid from existing expert: " + response);
+            // v1129 S2C: a sworn sect sends up to three (掌門 or one 名宿 + 門人); the first named one is mirrored in aidName.
+            Require(raid.aidFaction == shaolin.id && (shaolin.leader == raid.aidName || shaolin.notables.Any(n => n.name == raid.aidName)) &&
+                raid.helpers.Length == 3 && raid.helpers.Count(h => h.Named) == 1, "aid from existing expert: " + response);
             var campaign = new SectCampaign(fresh, party, foe, raid.troops, raid);
-            Require(campaign.Reserves == reserves && campaign.Allies.Length == 2 &&
-                campaign.Allies[1].Guest && campaign.Allies[1].Capacity == 0 && campaign.Allies[1].Troops == 0, "aid enters battle with zero troops");
+            Require(campaign.Reserves == reserves && campaign.Allies.Length == 1 + raid.helpers.Length &&
+                campaign.Allies.Skip(1).All(u => u.Guest && u.Capacity == 0 && u.Troops == 0), "aid enters battle with zero troops");
             campaign.Deploy();
             Require(campaign.Allies[1].Alive, "aid deploys alive");
             campaign.Advance(false);

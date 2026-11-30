@@ -170,7 +170,7 @@ namespace Wuxia
 
         /// <summary>One fight to the end (or 60 rounds): (won, rounds, party HP lost as a share of party max HP).</summary>
         internal static (bool won, int rounds, double lost) Fight(List<BattleCombatant> party, List<BattleCombatant> enemies,
-            BattleCatalog catalog, int seed)
+            BattleCatalog catalog, int seed, Action<IReadOnlyList<GatePrisoner>> onGateVictory = null)
         {
             var model = new BattleModel(party, enemies, catalog, seed, () => false, () => ("", 0, 0));
             int guard = 0;
@@ -187,6 +187,7 @@ namespace Wuxia
             }
             double max = party.Sum(unit => unit.maxHp);
             double lost = max <= 0 ? 0 : party.Sum(unit => unit.maxHp - unit.hp) / max;
+            if (model.Won) onGateVictory?.Invoke(model.GateOutcomes);
             return (model.Won, model.Round, lost);
         }
 

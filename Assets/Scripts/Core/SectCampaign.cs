@@ -47,6 +47,12 @@ namespace Wuxia
         internal readonly WarUnit[] Allies, Enemies;
         internal readonly bool Surprise;
         internal readonly int Prepared, Reserves;
+        /// <summary>v1129 S2C: built 城牆／哨塔 always add to our defence here (GameState.GateWorks).</summary>
+        internal readonly int Works;
+        /// <summary>v1129 S2C: the attackers far outnumber us (≥ 2×) — their borrowed fighters go in first, the core waits behind.</summary>
+        internal readonly bool EnemyGuestsFirst;
+        internal const int FieldSize = BattleModel.MaxActivePerSide;
+        private readonly HashSet<WarUnit> fielded = new();
         internal int Unassigned => Reserves - Allies.Sum(unit => unit.Troops);
         internal WarFormation Formation;
         internal int Round, Morale;
@@ -72,7 +78,10 @@ namespace Wuxia
                     BaseHealth = fighter.maxHp, Attack = fighter.Offense, Defense = fighter.defense /* v1126e #1: 外防／內防 averaged */, Speed = fighter.speed
                 };
             }).ToArray();
-            if (GameState.RaidAidUnit(raid) is WarUnit expert) Allies = Allies.Append(expert).ToArray();
+            // v1129 S2C: borrowed fighters wait behind the first four of our own (全員上場, four on the field at a time).
+            var lent = GameState.RaidAidUnits(raid);
+            if (lent.Length > 0) Allies = Allies.Take(FieldSize).Concat(lent).Concat(Allies.Skip(FieldSize)).ToArray();
+            Works = state.GateWorks(raid);
             int divisions = Mathf.Clamp(1 + strength / 400, 1, 5);
             Enemies = Enumerable.Range(0, divisions).Select(i => new WarUnit
             {
@@ -85,6 +94,24 @@ namespace Wuxia
             }).ToArray();
             // v1129 S2ECON: a house's hired 客卿 stand in the front line as named masters (not extra troops).
             Enemies = Enemies.Concat(state.KeqingWarUnits(foe)).ToArray();
+            // v1129 S2C: 包圍網 members' 三員 stand with the attackers (named, zero troops).
+            Enemies = Enemies.Concat(GameState.RaidFoeHelperUnits(raid)).ToArray();
+            EnemyGuestsFirst = Enemies.Any(u => u.Guest) && Enemies.Length >= 2 * Allies.Length;
+        }
+
+        /// <summary>
+        /// v1129 S2C: who is on the field. Our side: the first four living in roster order (the rest are reserve and step in as
+        /// they fall). The attackers: their own army (divisions, 客卿) as before — troop formula untouched — while borrowed
+        /// fighters only fill free places up to four, unless they outnumber us 2:1, when they go in first.
+        /// </summary>
+        internal WarUnit[] Field(bool ally)
+        {
+            var alive = (ally ? Allies : Enemies).Where(u => u.Alive).ToList();
+            if (ally) return alive.Take(FieldSize).ToArray();
+            var core = alive.Where(u => !u.Guest).ToList();
+            var guests = alive.Where(u => u.Guest).ToList();
+            return EnemyGuestsFirst ? guests.Take(FieldSize).Concat(core).ToArray()
+                : core.Concat(guests.Take(Math.Max(0, FieldSize - core.Count))).ToArray();
         }
 
         internal static int CommandCapacity(GameState state, string id)
@@ -109,14 +136,22 @@ namespace Wuxia
         internal string Advance(bool rally)
         {
             Round++;
-            string lastMove = "";
-            var order = Allies.Select(unit => (unit, ally: true)).Concat(Enemies.Select(unit => (unit, ally: false)))
+            string lastMove = "", switchIn = "";
+            // v1129 S2C: a borrowed fighter switched in from the reserve is not yet in step with the line — half 內力.
+            foreach (var unit in Field(true).Concat(Field(false)))
+            {
+                if (!fielded.Add(unit) || Round == 1 || !unit.Guest) continue;
+                unit.Qi /= 2;
+                switchIn += $"{unit.Name}倉促補位，與陣中尚未呼應。";
+            }
+            var order = Field(true).Select(unit => (unit, ally: true)).Concat(Field(false).Select(unit => (unit, ally: false)))
                 .OrderByDescending(entry => entry.unit.TurnSpeed).ToArray();
             foreach (var (unit, ally) in order)
             {
                 if (Finished) break;
                 if (!unit.Alive) continue;
-                var targets = (ally ? Enemies : Allies).Where(target => target.Alive).ToArray();
+                var targets = Field(!ally);
+                if (targets.Length == 0) break;
                 bool volley = unit.Ranged && ally && Formation == WarFormation.Geese;
                 var target = volley ? targets.FirstOrDefault(candidate => candidate.Rear) : null;
                 target ??= unit.Ranged ? targets.OrderBy(candidate => candidate.Health).First()
@@ -128,11 +163,11 @@ namespace Wuxia
                 int offense = unit.Attack + troops + (charge ? 10 : 0) + (volley ? 6 : 0);
                 if (ally) offense += Morale + (!Surprise && Formation == WarFormation.Spear ? 7 : 0);
                 int defense = target.Defense;
-                if (!ally) defense += Prepared + (rally ? 5 : 0) + (!Surprise && Formation == WarFormation.Circle ? 7 : 0);
+                if (!ally) defense += Prepared + Works + (rally ? 5 : 0) + (!Surprise && Formation == WarFormation.Circle ? 7 : 0);
                 target.Hit(Math.Max(3, offense - defense));
                 lastMove = $"{unit.Name}攻向{target.Name}" + (charge ? "，以內力催發攻勢。" : "。");
             }
-            return Finished ? Won ? "敵主將倒下，敵軍潰散。" : "我方主將倒下，全軍潰散。" : lastMove;
+            return Finished ? Won ? "敵主將倒下，敵軍潰散。" : "我方主將倒下，全軍潰散。" : switchIn + lastMove;
         }
     }
 }

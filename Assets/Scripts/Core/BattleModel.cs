@@ -58,6 +58,21 @@ namespace Wuxia
         private readonly List<BattleEvent> events = new();
         private readonly int intentSeed;
         private int cursor;
+        private readonly GateMorale gate;
+        private readonly bool playerDefendsGate;
+        private bool leaderFell;
+        private readonly Random gateRandom;
+        private readonly List<GatePrisoner> gateOutcomes = new();
+        public IReadOnlyList<GatePrisoner> GateOutcomes => gateOutcomes;
+        public int? DefenderMorale { get; private set; }
+
+        internal static int OpeningMorale(GateMorale kind) => kind switch
+        {
+            GateMorale.Renowned => 80,
+            GateMorale.Bandit => 45,
+            GateMorale.Merchant => 30,
+            _ => 60
+        };
 
         public int Round { get; private set; }
         public int PartyReserveCount => partyReserve.Count;
@@ -73,6 +88,10 @@ namespace Wuxia
         {
             this.party = party;
             this.enemies = enemies;
+            var defender = party.FirstOrDefault(unit => unit.gateMorale != GateMorale.None);
+            playerDefendsGate = defender != null;
+            gate = defender?.gateMorale ?? enemies.FirstOrDefault()?.gateMorale ?? GateMorale.None;
+            if (gate != GateMorale.None) DefenderMorale = OpeningMorale(gate);
             while (this.party.Count > MaxActivePerSide)
             {
                 partyReserve.Enqueue(this.party[MaxActivePerSide]);
@@ -87,6 +106,7 @@ namespace Wuxia
             this.hasMedicine = hasMedicine;
             this.useMedicine = useMedicine;
             random = new Random(seed);
+            gateRandom = new Random(seed ^ 0x32871);
             intentSeed = seed;
             StartRound();
         }
@@ -219,6 +239,8 @@ namespace Wuxia
                 if (turns <= 1) actor.statuses.Remove(id);
                 else actor.statuses[id] = turns - 1;
             }
+
+            if (damage > 0 && !actor.Alive && gate != GateMorale.None) ReinforceFallen(actor);
 
             while (++cursor < order.Count && !order[cursor].Alive) { }
             if (cursor == order.Count && !Finished) StartRound();
@@ -384,6 +406,7 @@ namespace Wuxia
             float attack = Effects(actor).Aggregate((float)baseAttack, (value, effect) => value * effect.attack);
             foreach (var victim in targets)
             {
+                if (!victim.Alive) continue;
                 var evasion = Effects(victim).FirstOrDefault(status => status.evade);
                 if (evasion != null || (!move.telegraph && random.NextDouble() < Math.Clamp(victim.dodge - actor.hit - actor.talentHit, 0, .95f)))
                 {
@@ -424,15 +447,77 @@ namespace Wuxia
 
         private void ReinforceFallen(BattleCombatant fallen)
         {
+            bool killed = false;
+            if (!fallen.isPlayer && fallen.gateIdentity is GatePrisoner person)
+            {
+                var origin = GameState.FindFaction(person.faction);
+                var kind = origin == null ? gate : GameState.GateMoraleFor(origin);
+                killed = gateRandom.NextDouble() < GameState.GateDeathChance(kind, fallen.gateRank);
+                person.disposition = killed ? "dead" : "captured";
+                gateOutcomes.Add(person);
+            }
+            if (DefenderMorale.HasValue && fallen.isPlayer == playerDefendsGate)
+                OnGateDefenderFell(fallen, killed);
             var active = fallen.isPlayer ? party : enemies;
             var reserve = fallen.isPlayer ? partyReserve : enemyReserve;
+            ReplaceSlot(fallen, active, reserve);
+        }
+
+        private void ReplaceSlot(BattleCombatant fallen, List<BattleCombatant> active, Queue<BattleCombatant> reserve)
+        {
             if (reserve.Count == 0) return;
             int idx = active.IndexOf(fallen);
             if (idx < 0) return;
             var next = reserve.Dequeue();
             active[idx] = next;
             if (!order.Contains(next)) order.Add(next);
+            if (next.guest)
+            {
+                // v1129 S2C 守方優勢 3: a borrowed fighter switching in is not yet in step with the line — half 內力.
+                next.qi /= 2;
+                Emit($"◆ {next.name}倉促補位，與陣中尚未呼應（內力減半）。", next, next, "倉促補位", recovery: true);
+                return;
+            }
             Emit($"◆ 援軍補位！{next.name} 躍入戰陣接戰（尚餘候補 {reserve.Count} 人）！", next, next, "援軍上陣！", recovery: true);
+        }
+
+        private void OnGateDefenderFell(BattleCombatant fallen, bool killed)
+        {
+            int loss = fallen.gateRank switch { 2 => killed ? 55 : 40, 1 => killed ? 30 : 20, _ => 5 };
+            int morale = Math.Max(0, DefenderMorale.Value - loss);
+            DefenderMorale = morale;
+            leaderFell |= fallen.gateRank == 2;
+            Emit($"◆ {fallen.name}倒地，守山陣中旌旗一晃（士氣 −{loss}）。", target: fallen);
+            int threshold = gate switch
+            {
+                GateMorale.Renowned => 5,
+                GateMorale.Bandit => 20,
+                GateMorale.Merchant => 15,
+                _ => 10
+            };
+            if (morale > threshold) return;
+
+            bool surrender = gate == GateMorale.Merchant && leaderFell;
+            bool rout = leaderFell && gate != GateMorale.Renowned && morale == 0;
+            bool CanLeave(BattleCombatant unit) => (rout && (surrender || unit.gateRank < 2))
+                || (unit.gateRank == 0 && (gate != GateMorale.Renowned || unit.hp * 3 <= unit.maxHp));
+
+            var defenders = playerDefendsGate ? party : enemies;
+            var reserves = playerDefendsGate ? partyReserve : enemyReserve;
+            var waiting = reserves.ToArray();
+            reserves.Clear();
+            foreach (var unit in waiting.Where(unit => !CanLeave(unit))) reserves.Enqueue(unit);
+            var fleeing = defenders.Where(unit => unit.Alive && CanLeave(unit)).ToArray();
+            foreach (var unit in fleeing)
+            {
+                unit.hp = 0;
+                unit.intent = null;
+                // Detached units never go through the defeat or prisoner path.
+                ReplaceSlot(unit, defenders, reserves);
+            }
+            if (fleeing.Length + waiting.Count(CanLeave) > 0)
+                Emit(surrender ? "◆ 守門眾人把兵刃擱在石階上：「掌門既倒，我等願降！」"
+                    : "◆ 陣腳已亂，幾道人影棄旗翻過山脊，再也不曾回頭。");
         }
 
         private void Apply(BattleCombatant target, string id)

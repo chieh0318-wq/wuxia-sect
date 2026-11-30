@@ -37,6 +37,11 @@ namespace Wuxia
             var lines = new List<string>();
             var buttons = new List<(string, Action)> { ("關閉", () => ui.CloseModal(force: true)) };
             if (state.FactionWorld.envoy != null) buttons.Add(("來使 ›", ShowFactionEnvoy));
+            // v1129 S2C: 包圍網 status, and joining a league against another realm.
+            if (state.LeagueStatus() is string leagueLine) lines.Add(leagueLine);
+            bool canJoin = state.League.Active && state.LeagueJoinBlock() == null;
+            if (canJoin) buttons.Add(("加入包圍網 ›", () => { ui.Message(state.JoinLeague()); ui.Refresh(state); if (!capturing) state.Save(); ShowRaidDesk(); }));
+            int header = 2 + (state.FactionWorld.envoy != null ? 1 : 0) + (canJoin ? 1 : 0);
             buttons.Add(($"難度：{state.FactionDifficultyLabel}", () =>
             {
                 state.FactionWorld.difficulty = (state.FactionWorld.difficulty + 1) % 3;
@@ -52,24 +57,34 @@ namespace Wuxia
                     var foe = GameState.FindFaction(raid.faction);
                     int month = (raid.due - 1) % 12 + 1;
                     lines.Add($"{foe.Label}從{state.WarNode(foe.seat)}出兵，預計{month}月抵達{state.WarNode(raid.target)}，兵力 {raid.troops}。");
-                    lines.Add($"守備加成 {raid.preparation}　外援高手 {raid.aidName ?? "無"}　{(raid.counter == "disrupted" ? "敵方斥候失聯" : "")}");
+                    lines.Add($"守備加成 {raid.preparation}（城牆哨塔 +{state.GateWorks(raid)}）　{(raid.counter == "disrupted" ? "敵方斥候失聯" : "")}");
+                    var lent = GameState.RaidAidUnits(raid);
+                    lines.Add(lent.Length == 0 ? "助陣　無" : $"助陣　{string.Join("、", lent.Select(u => u.Name))}");
+                    if (raid.foeHelpers is { Length: > 0 })
+                        lines.Add($"各派來犯　{string.Join("、", raid.foeHelpers.Select(h => h.name))}（掌門皆未親至）");
+                    lines.Add("守山時全員上場：場上四人，其餘在後備輪替。");
                 }
                 else lines.Add(state.RaidReady ? "敵軍突然現身，守軍來不及選陣。" : "山道出現陌生人馬，敵軍來向與兵力未明。");
-                if (state.RaidReady) buttons.Add(("迎戰 ›", StartDefensiveCampaign));
+                if (state.RaidReady)
+                {
+                    buttons.Add(("門派戰役 ›", StartDefensiveCampaign));
+                    buttons.Add(("親守山門 ›", StartGateDefense));
+                }
                 else
                 {
                     Add("遣細作", RaidOrder.Scout, 1);
                     Add("指派守將", RaidOrder.Garrison, 10);
                     Add("預先佈防", RaidOrder.Prepare, 1);
-                    if (!raid.aidRequested && state.RaidAidOffer(raid) is string offer) lines.Add(offer);
-                    Add("號召高手", RaidOrder.Reinforce, 1);
+                    if (state.RaidAidOffer(raid) is string offer) lines.Add(offer);
+                    Add("號召援軍", RaidOrder.Reinforce, 1);
                     Add("散布假消息", RaidOrder.Rumor, 1);
                     Add("刺殺敵探", RaidOrder.Intercept, 1);
                     Add("收買內線・銀兩 20", RaidOrder.Bribe, 1);
                 }
             }
-            ui.ShowCreation("山門軍情", lines.ToArray(), buttons.Take((state.RaidReady ? 3 : 2) + (state.FactionWorld.envoy != null ? 1 : 0)).ToArray(), null);
-            foreach (var option in buttons.Skip((state.RaidReady ? 3 : 2) + (state.FactionWorld.envoy != null ? 1 : 0)))
+            if (raid != null && state.RaidReady) header += 2;
+            ui.ShowCreation("山門軍情", lines.ToArray(), buttons.Take(header).ToArray(), null);
+            foreach (var option in buttons.Skip(header))
                 ui.CreationChoice(option.Item1, "派人後使用當月出勤次數。", null, option.Item2);
 
             void Add(string label, RaidOrder order, int limit)
@@ -95,15 +110,8 @@ namespace Wuxia
             if (!state.RaidReady || campaignOpen) return;
             var raid = state.Story.sectRaid;
             var foe = GameState.FindFaction(raid.faction);
-            var guards = (raid.guards ?? Array.Empty<string>()).Where(id => id == GameState.HeroId
-                ? state.Protagonist.injury < 3
-                : state.Disciples.Any(member => member.id == id && member.injury < 3 && id != state.Story.delegateId)).ToArray();
-            guards = guards.Where(id => !state.IsDispatched(id)).ToArray();
-            if (guards.Length == 0)
-                guards = (state.Protagonist.injury < 3 ? new[] { GameState.HeroId } : Array.Empty<string>())
-                    .Concat(state.Disciples.Where(member => member.injury < 3
-                    && member.id != state.Story.delegateId).Select(member => member.id))
-                    .Where(id => !state.IsDispatched(id)).Take(4).ToArray();
+            // v1129 S2C 守方全員上場: assigned 守將 first, then everyone able at home (four on the field, the rest in reserve).
+            var guards = state.DefenseRoster(raid);
             if (guards.Length == 0) { ui.Message(state.FinishRaid(false, "山中無將可出戰。")); ShowRaidDesk(); return; }
             ui.CloseModal(force: true);
             OpenCampaign(new SectCampaign(state, guards, foe, raid.troops, raid),
@@ -115,6 +123,86 @@ namespace Wuxia
                     ui.Message(state.FinishRaid(won) + (scattered != null ? "\n" + scattered : ""));
                     if (!capturing) state.Save();
                 }, ShowRaidDesk);
+        }
+
+        private void StartGateDefense()
+        {
+            if (!state.RaidReady || campaignOpen || ui.BattleOpen) return;
+            var raid = state.Story.sectRaid;
+            var foe = GameState.FindFaction(raid.faction);
+            if (foe == null) return;
+            var guards = state.DefenseRoster(raid);
+            if (guards.Length == 0) { ui.Message(state.FinishRaid(false, "山中無將可出戰。")); ShowRaidDesk(); return; }
+            ui.CloseModal(force: true);
+            if (controls != null) controls.enabled = false;
+            foreach (string id in guards) state.StrainRecruit(id);
+            var refusals = new List<string>();
+            string captives = null;
+            bool leader = state.GatePersonAvailable(foe.id, foe.leader) && !string.IsNullOrEmpty(foe.leader);
+            ui.StartTurnBattle(state, new BattleRequest
+            {
+                ground = BattleGround.MountainGate, encounter = BattleEncounter.Boss,
+                defendingGate = true, gateFaction = foe, expeditionParty = guards,
+                defenseBonus = state.GateWorks(raid) + raid.preparation,
+                enemyLeadName = leader ? foe.leader : foe.Label + "領軍武士",
+                enemyLeadPortrait = leader ? foe.PortraitId : "npc_am02",
+                leadAsStandee = true, commanderDuel = leader,
+                enemyCount = Mathf.Clamp(4 + raid.troops / 150, 4, 12),
+                difficulty = state.AssaultDifficulty(foe),
+                minionNames = new[] { foe.Label + "前鋒", foe.Label + "刀手", foe.Label + "押陣武士" },
+                foeGuests = raid.foeHelpers,
+                allyGuests = raid.helpers ?? (string.IsNullOrEmpty(raid.aidFaction) ? Array.Empty<WarHelper>()
+                    : new[] { new WarHelper { faction = raid.aidFaction, name = raid.aidName, rank = raid.aidRank, role = "elder" } }),
+                onBattleRefusal = refusals.Add,
+                onGateAftermath = outcomes => captives = state.TakeGatePrisoners(outcomes),
+                onComplete = won =>
+                {
+                    if (controls != null) controls.enabled = true;
+                    if (won) foreach (string id in guards) AssignmentSystem.Credit(state, id, 2);
+                    var scattered = won ? state.KeqingEmployerFell(foe.id, "主將敗於山門") : null;
+                    var lines = new[] { state.FinishRaid(won), scattered, captives }.Concat(refusals)
+                        .Where(line => !string.IsNullOrEmpty(line)).ToArray();
+                    if (!capturing) state.Save();
+                    ui.Refresh(state);
+                    ShowCommands();
+                    ui.ShowCreation("山門戰報", lines, new (string, Action)[]
+                    {
+                        ("查看俘虜名冊 ›", ShowGatePrisoners),
+                        ("收起軍報", () => ui.CloseModal(force: true))
+                    }, null);
+                }
+            }, this);
+        }
+
+        private void ShowGatePrisoners()
+        {
+            var buttons = state.GatePrisoners.Where(p => p.Available).Select(p =>
+                ($"{p.name}・{GameState.FindFaction(p.faction)?.Label ?? p.faction}{(p.held ? "（收押）" : "")}", (Action)(() => ShowGatePrisoner(p)))).ToList();
+            buttons.Add(("關閉", () => ui.CloseModal(force: true)));
+            ui.ShowCreation("山門俘虜", new[] { buttons.Count == 1 ? "守門弟子來報：「石室中無人待審。」"
+                : "守門弟子移來一盞油燈，將戰後留在山中的名冊呈上。" }, buttons.ToArray(), null);
+        }
+
+        private void ShowGatePrisoner(GatePrisoner p)
+        {
+            var buttons = new List<(string, Action)>();
+            void Add(string label, PrisonerOrder order, bool gift = false) => buttons.Add((label, () =>
+            {
+                var (line, recruit) = state.ResolvePrisoner(p, order, gift, UnityEngine.Random.value);
+                if (recruit != null) world.SpawnDisciple(recruit);
+                if (!capturing) state.Save();
+                ui.Refresh(state);
+                ShowCommands();
+                ui.ShowCreation(p.name, new[] { line }, new (string, Action)[] { ("回名冊", ShowGatePrisoners) }, null);
+            }));
+            Add($"勸誘（{state.PersuadePrisonerChance(p, false):P0}）", PrisonerOrder.Persuade);
+            Add($"贈銀 {GameState.PrisonerGift} 再勸（{state.PersuadePrisonerChance(p, true):P0}）", PrisonerOrder.Persuade, true);
+            if (!p.held) Add("暫押石室", PrisonerOrder.Hold);
+            Add("解縛釋放", PrisonerOrder.Release);
+            if (p.held) Add("下令處斬", PrisonerOrder.Execute);
+            buttons.Add(("回名冊", ShowGatePrisoners));
+            ui.ShowCreation(p.name, new[] { p.held ? "石室中燈火微明。囚者抬頭默候。"
+                : "階前山風未止。來人衣上血跡已乾，仍站得筆直。" }, buttons.ToArray(), null);
         }
 
         private void StartOffensiveCampaign(MapNode node, MapFaction foe, Action<string> finished)
@@ -136,9 +224,48 @@ namespace Wuxia
                     finished("行動力或出勤次數不足。");
                     return;
                 }
+                ChooseAssaultAid(party);
+            }
+
+            // v1129 S2C: before the gate — league fighters arrive by themselves; otherwise one neighbour may be asked.
+            void ChooseAssaultAid(string[] party)
+            {
+                var invited = new List<WarHelper>();
+                var lines = new List<string>();
+                var allied = state.LeagueAssaultHelpers(foe);
+                var guarding = state.DefenderLeagueHelpers(foe);
+                var options = state.AssaultAidOptions(node.id, foe);
+                string far = state.AidTooFar(node.id, foe.id);
+                if (allied.Length == 0 && guarding.Length == 0 && options.Length == 0 && far == null) { Fight(party, invited); return; }
+                if (allied.Length > 0)
+                    lines.Add($"盟中各派依約遣人助陣：{string.Join("、", allied.Select(h => h.name))}。諸派掌門坐鎮本山，未曾親至。");
+                if (guarding.Length > 0)
+                    lines.Add($"{foe.Label}的盟友亦遣人守山：{string.Join("、", guarding.Select(h => h.name))}。");
+                if (options.Length > 0)
+                    lines.Add(state.AssaultAidMode(foe) == AidMode.League
+                        ? "包圍網之際，可再請一家鄰近門派：至多三人，掌門不出。"
+                        : $"可請一家鄰近（{GameState.AidNeighborDays} 日路程內）門派助陣：至多三人，掌門長老合計至多一人，攻山不帶掌門。");
+                if (far != null) lines.Add(far);
+                var buttons = options.Select(o => ($"請{o.faction.Label}助陣（約 {Mathf.RoundToInt(o.chance * 100)}%）", (Action)(() =>
+                {
+                    string reply = state.InviteAssaultAid(o.faction, foe, node.id, o.chance, invited);
+                    ui.Refresh(state);
+                    ui.ShowCreation("攻山・請援", new[] { reply }, new (string, Action)[]
+                    {
+                        ("攻山 ›", () => { ui.CloseModal(force: true); Fight(party, invited); })
+                    }, null);
+                }))).ToList();
+                buttons.Add(("逕自攻山 ›", () => { ui.CloseModal(force: true); Fight(party, invited); }));
+                ui.ShowCreation($"攻山・{node.Label}", lines.ToArray(), buttons.ToArray(), null);
+            }
+
+            void Fight(string[] party, List<WarHelper> invited)
+            {
                 // v1129 S: shared with the balance sim; adds AI defenses, leader rank vs hero 主修 and 包圍網 state.
                 int enemyTotal = state.AssaultEnemyCount(foe);
                 float diff = state.AssaultDifficulty(foe);
+                string prisonerReport = null;
+                var refusals = new List<string>();
                 var req = new BattleRequest
                 {
                     encounter = BattleEncounter.Boss,
@@ -150,10 +277,12 @@ namespace Wuxia
                     leadAsStandee = true,
                     commanderDuel = true,
                     difficulty = diff,
-                    keqingFoes = state.KeqingFoes(foe), // v1129 S2ECON: hired 客卿 defend their employer's gate
+                    onBattleRefusal = refusals.Add,
+                    onGateAftermath = outcomes => prisonerReport = state.TakeGatePrisoners(outcomes),
                     onComplete = won =>
                     {
                         int fameBefore = state.Reputation;
+                        string leagueNews = null;
                         if (won)
                         {
                             state.KeqingEmployerFell(foe.id, "總舵失守"); // v1129 S2ECON
@@ -163,6 +292,7 @@ namespace Wuxia
                             state.ApplyEffects(new[] { new GameEffect { key = "relation", @ref = foe.id, value = -25 } });
                             state.Apply(new Yield { reputation = GameState.CampaignWinReputation, silver = 35, food = 25 });
                             foreach (string id in party) AssignmentSystem.Credit(state, id, 3);
+                            leagueNews = state.PopLeagueNotice(); // v1129 S2C: e.g. a member's seat fell → league dwindles
                         }
                         else
                         {
@@ -170,14 +300,21 @@ namespace Wuxia
                         }
                         ui.Refresh(state);
                         ShowCommands();
-                        finished(won
+                        finished((won
                             ? $"傾巢攻山大捷！我方 {party.Length} 人擊敗{foe.Label}守山眾高手，奪下{node.Label}（已可切入該據點建設或拆除原有建築）！銀兩＋35、糧食＋25、聲望＋{state.Reputation - fameBefore}。" +
                               (state.Story.siegeReadyXun > state.XunStamp ? $"新地須安撫 {state.Story.siegeReadyXun - state.XunStamp} 旬，方可再攻山。" : "")
-                            : $"攻山失利，{foe.Label}守山高手頑強，眾人負傷撤回（聲望 −2）。");
+                            : $"攻山失利，{foe.Label}守山高手頑強，眾人負傷撤回（聲望 −2）。")
+                            + (leagueNews != null ? "\n" + leagueNews : "")
+                            + (!string.IsNullOrEmpty(prisonerReport) ? "\n" + prisonerReport : "")
+                            + (refusals.Count > 0 ? "\n" + string.Join("\n", refusals) : "")
+                            + (!string.IsNullOrEmpty(prisonerReport) && state.GatePrisoners.Any(p => p.Available)
+                                ? "\n守門弟子請示：「掌門可往人事名冊，親自發落俘虜。」" : ""));
                         if (won && node.id == "xiaoshan" && state.RouteFlag("reclaimed_xiaoshan") == 0)
                             TriggerReclaimXiaoshanStory();
                     }
                 };
+                // v1129 S2C: 客卿 (S2ECON), the defender's 名宿 (守方全員上場), league guards, and our invited / league helpers.
+                state.FillAssaultRoster(req, foe, invited);
                 ui.StartTurnBattle(state, req, this);
             }
 

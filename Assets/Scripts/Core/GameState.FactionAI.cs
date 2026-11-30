@@ -10,6 +10,8 @@ namespace Wuxia
         public string id, patron;
         public int silver, food, troops, defenses, martial, nextOffer;
         public string[] holdings;
+        /// <summary>v1129 S2C: month stamp of the last holding taken by war (包圍網: 「用武力擴張」). Old saves: 0.</summary>
+        public int lastConquest;
     }
 
     [Serializable] public sealed class FactionConflict
@@ -145,6 +147,7 @@ namespace Wuxia
                     defender.holdings = defender.holdings.Where(node => node != war.target).ToArray();
                     attacker.holdings = attacker.holdings.Append(war.target).Distinct().ToArray();
                     attacker.troops = Mathf.Max(20, attacker.troops - 35);
+                    attacker.lastConquest = MonthStamp; // v1129 S2C
                     world.aiWarsWon++; // v1129 S
                     if (!Active(defender))
                     {
@@ -156,7 +159,9 @@ namespace Wuxia
                 }
                 else
                     news.Add(Bulletin(defender.id, $"{NameOf(defender.id)}守住{WarNode(war.target)}。"));
-                MakeAccord(attacker.id, defender.id, "peace", 7);
+                // v1129 S2C: a league wave makes no 7-month peace (the next wave would be cancelled); a failed wave counts as repelled.
+                if (LeagueWar(attacker.id, defender.id)) { if (!won) LeagueRepelled(attacker.id); }
+                else MakeAccord(attacker.id, defender.id, "peace", 7);
                 world.wars = world.wars.Where(entry => entry != war).ToArray();
             }
 
@@ -294,13 +299,19 @@ namespace Wuxia
         internal static string OfferLabel(string kind) => kind switch
         {
             "aid" => "互援", "trade" => "通商", "peace" => "求和", "submission" => "奉表互市",
-            "foreign_aid" => "輸糧借兵", _ => "最後通牒"
+            "foreign_aid" => "輸糧借兵", "league" => "共組包圍網", _ => "最後通牒"
         };
 
         internal string AnswerFactionEnvoy(string answer)
         {
             var offer = FactionWorld.envoy;
             if (offer == null) return "使者已離去。";
+            if (offer.kind == "league") // v1129 S2C: a league against another realm asks us to join
+            {
+                FactionWorld.envoy = null;
+                if (!League.Active || League.target != offer.target) return "盟約已散，使者無功而返。";
+                return answer == "accept" ? JoinLeague() : DeclineLeague(offer.faction);
+            }
             var faction = FindFaction(offer.faction);
             var realm = Realm(offer.faction);
             int duration = answer == "counter" ? 4 : 6;

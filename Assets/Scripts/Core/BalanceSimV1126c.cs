@@ -42,6 +42,8 @@ namespace Wuxia
             public readonly List<string> news = new();
             public readonly List<string> realmSnapshots = new();
             public int assaults, assaultWins, defWin, defLoss; public float diffSum;
+            // v1129 S2C: how leagues ended (last sample) and how many were aimed at AI realms
+            public int leagueTime, leagueDwindle, leagueRepel, leagueAi, leagueJoined;
         }
 
         private static string style;
@@ -169,6 +171,7 @@ namespace Wuxia
                 md.AppendLine($"- 突破「{RankSystem.Catalog.breakthroughs?.FirstOrDefault(b => b.id == id)?.name ?? id}」：{Percentiles(runs.Select(r => r.breakthroughs.TryGetValue(id, out int m) ? m : -1).ToArray(), runs.Count)}");
             int total = runs.Sum(r => r.assaults);
             if (total > 0) md.AppendLine($"- 攻山總勝率 {runs.Sum(r => r.assaultWins) * 100f / total:0}%（{total} 戰）；守城勝率 {runs.Sum(r => r.defWin) * 100f / Math.Max(1, runs.Sum(r => r.defWin + r.defLoss)):0}%（{runs.Sum(r => r.defWin + r.defLoss)} 戰）");
+                md.AppendLine($"- 包圍網收場（S2C，各局合計）：期滿 {runs.Sum(r => r.leagueTime)}、少逾三分之一 {runs.Sum(r => r.leagueDwindle)}、擊退三次 {runs.Sum(r => r.leagueRepel)}；對 AI 成網 {runs.Sum(r => r.leagueAi)}、玩家入盟 {runs.Sum(r => r.leagueJoined)}");
             md.AppendLine();
             if (!detail) return;
             md.AppendLine("#### 第 1 局：各勢力據點／實力（年末前 6 大）");
@@ -284,6 +287,8 @@ namespace Wuxia
                 var league = s.League;
                 if (league.formedCount > 0 && current.firstLeague < 0) current.firstLeague = month;
                 if (league.broken > 0 && current.firstBreak < 0) current.firstBreak = month;
+                current.leagueTime = league.timedOut; current.leagueDwindle = league.dwindled; current.leagueRepel = league.broken + league.aiBroken;
+                current.leagueAi = league.aiFormed; current.leagueJoined = league.playerJoins;
                 var living = (world.realms ?? Array.Empty<FactionRealm>()).Where(r => r.holdings?.Length > 0)
                     .Select(r => (realm: r, faction: GameState.FindFaction(r.id)))
                     .Where(e => e.faction != null && !e.faction.Court && !e.faction.special).ToArray();
@@ -562,8 +567,10 @@ namespace Wuxia
                     enemyCount = s.AssaultEnemyCount(f), enemyLeadName = string.IsNullOrWhiteSpace(f.leader) ? f.Label + "掌門" : f.leader,
                     enemyLeadPortrait = f.PortraitId, leadAsStandee = true, commanderDuel = true, difficulty = diff
                 };
+                s.FillAssaultRoster(request, f, null); // v1129 S2C: same rosters as the game (no invitation in the sim)
                 var (team, foes) = BattleSetup.Create(s, request, Catalog);
-                bool won = BattleSimV1126eCore.Fight(team, foes, Catalog, UnityEngine.Random.Range(0, int.MaxValue)).won;
+                bool won = BattleSimV1126eCore.Fight(team, foes, Catalog, UnityEngine.Random.Range(0, int.MaxValue),
+                    captives => s.TakeGatePrisoners(captives)).won;
                 current.assaults++;
                 current.diffSum += diff;
                 // Same outcome literals as GameBootstrap.StartOffensiveCampaign (victory / defeat).
@@ -622,7 +629,8 @@ namespace Wuxia
         {
             var raid = s.Story.sectRaid;
             var foe = GameState.FindFaction(raid.faction);
-            var guards = new[] { GameState.HeroId }.Concat(s.Disciples.Where(d => d.injury < 3).Take(4).Select(d => d.id)).ToArray();
+            var guards = s.DefenseRoster(raid); // v1129 S2C 守方全員上場 (same as the game)
+            if (guards.Length == 0) { current.defLoss++; s.FinishRaid(false); return; }
             bool won = foe != null && Fight(new SectCampaign(s, guards, foe, raid.troops, raid));
             if (won) current.defWin++; else current.defLoss++;
             s.FinishRaid(won);

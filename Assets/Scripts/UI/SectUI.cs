@@ -341,7 +341,7 @@ namespace Wuxia
             resourceLabels[0].text = $"銀兩 {state.Silver}";
             resourceLabels[1].text = $"糧食 {state.Food}";
             resourceLabels[2].text = $"材料 {state.Materials}";
-            resourceLabels[3].text = $"聲望 {state.Reputation}";
+            resourceLabels[3].text = $"總聲望 {state.Reputation}";
             resourceLabels[4].text = $"門人 {state.Disciples.Count}";
             if (questPanel != null) { questState = state; RefreshQuestPanel(); } // v1126 #8
         }

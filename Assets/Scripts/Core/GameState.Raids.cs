@@ -8,7 +8,9 @@ namespace Wuxia
     public sealed class SectRaid
     {
         public string faction, target, counter;
-        public int due, troops, preparation, aid;
+        public int due, troops, preparation;
+        public bool aidRequested;
+        public string aidFaction, aidName, aidRank;
         public bool detected;
         public string[] guards;
     }
@@ -25,11 +27,12 @@ namespace Wuxia
 
         internal float RaidChance(RaidOrder order, string id)
         {
+            if (order == RaidOrder.Reinforce) return RaidAidChance(Story.sectRaid, id);
             string attr = order switch
             {
                 RaidOrder.Garrison or RaidOrder.Prepare => "con",
                 RaidOrder.Intercept or RaidOrder.Scout => "agi",
-                RaidOrder.Reinforce or RaidOrder.Bribe => "cha",
+                RaidOrder.Bribe => "cha",
                 _ => "wit"
             };
             return order == RaidOrder.Garrison ? 1 :
@@ -47,16 +50,13 @@ namespace Wuxia
             if (order != RaidOrder.Garrison && order != RaidOrder.Scout && !raid.detected)
                 return "先弄清敵軍動向。";
             if (order == RaidOrder.Prepare && raid.preparation > 0) return "已完成佈防。";
-            if (order == RaidOrder.Reinforce && raid.aid > 0) return "援軍已答應出兵。";
-            if (order == RaidOrder.Reinforce && !CanReinforce(raid)) return "沒有可調兵的分舵或友軍。";
+            if (order == RaidOrder.Reinforce && raid.aidRequested) return "本次軍情已發出號召。";
+            if (order == RaidOrder.Reinforce && AidFaction(raid) == null) return "沒有盟友或聲望較低的鄰近高手可應召。";
             if (order == RaidOrder.Bribe && Silver < 20) return "收買內線需銀兩 20。";
             if (order is RaidOrder.Rumor or RaidOrder.Intercept or RaidOrder.Bribe && raid.counter == "disrupted")
                 return "敵方斥候已失去聯絡。";
             return null;
         }
-
-        private bool CanReinforce(SectRaid raid) => (Story.heldNodes ?? Array.Empty<string>()).Any(id => id != raid.target)
-            || WorldMapData.Load().Factions.Any(f => HasTie(f.id, Diplomacy.Alliance) || Attitude(f) >= 35);
 
         internal string RunRaidOrder(RaidOrder order, string[] party)
         {
@@ -65,6 +65,13 @@ namespace Wuxia
             if (!AssignmentSystem.Commit(this, party)) return "所選人手無法出勤。";
             RecordTalentActivity(party, "raid"); // v1129 T
             var raid = Story.sectRaid;
+            if (order == RaidOrder.Reinforce)
+            {
+                string outcome = CallRaidAid(raid, party[0]);
+                if (!string.IsNullOrEmpty(raid.aidName))
+                    foreach (string id in party) AssignmentSystem.Credit(this, id, 1);
+                return outcome;
+            }
             if (order == RaidOrder.Bribe) Silver -= 20;
             if (UnityEngine.Random.value > RaidChance(order, party[0])) return "此行失手，未能取得成果。";
             foreach (string id in party) AssignmentSystem.Credit(this, id, 1);
@@ -73,7 +80,6 @@ namespace Wuxia
                 case RaidOrder.Scout: raid.detected = true; return "細作已查清來軍動向。";
                 case RaidOrder.Garrison: raid.guards = party; return "守將已領命，將在敵軍抵達時參戰。";
                 case RaidOrder.Prepare: raid.preparation = 5 + Fortification(raid); return "已據險佈防，迎敵時獲得防護。";
-                case RaidOrder.Reinforce: raid.aid = 350; return "已獲援兵 350。";
                 default:
                     raid.counter = "disrupted";
                     int reduction = order == RaidOrder.Rumor ? 25 : order == RaidOrder.Intercept ? 20 : 30;
@@ -98,7 +104,7 @@ namespace Wuxia
                     raid.counter = new[] { "謠言惑眾", "截殺哨探", "收買內應" }[UnityEngine.Random.Range(0, 3)];
                     switch (raid.counter)
                     {
-                        case "謠言惑眾": raid.aid /= 2; break;
+                        case "謠言惑眾": break;
                         case "截殺哨探": raid.detected = false; raid.preparation = 0; break;
                         default: raid.preparation /= 2; break;
                     }
@@ -119,8 +125,10 @@ namespace Wuxia
             if (won)
             {
                 LeagueRepelled(raid.faction); // v1129 S: 包圍網 members lose heart when repelled
-                Apply(new Yield { reputation = 4, silver = 15 });
-                return $"{location}守住了。銀兩＋15、聲望＋4。";
+                int goodBefore = GoodFame;
+                Apply(new Yield { silver = 15 });
+                GainReputation(4, ReputationKind.Good);
+                return $"{location}守住了。銀兩＋15、善名＋{GoodFame - goodBefore}。";
             }
             Silver = Mathf.Max(0, Silver - 35);
             Food = Mathf.Max(0, Food - 25);

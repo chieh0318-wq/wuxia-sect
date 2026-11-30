@@ -57,7 +57,9 @@ namespace Wuxia
                 silver = Carry(ref Story.xunCarrySilver, effect.silver * quality),
                 food = Carry(ref Story.xunCarryFood, effect.food * quality),
                 materials = Carry(ref Story.xunCarryMaterials, effect.materials * quality),
-                reputation = Carry(ref Story.xunCarryReputation, effect.reputation * quality)
+                reputation = action?.id == "medicine"
+                    ? Carry(ref Story.xunCarryGoodFame, effect.reputation * quality)
+                    : Carry(ref Story.xunCarryReputation, effect.reputation * quality)
             };
 
             int Carry(ref float remainder, float perMonthAction)

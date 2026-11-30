@@ -73,7 +73,7 @@ namespace Wuxia
             }
             if (resource == 3)
             {
-                rows.Add(("建築產出", reputation));
+                rows.Add(("建築中立名氣", XunIndex == 2 ? ReputationEffect(reputation) : 0));
                 Add("銀兩不足", Silver + MonthlyResourceBreakdown(0, false).Sum(row => row.value) < 0 ? -1 : 0);
                 Add("糧食不足", Food + MonthlyResourceBreakdown(1, false).Sum(row => row.value) < 0 ? -1 : 0);
             }

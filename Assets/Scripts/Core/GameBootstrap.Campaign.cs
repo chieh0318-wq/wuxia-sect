@@ -52,7 +52,7 @@ namespace Wuxia
                     var foe = GameState.FindFaction(raid.faction);
                     int month = (raid.due - 1) % 12 + 1;
                     lines.Add($"{foe.Label}從{state.WarNode(foe.seat)}出兵，預計{month}月抵達{state.WarNode(raid.target)}，兵力 {raid.troops}。");
-                    lines.Add($"守備加成 {raid.preparation}　援兵 {raid.aid}　{(raid.counter == "disrupted" ? "敵方斥候失聯" : "")}");
+                    lines.Add($"守備加成 {raid.preparation}　外援高手 {raid.aidName ?? "無"}　{(raid.counter == "disrupted" ? "敵方斥候失聯" : "")}");
                 }
                 else lines.Add(state.RaidReady ? "敵軍突然現身，守軍來不及選陣。" : "山道出現陌生人馬，敵軍來向與兵力未明。");
                 if (state.RaidReady) buttons.Add(("迎戰 ›", StartDefensiveCampaign));
@@ -61,7 +61,8 @@ namespace Wuxia
                     Add("遣細作", RaidOrder.Scout, 1);
                     Add("指派守將", RaidOrder.Garrison, 10);
                     Add("預先佈防", RaidOrder.Prepare, 1);
-                    Add("調請援兵", RaidOrder.Reinforce, 1);
+                    if (!raid.aidRequested && state.RaidAidOffer(raid) is string offer) lines.Add(offer);
+                    Add("號召高手", RaidOrder.Reinforce, 1);
                     Add("散布假消息", RaidOrder.Rumor, 1);
                     Add("刺殺敵探", RaidOrder.Intercept, 1);
                     Add("收買內線・銀兩 20", RaidOrder.Bribe, 1);
@@ -149,6 +150,7 @@ namespace Wuxia
                     difficulty = diff,
                     onComplete = won =>
                     {
+                        int fameBefore = state.Reputation;
                         if (won)
                         {
                             state.Story.heldNodes = (state.Story.heldNodes ?? Array.Empty<string>()).Append(node.id).Distinct().ToArray();
@@ -165,7 +167,7 @@ namespace Wuxia
                         ui.Refresh(state);
                         ShowCommands();
                         finished(won
-                            ? $"傾巢攻山大捷！我方 {party.Length} 人擊敗{foe.Label}守山眾高手，奪下{node.Label}（已可切入該據點建設或拆除原有建築）！銀兩＋35、糧食＋25、聲望＋{GameState.CampaignWinReputation}。" +
+                            ? $"傾巢攻山大捷！我方 {party.Length} 人擊敗{foe.Label}守山眾高手，奪下{node.Label}（已可切入該據點建設或拆除原有建築）！銀兩＋35、糧食＋25、聲望＋{state.Reputation - fameBefore}。" +
                               (state.Story.siegeReadyXun > state.XunStamp ? $"新地須安撫 {state.Story.siegeReadyXun - state.XunStamp} 旬，方可再攻山。" : "")
                             : $"攻山失利，{foe.Label}守山高手頑強，眾人負傷撤回（聲望 −2）。");
                         if (won && node.id == "xiaoshan" && state.RouteFlag("reclaimed_xiaoshan") == 0)
@@ -188,33 +190,34 @@ namespace Wuxia
         private void TriggerReclaimXiaoshanStory()
         {
             state.ApplyEffects(new[] { new GameEffect { key = "flag", @ref = "reclaimed_xiaoshan", value = 1 } });
+            int fameBefore = state.Reputation;
             state.Apply(new Yield { reputation = 25, silver = 80, materials = 30 });
             ui.Refresh(state);
             string curName = state.SectName;
             string[] lines =
             {
                 "晨鐘再響，劍光劃破崤山重霧。當你一步步踏上當年被迫辭別的石階，三進院落雖已蒙塵，香案上祖師牌位與師父昔年手植的老松猶在。",
-                "眾弟子於山門前齊聲高呼，並於後山密室起出師門舊藏（銀兩 +80、材料 +30、門派聲望 +25）。",
+                $"眾弟子於山門前齊聲高呼，並於後山密室起出師門舊藏（銀兩 +80、材料 +30、中立名氣 +{state.Reputation - fameBefore}）。",
                 $"如今故土重光，江湖各方皆矚目於此——你要重舉昔年【崤山劍門】大旗，抑或沿用如今闖出名號的【{curName}】開創新局？"
             };
             ui.ShowCreation("光復崤山・重返故土", lines, new (string, Action)[]
             {
-                ("重舉【崤山劍門】大旗（聲望再 +10）", () =>
+                ($"重舉【崤山劍門】大旗（聲望再 +{state.ReputationEffect(10)}）", () =>
                 {
                     state.Story.customSectName = "崤山劍門";
                     state.Apply(new Yield { reputation = 10 });
                     ui.CloseModal(force: true);
                     ui.Refresh(state);
                     ShowCommands();
-                    ui.Message("【崤山劍門】旗號重懸兩京古道，天下武林震動！（聲望再 +10）");
+                    ui.Message($"【崤山劍門】旗號重懸兩京古道，天下武林震動！（聲望再 +{state.ReputationEffect(10)}）");
                 }),
-                ($"沿用【{curName}】開創新局（銀 +40・聲望 +5）", () =>
+                ($"沿用【{curName}】開創新局（銀 +40・聲望 +{state.ReputationEffect(5)}）", () =>
                 {
                     state.Apply(new Yield { silver = 40, reputation = 5 });
                     ui.CloseModal(force: true);
                     ui.Refresh(state);
                     ShowCommands();
-                    ui.Message($"以【{curName}】之名坐鎮崤山故地，舊脈新生！（銀兩 +40、聲望 +5）");
+                    ui.Message($"以【{curName}】之名坐鎮崤山故地，舊脈新生！（銀兩 +40、聲望 +{state.ReputationEffect(5)}）");
                 })
             }, null);
         }

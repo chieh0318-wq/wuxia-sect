@@ -28,7 +28,7 @@ namespace Wuxia
                     // 魅力 widens reputation gains (never losses).
                     case "reputation":
                         // v1126c PA3: reputation.gainScalePct (balance_v1126c.json) scales every event / quest / diplomacy gain.
-                        Reputation += ReputationEffect(value);
+                        GainReputation(value, FameKind(effect.@ref));
                         break;
                     case "monthlyTerms": Story.monthlyTermsLeft = value; break;
                     case "monthlyFood": Story.monthlyFood += value; break;

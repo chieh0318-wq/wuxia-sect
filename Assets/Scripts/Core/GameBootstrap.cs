@@ -664,7 +664,7 @@ namespace Wuxia
                 _ => ""
             };
             bool realm = action.id == "gather_rumors" && state.GatherRumors(worker);
-            state.Apply(output);
+            state.Apply(output, action.id == "medicine" ? ReputationKind.Good : ReputationKind.Neutral);
             if (output.silver > 0)
                 AudioManager.Play("coin");
             if (action.id == "medicine")
@@ -673,7 +673,7 @@ namespace Wuxia
                 if (state.HasTech("craft1"))
                 {
                     state.RecoverInjuries(worker);
-                    state.Apply(new Yield { reputation = Mathf.RoundToInt(GameState.Tech("craft1")?.value2 ?? 1) });
+                    state.GainReputation(Mathf.RoundToInt(GameState.Tech("craft1")?.value2 ?? 1), ReputationKind.Good);
                 }
             }
             if (action.id == "forge_gear")

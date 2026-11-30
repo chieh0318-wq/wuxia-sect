@@ -37,6 +37,8 @@ namespace Wuxia
         private sealed class SaveData
         {
             public int version, year, month, silver, food, reputation, actionPoints;
+            public bool hasFameAxes;
+            public int goodFame, evilFame, neutralFame;
             public string[] buildings;
             public DiscipleData[] disciples;
             public ProtagonistData protagonist;
@@ -107,7 +109,8 @@ namespace Wuxia
                 var snapshot = new SaveData
                 {
                     version = SaveVersion, year = Year, month = Month, silver = Silver, food = Food,
-                    reputation = Reputation, actionPoints = ActionPoints,
+                    reputation = Reputation, actionPoints = ActionPoints, hasFameAxes = true,
+                    goodFame = GoodFame, evilFame = EvilFame, neutralFame = NeutralFame,
                     buildings = Buildings.Select(building => building?.id ?? "").ToArray(),
                     disciples = Disciples.ToArray(), protagonist = Protagonist, story = Story
                 };
@@ -178,7 +181,9 @@ namespace Wuxia
                 var state = new GameState(data)
                 {
                     Year = snapshot.year, Month = snapshot.month, Silver = snapshot.silver, Food = snapshot.food,
-                    Reputation = snapshot.reputation
+                    GoodFame = snapshot.hasFameAxes ? snapshot.goodFame : 0,
+                    EvilFame = snapshot.hasFameAxes ? snapshot.evilFame : 0,
+                    NeutralFame = snapshot.hasFameAxes ? snapshot.neutralFame : snapshot.reputation
                 };
                 if (snapshot.protagonist != null)
                 {
@@ -206,6 +211,10 @@ namespace Wuxia
                     state.Protagonist = hero;
                 }
                 state.Story = snapshot.story ?? new StoryProgress();
+                // JsonUtility can materialize absent inline objects with empty faction ids.
+                if (string.IsNullOrEmpty(state.Story.sectRaid?.faction)) state.Story.sectRaid = null;
+                if (state.Story.factionCampaign is { } campaign && string.IsNullOrEmpty(campaign.envoy?.faction))
+                    campaign.envoy = null;
                 state.Story.fieldDispatches ??= Array.Empty<FieldDispatch>();
                 state.Story.manualTraining ??= Array.Empty<ManualPractice>();
                 state.Story.knownFactions ??= Array.Empty<string>();

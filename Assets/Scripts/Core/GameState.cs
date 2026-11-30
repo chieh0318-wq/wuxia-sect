@@ -24,7 +24,6 @@ namespace Wuxia
         public int Month { get; private set; }
         public int Silver { get; private set; }
         public int Food { get; private set; }
-        public int Reputation { get; private set; }
         public int ActionPoints { get; private set; }
         public int ApMax => System.Math.Max(1, Data.Ap.baseMax + Story.apBonus + ApSources.Sum(entry => entry.amount));
         // v1126e #6: talent points are listed by name (「王佐之才 +1」); 際遇 is what is left of Story.apBonus.
@@ -206,11 +205,13 @@ namespace Wuxia
             Story.materials = System.Math.Max(0, Story.materials - cost.materials);
         }
 
-        public void Apply(Yield effect)
+        public void Apply(Yield effect) => Apply(effect, ReputationKind.Neutral);
+
+        internal void Apply(Yield effect, ReputationKind kind)
         {
             Silver += effect.silver;
             Food += effect.food;
-            Reputation += effect.reputation;
+            GainReputation(effect.reputation, kind);
             Story.materials = System.Math.Max(0, Story.materials + effect.materials);
         }
 
@@ -254,7 +255,9 @@ namespace Wuxia
             int consumed = System.Math.Max(0, XunShare(MonthlyRations));
             Silver += silver - upkeep - service;
             Food += food - consumed;
-            Reputation += reputation;
+            int fameBefore = Reputation;
+            GainReputation(reputation, ReputationKind.Neutral);
+            reputation = Reputation - fameBefore;
             report.Lines.Add($"建築收入　銀兩 {silver}、糧食 {food}、聲望 {reputation}");
             report.Lines.Add($"建築維護　銀兩 −{upkeep}");
             report.Lines.Add($"弟子口糧　糧食 −{consumed}");

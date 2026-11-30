@@ -98,7 +98,7 @@
       "text": "{f}飛鴿傳書：山下來了一夥強人圍住山門，請上宗速速發兵。附庸看的是上宗肯不肯為他們出頭。",
       "options": [
         { "label": "派人馳援", "ap": 1, "silver": 10, "result": "本派弟子連夜趕到，強人一哄而散，{f}感激涕零。",
-          "effects": [ { "key": "attitude", "value": 15 }, { "key": "reputation", "value": 3 } ] },
+          "effects": [ { "key": "attitude", "value": 15 }, { "key": "reputation", "ref": "good", "value": 3 } ] },
         { "label": "置之不理", "result": "{f}苦撐了半月才解圍，從此對本派心存芥蒂。",
           "effects": [ { "key": "attitude", "value": -20 } ] }
       ]
@@ -110,7 +110,7 @@
         { "label": "遣使澄清", "silver": 15, "result": "使者把話說開，{f}的流言也就淡了。",
           "effects": [ { "key": "attitude", "value": 6 } ] },
         { "label": "以牙還牙", "result": "本派也放出{f}的醜事，江湖人看了場熱鬧。",
-          "effects": [ { "key": "attitude", "value": -10 }, { "key": "reputation", "value": 1 } ] }
+          "effects": [ { "key": "attitude", "value": -10 }, { "key": "reputation", "ref": "evil", "value": 1 } ] }
       ]
     },
     {
@@ -120,7 +120,7 @@
         { "label": "出資賠補", "silver": 20, "result": "本派一力承擔損失，{f}讚本派講信義。",
           "effects": [ { "key": "attitude", "value": 8 } ] },
         { "label": "追剿劫匪", "ap": 1, "result": "弟子們追了三天三夜，奪回大半貨物。",
-          "effects": [ { "key": "attitude", "value": 5 }, { "key": "reputation", "value": 2 } ] }
+          "effects": [ { "key": "attitude", "value": 5 }, { "key": "reputation", "ref": "good", "value": 2 } ] }
       ]
     },
     {

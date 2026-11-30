@@ -110,7 +110,7 @@ namespace Wuxia
                     ApplyEffects(new[] { new GameEffect { key = "silver", value = silver } });
                     return $"奇遇：路旁古廟拾得前人遺下的錢囊，得銀兩 {silver}。";
                 case 1:
-                    ApplyEffects(new[] { new GameEffect { key = "reputation", value = 3 } });
+                    GainReputation(3, ReputationKind.Good);
                     return "奇遇：途中仗義解了商隊之圍，門派聲望上升。";
                 default:
                     ApplyEffects(new[] { new GameEffect { key = "food", value = 20 } });

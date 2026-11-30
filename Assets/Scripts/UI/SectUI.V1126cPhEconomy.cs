@@ -49,6 +49,15 @@ namespace Wuxia
             var rows = resourceState.MonthlyResourceBreakdown(index);
             var lines = new List<string> { $"預估淨變動　{rows.Sum(row => row.value):+0;-0;0}" };
             lines.AddRange(rows.Select(row => $"{row.source}　{row.value:+0;-0;0}"));
+            if (index == 3)
+            {
+                lines.InsertRange(0, new[]
+                {
+                    $"總聲望 {resourceState.Reputation}　{resourceState.FameSpectrum}",
+                    $"善名 {resourceState.GoodFame}　惡名 {resourceState.EvilFame}",
+                    $"中立名氣 {resourceState.NeutralFame}", ""
+                });
+            }
             if (index == 5 && !string.IsNullOrWhiteSpace(resourceState.ApDescription))
             {
                 lines.Add("");

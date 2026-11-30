@@ -150,8 +150,9 @@ namespace Wuxia
             league.members = Array.Empty<string>();
             league.broken++;
             league.nextTry = MonthStamp + 6;
+            int fameBefore = Reputation;
             Apply(new Yield { reputation = 12 });
-            pendingLeagueNews.Add($"【包圍網瓦解】{reason}，聯軍諸派驚潰，一年內士氣不振（攻山較易）。聲望 +12。");
+            pendingLeagueNews.Add($"【包圍網瓦解】{reason}，聯軍諸派驚潰，一年內士氣不振（攻山較易）。聲望 +{Reputation - fameBefore}。");
         }
 
         private readonly List<string> pendingLeagueNews = new();
@@ -218,7 +219,7 @@ namespace Wuxia
                     Attitude(e.faction) <= 20)
                 .Select(e => (e.realm, e.faction, days: owned.Min(n => map.Route(e.faction.seat, n)?.Days ?? 999)))
                 .Where(e => e.days <= LeagueReachDays)
-                .OrderBy(e => e.days).ThenByDescending(e => e.realm.troops).Take(LeagueMaxMembers).ToArray();
+                .OrderBy(e => e.days - LeagueFamePriority(e.faction)).ThenByDescending(e => e.realm.troops).Take(LeagueMaxMembers).ToArray();
             if (candidates.Length < 2) { league.nextTry = MonthStamp + 3; return; }
             league.members = candidates.Select(c => c.realm.id).ToArray();
             league.leader = candidates.OrderByDescending(c => c.realm.troops + c.realm.martial).First().realm.id;

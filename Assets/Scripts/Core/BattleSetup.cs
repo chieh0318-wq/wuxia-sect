@@ -93,18 +93,20 @@ namespace Wuxia
         /// the player (invited neighbours, or league members when the player joined the league). Filled by GameState.FillAssaultRoster.
         /// </summary>
         public KeqingFoe[] defenderNotables;
+        internal DiscipleData[] enemyPeople;
+        internal int keqingLimit = 3;
         public WarHelper[] allyGuests, foeGuests;
         public bool IsSparring => sparParty is { Length: > 0 } && sparOpponents is { Length: > 0 };
         public bool IsBoss => encounter == BattleEncounter.Boss;
         public string MusicCue => IsBoss ? "boss" : "battle";
 
         public static BattleRequest MapAssault(string factionName, string leaderName, string leaderPortrait,
-            int garrison, float guard) => new()
+            float guard) => new()
         {
             encounter = guard >= .9f ? BattleEncounter.Boss : BattleEncounter.Normal,
             enemyLeadName = guard >= .9f && !string.IsNullOrWhiteSpace(leaderName) ? leaderName : factionName + "頭目",
             enemyLeadPortrait = guard >= .9f ? leaderPortrait : "npc_am01",
-            enemyCount = garrison >= 45 ? 4 : 3,
+            enemyCount = 4,
             difficulty = Mathf.Clamp(guard + .15f, .8f, 1.4f)
         };
     }
@@ -166,7 +168,7 @@ namespace Wuxia
         {
             string[] profiles = { "scout", "axe", "assassin" };
             var enemies = new List<BattleCombatant>();
-            var roster = state.SandboxEncounterRoster(req);
+            var roster = req.enemyPeople ?? state.SandboxEncounterRoster(req);
             for (int slot = 0; slot < roster.Length; slot++)
             {
                 string profile = slot == 0 ? (req.IsBoss ? "boss" : "leader") : profiles[(slot - 1) % profiles.Length];
@@ -183,25 +185,15 @@ namespace Wuxia
                     if (req.leadAsStandee || unit.standee != null) unit.spriteId = null;
                     else unit.spriteId = "enemy_boss";
                 }
+                if (slot > 0 && req.gateFaction != null &&
+                    (req.defenderNotables?.Any(n => n.name == person.name) == true || person.id.StartsWith("keqing:")))
+                {
+                    unit.gateRank = req.defenderNotables?.Any(n => n.name == person.name) == true ? 1 : 0;
+                    unit.gateIdentity = state.GateIdentity(req.gateFaction, person.name, unit.portraitId, unit.gender, unit.rank);
+                }
                 enemies.Add(unit);
             }
 
-            // 名人優先、客卿次之。場上四人，其餘依原順序留在後備。
-            var named = (req.defenderNotables ?? Array.Empty<KeqingFoe>()).Select(n => (foe: n, notable: true))
-                .Concat((req.keqingFoes ?? Array.Empty<KeqingFoe>()).Take(3).Select(k => (foe: k, notable: false))).ToArray();
-            for (int k = 0; k < named.Length; k++)
-            {
-                var (foe, notable) = named[k];
-                var person = state.FactionFighter(req.gateFaction, foe.name, foe.portrait, foe.gender, RankSystem.At(foe.tier), foe.line);
-                var unit = Opponent(state, person, catalog, foe.line is "blade" or "polearm" or "fist" ? "axe"
-                    : foe.line == "hidden" ? "assassin" : "scout");
-                unit.gateRank = notable ? 1 : 0;
-                if (req.gateFaction != null)
-                    unit.gateIdentity = state.GateIdentity(req.gateFaction, foe.name, unit.portraitId, unit.gender, unit.rank);
-                int slot = 1 + k;
-                if (slot < enemies.Count) enemies[slot] = unit;
-                else if (enemies.Count < 4 || notable || req.defenderNotables is { Length: > 0 }) enemies.Add(unit);
-            }
             return enemies;
         }
 
@@ -304,7 +296,7 @@ namespace Wuxia
             });
         }
 
-        private static BattleCombatant Member(GameState state, DiscipleData d, BattleCatalog catalog, bool ally)
+        internal static BattleCombatant Member(GameState state, DiscipleData d, BattleCatalog catalog, bool ally)
         {
             var lines = d.lines is { Length: > 0 }
                 ? d.lines

@@ -440,44 +440,5 @@ namespace Wuxia
             }
         }
 
-        public float AssaultChance(int garrison, float guard)
-        {
-            float strength = garrison * guard;
-            return Mathf.Clamp(SectPower / (SectPower + strength) + .1f, .1f, .95f);
-        }
-
-        /// <summary>率眾攻討 (2 AP): win and the stronghold flies the sect banner with its loot; lose and the hero is hurt.</summary>
-        public string Assault(string nodeId, string factionId, int garrison, float guard)
-        {
-            if (HoldsNode(nodeId)) return "此地已插上本派旗號。";
-            if (!TrySpendAp(2, "assault:" + nodeId)) return "行動力不足（率眾攻討需 2 點）。";
-            float chance = AssaultChance(garrison, guard);
-            string place = WorldMapData.Load().NodeLabel(nodeId);
-            if (UnityEngine.Random.value < chance)
-            {
-                Story.heldNodes = (Story.heldNodes ?? Array.Empty<string>()).Append(nodeId).ToArray();
-                int silver = 20 + garrison / 4, food = 10 + garrison / 10, repBefore = Reputation;
-                ApplyEffects(new[]
-                {
-                    new GameEffect { key = "silver", value = silver }, new GameEffect { key = "food", value = food },
-                    new GameEffect { key = "reputation", value = 3 },
-                    new GameEffect { key = "relation", @ref = factionId, value = -10 }
-                });
-                string loot = UnityEngine.Random.value < .35f
-                    ? "　繳獲：" + StoreInventoryGear(MakeGear(GearSlots[UnityEngine.Random.Range(0, GearSlots.Length)], 1)) : "";
-                // v1128: conquering strongholds grants battlefield martial XP and can trigger 百戰成鋒 breakthrough.
-                float battleGain = Mathf.Clamp(3f + garrison / 35f, 3f, 8f);
-                var majorLine = RankSystem.Major(Protagonist.lines, Protagonist.major);
-                string battleGrowth = TrainMartial(HeroId, fixedGain: battleGain * StudyMultiplier(majorLine?.id ?? ""));
-                foreach (var disciple in Disciples.Where(m => m != null && m.injury < 3 && !IsDispatched(m.id)))
-                    PracticeMartial(disciple.id, 2.5f);
-                string growthNote = string.IsNullOrWhiteSpace(battleGrowth) ? "" : $"　實戰進境：{battleGrowth.Trim()}";
-                return $"大捷！{SectLabel}攻破{place}，插上本派旗號（每月上繳銀兩 4、糧食 2）。" +
-                    $"繳獲銀兩 {silver}、糧食 {food}，聲望 {Reputation - repBefore:+0;-0;0}。{loot}{growthNote}";
-            }
-            Injure(1);
-            ApplyEffects(new[] { new GameEffect { key = "reputation", value = -1 } });
-            return $"攻討{place}失利，寨中守備比想像中頑強。主角負傷，聲望 −1。（勝算 {chance:P0}）";
-        }
     }
 }

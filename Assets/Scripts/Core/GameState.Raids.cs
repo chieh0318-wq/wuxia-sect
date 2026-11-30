@@ -8,7 +8,9 @@ namespace Wuxia
     public sealed class SectRaid
     {
         public string faction, target, counter;
-        public int due, troops, preparation;
+        public int due, preparation;
+        public int troops; // Legacy save data.
+        public string[] fighters;
         public bool aidRequested;
         public string aidFaction, aidName, aidRank;
         public bool detected;
@@ -105,9 +107,7 @@ namespace Wuxia
                 case RaidOrder.Prepare: raid.preparation = 5 + Fortification(raid); return "已據險佈防，迎敵時獲得防護。";
                 default:
                     raid.counter = "disrupted";
-                    int reduction = order == RaidOrder.Rumor ? 25 : order == RaidOrder.Intercept ? 20 : 30;
-                    raid.troops -= raid.troops * reduction / 100;
-                    return "敵方情報失靈，來軍兵力已削弱，敵方奇策亦遭破壞。";
+                    return "敵方情報失靈，來犯者的奇策已遭破壞。";
             }
         }
 

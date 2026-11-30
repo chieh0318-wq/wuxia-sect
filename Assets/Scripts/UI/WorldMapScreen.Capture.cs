@@ -87,7 +87,13 @@ namespace Wuxia
             {
                 check.RefillAp();
                 int before = check.ActionPoints;
-                result = check.Assault(outlaw.id, data.Controllers(outlaw).First().id, 120, .8f);
+                var faction = data.Controllers(outlaw).First();
+                if (check.TrySpendAp(2, "capture:assault"))
+                {
+                    var encounter = OutlawEncounter(outlaw, faction);
+                    var roster = BattleSetup.EnemyRoster(check, encounter, new BattleCatalog());
+                    result = string.Join("、", roster.Select(unit => unit.name + unit.RankLabel));
+                }
                 if (check.ActionPoints != before - 2)
                     Debug.LogError("[Capture] M6 assault did not spend 2 AP.");
             }

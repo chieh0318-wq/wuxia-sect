@@ -11,8 +11,8 @@ namespace Wuxia
     [Serializable] internal sealed class EconomyHouse
     {
         public string id;
-        public int silverCap = 9000, baseIncome, tradeAccordSilver = 6, troopUpkeepDiv = 145, growthSilver = 18,
-            maxKeqing, reserveMonths = 18, musterSilver, musterTroops, musterFloor = 600;
+        public int silverCap = 9000, baseIncome, tradeAccordSilver = 6, growthSilver = 18,
+            maxKeqing, reserveMonths = 18;
     }
 
     [Serializable] internal sealed class KeqingRules
@@ -88,14 +88,6 @@ namespace Wuxia
         internal static int PrestigeIncome(MapFaction faction) =>
             faction != null && faction.type == "sect" && faction.aiPrimary == "prestige" ? Economy.prestigeSectIncome : 0;
 
-        /// <summary>v1129 S2ECON: troops an AI realm marches against another AI realm (frontier armies send only part).</summary>
-        internal static int JianghuMarch(FactionRealm realm)
-        {
-            var rule = Economy.frontier;
-            int pct = rule?.factions != null && rule.factions.Contains(realm.id) ? Mathf.Clamp(rule.marchPct, 10, 100) : 100;
-            return Mathf.Max(1, MarchingStrength(realm) * pct / 100);
-        }
-
         // ── 資源點歸屬 ──
 
         /// <summary>
@@ -170,32 +162,18 @@ namespace Wuxia
 
         // ── 經濟勢力月結（由 FactionMonth 呼叫） ──
 
-        /// <summary>Monthly silver change of an AI realm (replaces the flat seats×20 − troops/145 + 6×通商 of v1129 S).</summary>
+        /// <summary>Monthly silver income from holdings, trade accords, and the faction income profile.</summary>
         internal int RealmMonthlySilver(FactionRealm realm, int tradeAccords)
         {
             var faction = FindFaction(realm.id);
             var house = EconomyHouseOf(realm.id);
-            int upkeep = realm.troops / Mathf.Max(1, house?.troopUpkeepDiv ?? 145);
             int trade = (house?.tradeAccordSilver ?? 6) * tradeAccords;
             int extra = house?.baseIncome ?? PrestigeIncome(faction);
-            return realm.holdings.Length * 20 - upkeep + trade + extra;
+            return realm.holdings.Length * 20 + trade + extra;
         }
 
-        /// <summary>Silver an AI growth step (defenses / martial / troops) costs; the economy houses build and pay dearer.</summary>
+        /// <summary>Silver an AI growth step (defenses / martial) costs; the economy houses build and pay dearer.</summary>
         internal static int GrowthSilver(string id) => EconomyHouseOf(id)?.growthSilver ?? 18;
-
-        /// <summary>Economy houses turn spare silver into 養兵 (hired guards) once their 客卿 payroll reserve is covered.</summary>
-        internal void EconomyMuster(FactionRealm realm, MapFaction faction)
-        {
-            var house = EconomyHouseOf(realm.id);
-            if (house == null || house.musterSilver <= 0 || !Active(realm)) return;
-            // 養兵 ceiling: twice the authored 門人, but at least musterFloor so a small 世家 can buy real guards.
-            int ceiling = Mathf.Max(house.musterFloor, faction.disciples * 2);
-            if (realm.troops >= ceiling || realm.silver < KeqingReserve(realm.id, 0) + house.musterSilver * 4) return;
-            realm.silver -= house.musterSilver;
-            realm.troops += house.musterTroops;
-            FactionWorld.econMusters++;
-        }
 
         // ── 客卿 ──
 
@@ -209,19 +187,6 @@ namespace Wuxia
             (KeqingWages(employer) + extraWage) * XunPerMonth * Mathf.Max(1, EconomyHouseOf(employer)?.reserveMonths ?? 18);
 
         /// <summary>AI-vs-AI weight of a house's 客卿 (each tier step counts like 8 points of leader martial).</summary>
-        internal int KeqingPower(string employer) =>
-            KeqingOf(employer).Sum(k => (KeqingProfileOf(k.id)?.Tier ?? 0) * KeqingRule.aiPowerPerTier);
-
-        private bool OnCooldown(string id) =>
-            (FactionWorld.keqingCooldowns ?? Array.Empty<KeqingCooldown>()).Any(c => c != null && c.id == id && c.until > XunStamp);
-
-        private void SetCooldown(string id, int xun)
-        {
-            FactionWorld.keqingCooldowns = (FactionWorld.keqingCooldowns ?? Array.Empty<KeqingCooldown>())
-                .Where(c => c != null && c.id != id && c.until > XunStamp)
-                .Append(new KeqingCooldown { id = id, until = XunStamp + xun }).ToArray();
-        }
-
         private void RemoveKeqing(HiredKeqing hired)
         {
             FactionWorld.keqing = FactionWorld.keqing.Where(k => k != hired).ToArray();
@@ -299,20 +264,15 @@ namespace Wuxia
             }
         }
 
-        /// <summary>A house's 客卿 as named front-line units of the 門派戰役 (山門 defence) — individual masters, not +N troops.</summary>
+        internal WarUnit[] FactionWarUnits(DiscipleData[] people, BattleCatalog catalog) =>
+            people.Select((person, i) => WarUnit.FromFighter(BattleSetup.Member(this, person, catalog, false),
+                person.id, i == 0, i >= SectCampaign.FieldSize)).ToArray();
+
         internal WarUnit[] KeqingWarUnits(MapFaction foe)
         {
-            if (foe == null) return Array.Empty<WarUnit>();
-            return KeqingOf(foe.id).Select(k => KeqingProfileOf(k.id)).Where(p => p != null).Select(p =>
-            {
-                int t = p.Tier;
-                return new WarUnit
-                {
-                    Id = "keqing:" + p.id, Name = "客卿　" + p.name, Portrait = p.portrait, Kind = TroopKind.Disciples,
-                    Rear = false, Commander = false, Troops = 0, Capacity = 0,
-                    BaseHealth = 90 + 15 * t, Attack = 18 + 4 * t, Defense = 4 + t, Speed = 15 + t
-                };
-            }).ToArray();
+            var people = KeqingFoes(foe).Select(p => FactionFighter(null, p.name, p.portrait, p.gender,
+                RankSystem.At(p.tier), p.line)).ToArray();
+            return FactionWarUnits(people, new BattleCatalog());
         }
 
         /// <summary>The same 客卿 for a turn battle at the house's own gate (they take the escort slots).</summary>

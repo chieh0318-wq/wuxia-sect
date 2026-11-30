@@ -270,21 +270,14 @@ namespace Wuxia
             "sect" => "門派山門", "mountain" => "名山", "pass" => "關隘", _ => "據點"
         };
 
-        /// <summary>Outlaw garrisons are thin: 80–160 men, fixed per stronghold.</summary>
-        private static int Garrison(MapNode node)
-        {
-            int hash = 17;
-            foreach (char c in node.id) hash = hash * 31 + c;
-            return 80 + Mathf.Abs(hash % 81);
-        }
-
         private static string OutlawGuard(MapNode node) => node.type is "capital" or "city" or "pass" ? "丙" : "丁";
 
         internal static BattleRequest OutlawEncounter(MapNode node, MapFaction faction)
         {
             bool fortified = OutlawGuard(node) == "丙";
             var request = BattleRequest.MapAssault(faction.Label, faction.leader, faction.PortraitId,
-                Garrison(node), fortified ? .9f : .7f);
+                fortified ? .9f : .7f);
+            request.gateFaction = faction;
             request.ground = fortified ? BattleGround.Fortification
                 : node.type == "sect" ? BattleGround.MountainGate : BattleGround.Road;
             return request;
@@ -672,11 +665,10 @@ namespace Wuxia
                 MapUi.Text(panel, held ? $"【本派據點・{host.SectLabel}】" : "【草莽據點・易攻】", 140, 222, 266, 30, 20,
                     held ? MapUi.Jade : MapUi.Red, TextAnchor.MiddleLeft, "Names");
 
-            // Garrison / strength ledger.
+            // Local defences and faction intelligence.
             int y = faction == null && !held ? 160 : 262;
-            int garrison = outlaw ? Garrison(node) : 0;
             Stat(20, "守備", held ? "本派" : outlaw ? OutlawGuard(node) : Defence(node.type));
-            Stat(150, "兵力", held ? "—" : outlaw ? garrison.ToString() : known ? $"{Mathf.RoundToInt(faction.disciples * (seats.Contains(node.id) ? .6f : .2f)):N0}" : faction == null ? "—" : "？");
+            Stat(150, "掌門武階", known ? faction.leaderRank ?? "—" : "？");
             Stat(280, "聲望", held && host is GameState owner ? owner.Reputation.ToString() : known ? faction.reputation.ToString() : faction == null ? "—" : "？");
             y += 58;
             if (!held && factions.Length > 1)
@@ -803,7 +795,7 @@ namespace Wuxia
             talks.interactable = host is GameState;
             if (!known)
             {
-                MapUi.Text(panel,"尚待打探首領與兵力",20,166,386,48,23,MapUi.Ink);
+                MapUi.Text(panel,"尚待打探首領與門人",20,166,386,48,23,MapUi.Ink);
                 var scout = MapUi.Button(panel,"派人打探　行動力 1",20,599,386,48,() =>
                 {
                     if (!host.TrySpendAp(1,"scout:"+faction.id)) return;

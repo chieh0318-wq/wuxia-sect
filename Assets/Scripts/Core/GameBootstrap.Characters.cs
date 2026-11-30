@@ -34,6 +34,15 @@ namespace Wuxia
             return person;
         }
 
+        private IEnumerable<StoryCharacter> FactionGuardCards(MapFaction faction) =>
+            state.FactionCombatRoster(faction).Where(GameState.IsRosterGuard).Select(fighter => new StoryCharacter
+            {
+                id = fighter.id, name = fighter.name, gender = fighter.gender, faction = faction.id,
+                title = GameState.GuardRole(fighter), portrait = fighter.portrait, rank = state.FighterRank(fighter),
+                cap = GameState.FighterCap(fighter), lines = fighter.lines, signatureSkills = fighter.signatureSkills,
+                attrs = fighter.attrs
+            });
+
         private void OpenMapLeader(MapFaction faction)
         {
             requestedLeader = faction;
@@ -92,6 +101,8 @@ namespace Wuxia
                     desc = seed.blurb, attrs = current.attrs
                 };
             })).Concat(RecruitCharacters()).Concat(factions.Where(faction => state.IsFactionKnown(faction.id)).Select(FactionLeader))
+                .Concat(sectRosterMode ? Enumerable.Empty<StoryCharacter>() :
+                    factions.Where(f => state.IsFactionKnown(f.id)).SelectMany(FactionGuardCards))
                 .GroupBy(person => person.id).Select(group => group.First());
             // v1125 #18: no separate 青梅 tab — the childhood friend belongs to 師門 / 本門.
             bool sectOnly = sectRosterMode;
@@ -237,7 +248,7 @@ namespace Wuxia
                 sectId = faction.id,
                 sectName = faction.Label,
                 scaleLabel = scaleName,
-                subtitle = $"{WorldMapScreen.KindName(faction)}・人馬約 {faction.disciples:N0}・聲望 {faction.reputation}・與本門關係：{faction.RelationWith(state.RelationShift(faction.id))}"
+                subtitle = $"{WorldMapScreen.KindName(faction)}・門人約 {faction.disciples:N0}・聲望 {faction.reputation}・與本門關係：{faction.RelationWith(state.RelationShift(faction.id))}"
             };
 
             var leader = FactionLeader(faction);

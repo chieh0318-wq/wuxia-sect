@@ -230,7 +230,7 @@ namespace Wuxia
         /// Every helper on our side of the 門派戰役. Saves from S2REP carry a single aidName (no helpers array) — it still
         /// fights. Each fighter is a zero-troop named unit (S2REP stats: 氣血 85＋12×段位 …), attack × <see cref="GuestCohesion"/>.
         /// </summary>
-        internal static WarUnit[] RaidAidUnits(SectRaid raid)
+        internal WarUnit[] RaidAidUnits(SectRaid raid)
         {
             if (raid == null) return Array.Empty<WarUnit>();
             var helpers = raid.helpers is { Length: > 0 } ? raid.helpers
@@ -240,24 +240,20 @@ namespace Wuxia
         }
 
         /// <summary>The first helper (S2REP API, kept for the audit and old callers).</summary>
-        internal static WarUnit RaidAidUnit(SectRaid raid) => RaidAidUnits(raid).FirstOrDefault();
+        internal WarUnit RaidAidUnit(SectRaid raid) => RaidAidUnits(raid).FirstOrDefault();
 
         /// <summary>v1129 S2C: the attackers' borrowed fighters (各派三員) at our gate.</summary>
-        internal static WarUnit[] RaidFoeHelperUnits(SectRaid raid) =>
+        internal WarUnit[] RaidFoeHelperUnits(SectRaid raid) =>
             (raid?.foeHelpers ?? Array.Empty<WarHelper>()).Select((h, i) => HelperWarUnit(h, i, false, true)).ToArray();
 
-        private static WarUnit HelperWarUnit(WarHelper helper, int index, bool rumoured, bool foe)
+        private WarUnit HelperWarUnit(WarHelper helper, int index, bool rumoured, bool foe)
         {
-            int rank = RankSystem.Index(helper.rank);
-            var faction = FindFaction(helper.faction);
-            return new WarUnit
-            {
-                Id = "raid_aid:" + helper.faction + (index > 0 ? ":" + index : ""), Name = helper.name, Rear = !foe,
-                Portrait = helper.role == "leader" ? faction?.PortraitId : null,
-                Kind = TroopKind.Disciples, Qi = rumoured ? 15 : 30,
-                BaseHealth = 85 + rank * 12,
-                Attack = Mathf.RoundToInt((15 + rank * 4) * GuestCohesion), Defense = 4 + rank, Speed = 12 + rank
-            };
+            var person = HelperFighter(helper);
+            var fighter = BattleSetup.Member(this, person, new BattleCatalog(), false);
+            var unit = WarUnit.FromFighter(fighter, "raid_aid:" + person.id, rear: !foe);
+            unit.Attack = Mathf.RoundToInt(unit.Attack * GuestCohesion);
+            if (rumoured) unit.Qi /= 2;
+            return unit;
         }
 
         // ── 攻山 helpers ──

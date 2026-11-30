@@ -121,7 +121,7 @@ namespace Wuxia
             MapUi.Text(card, faction.Label, 148, 11, 355, 38, 28, MapUi.Ink);
             MapUi.Text(card, faction.RelationWith(shift), 477, 12, 100, 35, 20, attitude, TextAnchor.MiddleRight);
             MapUi.Text(card, known ? faction.leader ?? "首領不詳" : "首領尚待打探", 148, 50, 565, 31, 21, MapUi.Ink);
-            string strength = known ? $"人數 {faction.disciples:N0}　聲望 {faction.reputation}" : "兵力尚待打探";
+            string strength = known ? $"人數 {faction.disciples:N0}　聲望 {faction.reputation}" : "名冊尚待打探";
             MapUi.Text(card, $"{faction.TypeName}　據點 {data.Holdings(faction).Count()} 處　{strength}",
                 148, 82, 565, 28, 19, MapUi.Jade);
             if (known && GameState.Patronage(faction) is PatronageTerms terms)

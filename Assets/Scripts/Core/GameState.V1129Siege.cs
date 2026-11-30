@@ -166,7 +166,7 @@ namespace Wuxia
             {
                 bool seat = FindFaction(realm.id)?.seat == nodeId;
                 realm.holdings = realm.holdings.Where(id => id != nodeId).ToArray();
-                realm.troops = Mathf.Max(20, Mathf.RoundToInt(realm.troops * .8f));
+
                 if (!Active(realm))
                 {
                     realm.patron = HeroId;
@@ -206,7 +206,7 @@ namespace Wuxia
                 BreakLeague(LeagueTargetsPlayer ? "聯軍三度攻山不下" : $"{NameOf(league.target)}三度擊退聯軍");
         }
 
-        /// <summary>The 擊退三次 break: members are 驚潰 for a year (−0.2 攻山, −30% troops). Kept from v1129 S.</summary>
+        /// <summary>The 擊退三次 break: members are 驚潰 for a year (−0.2 攻山). Kept from v1129 S.</summary>
         private void BreakLeague(string reason)
         {
             var league = League;
@@ -215,8 +215,6 @@ namespace Wuxia
             string members = string.Join("、", league.members.Select(NameOf));
             foreach (string id in league.members)
             {
-                var realm = Realm(id);
-                if (realm != null) realm.troops = Mathf.Max(20, Mathf.RoundToInt(realm.troops * .7f));
                 if (player && FindFaction(id) is MapFaction f) ShiftAttitude(f, 10);
             }
             FactionWorld.accords = FactionWorld.accords.Where(a => a.kind != "league").ToArray();
@@ -263,7 +261,7 @@ namespace Wuxia
             league.members = league.members.Where(m => m != id).ToArray();
             FactionWorld.accords = FactionWorld.accords.Where(a => !(a.kind == "league" && Involves(a, id))).ToArray();
             if (league.leader == id && league.members.Length > 0)
-                league.leader = league.members.OrderByDescending(m => (Realm(m)?.troops ?? 0) + (Realm(m)?.martial ?? 0)).First();
+                league.leader = league.members.OrderByDescending(m => FactionRosterGrade(m)).First();
             string who = NameOf(id), rest = string.Join("、", league.members.Select(NameOf));
             bool player = LeagueTargetsPlayer;
             if (LeagueDwindled(league.founders, league.members.Length) || league.members.Length < 2)
@@ -333,39 +331,33 @@ namespace Wuxia
             var league = League;
             if (MonthStamp < league.nextWave) return;
             league.nextWave = MonthStamp + LeagueWaveMonths;
-            // One joint army per wave: every able member sends 65% of its marching strength under the league
-            // leader's banner at the player stronghold nearest to the leader (separate small raids were always
-            // repelled — 100% in the sim). Troop formula unchanged in S2C.
             var senders = league.members.Select(Realm).Where(r => r != null && r.food >= 30 &&
                 Story.sectRaid?.faction != r.id && !FactionWorld.invasions.Any(x => x.faction == r.id)).ToArray();
             if (senders.Length == 0) return;
-            int joint = 0;
             foreach (var realm in senders)
             {
-                int part = Mathf.Max(40, MarchingStrength(realm) * 13 / 20);
-                realm.troops = Mathf.Max(20, realm.troops - part / 4);
+
                 realm.food = Mathf.Max(0, realm.food - 20);
-                joint += part;
                 FactionWorld.playerAttacks++;
             }
             string commander = senders.Any(r => r.id == league.leader) ? league.leader : senders[0].id;
             string goal = NearestPlayerStronghold(FindFaction(commander).seat);
             var army = new SectRaid
             {
-                faction = commander, target = goal, troops = joint, due = MonthStamp + 2, league = true,
+                faction = commander, target = goal, fighters = MarchingPeople(commander).Select(p => p.id).ToArray(), due = MonthStamp + 2, league = true,
                 detected = WarWorks("spy_lodge") + WarWorks("watchtower") > 0
             };
             // v1129 S2C: every other member sends up to 3 named non-掌門 fighters to the gate (各派三員助陣).
-            army.foeHelpers = league.members.Where(id => id != commander)
+            army.foeHelpers = senders.Select(r => r.id).Where(id => id != commander)
                 .SelectMany(id => ComposeHelpers(FindFaction(id), AidMode.League, false)).ToArray();
             if (Story.sectRaid == null) Story.sectRaid = army;
             else FactionWorld.invasions = FactionWorld.invasions.Append(army).ToArray();
             FactionWorld.raids++;
             league.waves++;
-            news.Add(LeagueText.WaveAtPlayer(senders.Select(r => NameOf(r.id)), joint, NameOf(commander), WarNode(goal), army.foeHelpers));
+            news.Add(LeagueText.WaveAtPlayer(senders.Select(r => NameOf(r.id)), NameOf(commander), WarNode(goal), army.foeHelpers));
         }
 
-        /// <summary>v1129 S2C: each able member opens an ordinary AI war (existing war formula) on the target's nearest holding.</summary>
+        /// <summary>v1129 S2C: each able member opens an ordinary AI war on the target's nearest holding.</summary>
         private void LeagueWaveAtRealm(List<string> news)
         {
             var league = League;
@@ -416,7 +408,7 @@ namespace Wuxia
                     Attitude(e.faction) <= 20)
                 .Select(e => (e.realm, e.faction, days: owned.Min(n => map.Route(e.faction.seat, n)?.Days ?? 999)))
                 .Where(e => e.days <= LeagueReachDays)
-                .OrderBy(e => e.days - LeagueFamePriority(e.faction)).ThenByDescending(e => e.realm.troops).Take(LeagueMaxMembers).ToArray();
+                .OrderBy(e => e.days - LeagueFamePriority(e.faction)).ThenByDescending(e => FactionRosterGrade(e.realm.id)).Take(LeagueMaxMembers).ToArray();
             if (candidates.Length < 2) { league.nextTry = MonthStamp + 3; return false; }
             Form(candidates.Select(c => c.realm).ToArray(), HeroId);
             league.formedCount++;
@@ -440,7 +432,7 @@ namespace Wuxia
             int playerHeld = Story.heldNodes?.Length ?? 0;
             var realms = FactionWorld.realms.Where(r => Active(r) && r.patron != HeroId && LeagueEligible(FindFaction(r.id))).ToArray();
             if (realms.Length < 3) return false;
-            var strongest = realms.OrderByDescending(r => r.holdings.Length).ThenByDescending(r => r.troops).First();
+            var strongest = realms.OrderByDescending(r => r.holdings.Length).ThenByDescending(r => FactionRosterGrade(r.id)).First();
             foreach (var target in realms.OrderByDescending(r => r.holdings.Length))
             {
                 int threshold = LeagueFirstHeld + LeagueStepHeld * league.aiTargets.Count(t => t == target.id);
@@ -453,7 +445,7 @@ namespace Wuxia
                         !FactionWorld.accords.Any(a => a.kind == "aid" && Involves(a, r.id) && Involves(a, target.id)))
                     .Select(r => (realm: r, days: target.holdings.Min(n => map.Route(FindFaction(r.id).seat, n)?.Days ?? 999)))
                     .Where(e => e.days <= LeagueReachDays)
-                    .OrderBy(e => e.days).ThenByDescending(e => e.realm.troops).Take(LeagueMaxMembers).Select(e => e.realm).ToArray();
+                    .OrderBy(e => e.days).ThenByDescending(e => FactionRosterGrade(e.realm.id)).Take(LeagueMaxMembers).Select(e => e.realm).ToArray();
                 if (members.Length < 2) continue;
                 Form(members, target.id);
                 league.aiTargets = league.aiTargets.Append(target.id).ToArray();
@@ -471,7 +463,7 @@ namespace Wuxia
         {
             var league = League;
             league.members = members.Select(r => r.id).ToArray();
-            league.leader = members.OrderByDescending(r => r.troops + r.martial).First().id;
+            league.leader = members.OrderByDescending(r => FactionRosterGrade(r.id)).First().id;
             league.target = target;
             league.founders = members.Length;
             league.playerJoined = false;
@@ -498,7 +490,7 @@ namespace Wuxia
             if (realm == null) return;
             switch (building)
             {
-                case "quarters": realm.troops += 15; break;
+
                 case "smith": case "library": realm.martial += 2; break;
                 case "infirmary": realm.defenses = Mathf.Min(90, realm.defenses + 3); break;
                 // v1129 S2ECON: respect the economy-house cap (the flat 9000 snapped 商幫／世家 treasuries down to 9000).

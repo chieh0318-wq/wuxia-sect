@@ -10,15 +10,14 @@ namespace Wuxia
         internal readonly struct Rank
         {
             internal readonly string Name;
-            internal readonly int Contribution, Monthly, Ability, Troops;
+            internal readonly int Contribution, Monthly, Ability;
 
-            internal Rank(string name, int contribution, int monthly, int ability, int troops)
+            internal Rank(string name, int contribution, int monthly, int ability)
             {
                 Name = name;
                 Contribution = contribution;
                 Monthly = monthly;
                 Ability = ability;
-                Troops = troops;
             }
         }
 
@@ -26,14 +25,14 @@ namespace Wuxia
         {
             // v1129 X: contribution is credited per assignment and charges refill every 旬 (3× a month), so the
             // promotion thresholds are ×3 (was 0/4/12/24/42) to keep the monthly-era promotion pace.
-            new("雜役", 0, 1, 0, 100),
-            new("外門", 12, 1, 0, 250),
-            new("內門", 36, 1, 1, 500),
-            new("親傳", 72, 1, 2, 800),
-            new("長老", 126, 1, 3, 1200)
+            new("雜役", 0, 1, 0),
+            new("外門", 12, 1, 0),
+            new("內門", 36, 1, 1),
+            new("親傳", 72, 1, 2),
+            new("長老", 126, 1, 3)
         };
 
-        internal static readonly Rank Head = new("代掌門", 0, 1, 0, 1600);
+        internal static readonly Rank Head = new("代掌門", 0, 1, 0);
         internal static int Grade(GameState state, string id) => id == GameState.HeroId ? Ladder.Length :
             id == state.FriendId ? Ladder.Length - 1 :
             Mathf.Clamp(Record(state, id)?.rank ?? (state.IsNamedDisciple(id) ? 2 : 0), 0, Ladder.Length - 1);

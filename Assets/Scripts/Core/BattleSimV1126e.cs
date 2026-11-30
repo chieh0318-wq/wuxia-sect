@@ -264,7 +264,7 @@ namespace Wuxia
                 case "sparring_duel":
                     return new BattleRequest { sparParty = solo, sparOpponents = new[] { state.Disciples[Math.Min(4, state.Disciples.Count - 1)].id } };
                 case "assault_hard":
-                    var hard = BattleRequest.MapAssault("山寨", "寨主", "npc_am01", 60, .95f);
+                    var hard = BattleRequest.MapAssault("山寨", "寨主", "npc_am01", .95f);
                     hard.difficulty = 1.4f;
                     hard.expeditionParty = ids.Take(2).ToArray();
                     return hard;
@@ -275,7 +275,7 @@ namespace Wuxia
                     return new BattleRequest { sparParty = ids.Take(2).ToArray(),
                         sparOpponents = state.Disciples.Skip(2).Take(2).Select(d => d.id).ToArray() };
                 case "assault":
-                    var request = BattleRequest.MapAssault("山寨", "寨主", "npc_am01", late ? 60 : 30, late ? .95f : .6f);
+                    var request = BattleRequest.MapAssault("山寨", "寨主", "npc_am01", late ? .95f : .6f);
                     request.expeditionParty = ids;
                     return request;
                 default:

@@ -18,7 +18,7 @@ namespace Wuxia
                 materials > 0 ? $"每月官撥建材＋{materials}" : null,
                 techPct > 0 ? $"研習功法資費 −{techPct}%" : null
             }.Where(text => text != null)) + "。"
-            : $"每次門派戰役可借兵 {troops}。";
+            : "與朝廷議定通商約書。";
         internal string Cost => silver > 0
             ? $"每月上繳銀兩 {silver}、糧食 {food}。"
             : $"締約被譏為賣國求榮，聲望 −{reputation}、正派關係 −{orthodox}。";
@@ -40,7 +40,6 @@ namespace Wuxia
         }
         /// <summary>v1129 S2ECON: 朝廷互市 discount on 研習功法 silver (0 without a court tie).</summary>
         internal int CourtTechPct => Mathf.Clamp(Patronage(Patron)?.techPct ?? 0, 0, 80);
-        internal int CampaignSupport => Patronage(Patron)?.troops ?? 0;
         internal int Legitimacy => Patronage(Patron)?.legitimacy ?? 0;
 
         internal string PatronBlock(MapFaction faction)

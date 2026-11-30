@@ -56,15 +56,16 @@ namespace Wuxia
                 {
                     var foe = GameState.FindFaction(raid.faction);
                     int month = (raid.due - 1) % 12 + 1;
-                    lines.Add($"{foe.Label}從{state.WarNode(foe.seat)}出兵，預計{month}月抵達{state.WarNode(raid.target)}，兵力 {raid.troops}。");
+                    lines.Add($"{foe.Label}從{state.WarNode(foe.seat)}派人來犯，預計{month}月抵達{state.WarNode(raid.target)}。");
                     lines.Add($"守備加成 {raid.preparation}（城牆哨塔 +{state.GateWorks(raid)}）　{(raid.counter == "disrupted" ? "敵方斥候失聯" : "")}");
-                    var lent = GameState.RaidAidUnits(raid);
+                    lines.Add("來犯名冊　" + state.RaidRosterText(raid));
+                    var lent = state.RaidAidUnits(raid);
                     lines.Add(lent.Length == 0 ? "助陣　無" : $"助陣　{string.Join("、", lent.Select(u => u.Name))}");
                     if (raid.foeHelpers is { Length: > 0 })
                         lines.Add($"各派來犯　{string.Join("、", raid.foeHelpers.Select(h => h.name))}（掌門皆未親至）");
                     lines.Add("守山時全員上場：場上四人，其餘在後備輪替。");
                 }
-                else lines.Add(state.RaidReady ? "敵軍突然現身，守軍來不及選陣。" : "山道出現陌生人馬，敵軍來向與兵力未明。");
+                else lines.Add(state.RaidReady ? "敵軍突然現身，守軍來不及選陣。" : "山道出現陌生人馬，來犯者身分未明。");
                 if (state.RaidReady)
                 {
                     buttons.Add(("門派戰役 ›", StartDefensiveCampaign));
@@ -85,7 +86,7 @@ namespace Wuxia
             if (raid != null && state.RaidReady) header += 2;
             ui.ShowCreation("山門軍情", lines.ToArray(), buttons.Take(header).ToArray(), null);
             foreach (var option in buttons.Skip(header))
-                ui.CreationChoice(option.Item1, "派人後使用當月出勤次數。", null, option.Item2);
+                ui.CreationChoice(option.Item1, "派人後使用本旬行動次數。", null, option.Item2);
 
             void Add(string label, RaidOrder order, int limit)
             {
@@ -114,7 +115,7 @@ namespace Wuxia
             var guards = state.DefenseRoster(raid);
             if (guards.Length == 0) { ui.Message(state.FinishRaid(false, "山中無將可出戰。")); ShowRaidDesk(); return; }
             ui.CloseModal(force: true);
-            OpenCampaign(new SectCampaign(state, guards, foe, raid.troops, raid),
+            OpenCampaign(new SectCampaign(state, guards, foe, raid),
                 $"門派戰役　{state.WarNode(raid.target)}守備", foe, 0, () => state.RaidReady, won =>
                 {
                     if (won) foreach (string id in guards) AssignmentSystem.Credit(state, id, 2);
@@ -138,18 +139,24 @@ namespace Wuxia
             foreach (string id in guards) state.StrainRecruit(id);
             var refusals = new List<string>();
             string captives = null;
-            bool leader = state.GatePersonAvailable(foe.id, foe.leader) && !string.IsNullOrEmpty(foe.leader);
+            var enemyPeople = state.RaidRoster(raid);
+            if (enemyPeople.Length == 0)
+            {
+                ui.Message(state.FinishRaid(true, "來犯者已撤離。"));
+                ShowRaidDesk();
+                return;
+            }
+            var lead = enemyPeople[0];
             ui.StartTurnBattle(state, new BattleRequest
             {
                 ground = BattleGround.MountainGate, encounter = BattleEncounter.Boss,
                 defendingGate = true, gateFaction = foe, expeditionParty = guards,
                 defenseBonus = state.GateWorks(raid) + raid.preparation,
-                enemyLeadName = leader ? foe.leader : foe.Label + "領軍武士",
-                enemyLeadPortrait = leader ? foe.PortraitId : "npc_am02",
-                leadAsStandee = true, commanderDuel = leader,
-                enemyCount = Mathf.Clamp(4 + raid.troops / 150, 4, 12),
+                enemyLeadName = lead.name,
+                enemyLeadPortrait = lead.portrait,
+                leadAsStandee = true, commanderDuel = lead.name == foe.leader,
+                enemyCount = enemyPeople.Length, enemyPeople = enemyPeople,
                 difficulty = state.AssaultDifficulty(foe),
-                minionNames = new[] { foe.Label + "前鋒", foe.Label + "刀手", foe.Label + "押陣武士" },
                 foeGuests = raid.foeHelpers,
                 allyGuests = raid.helpers ?? (string.IsNullOrEmpty(raid.aidFaction) ? Array.Empty<WarHelper>()
                     : new[] { new WarHelper { faction = raid.aidFaction, name = raid.aidName, rank = raid.aidRank, role = "elder" } }),
@@ -229,7 +236,7 @@ namespace Wuxia
             {
                 if (party == null || party.Length == 0) { finished("無可用出戰人員。"); return; }
                 if (state.CampaignBlock(node, foe) is string blk) { finished(blk); return; }
-                if (!AssignmentSystem.Commit(state, party, "combat") || !state.TrySpendAp(2, "campaign:" + node.id))
+                if (state.ActionPoints < 2 || !AssignmentSystem.Commit(state, party, "combat") || !state.TrySpendAp(2, "campaign:" + node.id))
                 {
                     finished("行動力或出勤次數不足。");
                     return;

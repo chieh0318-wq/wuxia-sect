@@ -25,8 +25,6 @@ namespace Wuxia
         bool HoldsNode(string id);
         string SectLabel { get; }
         int SectPower { get; }
-        float AssaultChance(int garrison, float guard);
-        string Assault(string nodeId, string factionId, int garrison, float guard);
     }
 
     // GameState (Core/GameState.World.cs) is the save-backed IWorldMapHost.

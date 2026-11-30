@@ -8,7 +8,9 @@ namespace Wuxia
     [Serializable] public sealed class FactionRealm
     {
         public string id, patron;
-        public int silver, food, troops, defenses, martial, nextOffer;
+        public int silver, food, defenses, martial, nextOffer;
+        public int troops; // Legacy save data.
+
         public string[] holdings;
         /// <summary>v1129 S2C: month stamp of the last holding taken by war (包圍網: 「用武力擴張」). Old saves: 0.</summary>
         public int lastConquest;
@@ -17,7 +19,8 @@ namespace Wuxia
     [Serializable] public sealed class FactionConflict
     {
         public string attacker, defender, target;
-        public int declared, due, troops;
+        public int declared, due;
+        public string[] fighters;
     }
 
     [Serializable] public sealed class FactionAccord
@@ -48,7 +51,7 @@ namespace Wuxia
         public HiredKeqing[] keqing = Array.Empty<HiredKeqing>();
         public KeqingCooldown[] keqingCooldowns = Array.Empty<KeqingCooldown>();
         public ResourceClaim[] resourceClaims = Array.Empty<ResourceClaim>();
-        public int keqingHired, keqingLeftUnpaid, keqingScattered, keqingWagesPaid, aiResourceSilver, econMusters;
+        public int keqingHired, keqingLeftUnpaid, keqingScattered, keqingWagesPaid, aiResourceSilver;
     }
 
     [Serializable] internal sealed class FactionPolicy
@@ -74,7 +77,7 @@ namespace Wuxia
             FactionWorld.realms = FactionMap.Factions.Where(f => FactionMap.Nodes.ContainsKey(f.seat))
                 .Select(f => new FactionRealm
                 {
-                    id = f.id, troops = Mathf.Max(60, f.disciples), silver = Mathf.Max(50, f.money),
+                    id = f.id, silver = Mathf.Max(50, f.money),
                     food = Mathf.Max(100, f.disciples / 2), defenses = 15,
                     martial = Mathf.Max(0, RankSystem.Index(f.leaderRank)) * 8,
                     holdings = (f.territory ?? Array.Empty<string>()).Prepend(f.seat)
@@ -102,14 +105,13 @@ namespace Wuxia
             if (world.envoy != null && world.envoy.due < MonthStamp)
             {
                 string expired = AnswerFactionEnvoy("reject");
-                if (expired.Contains("已出兵")) news.Add("【已證實】" + expired);
+                if (expired.Contains("已派人來犯")) news.Add("【已證實】" + expired);
             }
             var busy = new HashSet<string>();
             foreach (var realm in world.realms.Where(Active))
             {
                 int seats = realm.holdings.Length;
-                int marching = world.wars.Where(war => war.attacker == realm.id).Sum(war => war.troops);
-                realm.food = Mathf.Clamp(realm.food + seats * 32 - (realm.troops + marching) / 55, 0, 9000);
+                realm.food = Mathf.Min(9000, realm.food + seats * 32);
                 // v1129 S2ECON: economy houses keep their treasuries (cap 120000–200000, base 商路 income, dearer upkeep);
                 // everyone else keeps the 9000 cap. Resource-point income is paid per 旬 in EconomyXun.
                 realm.silver = Mathf.Clamp(realm.silver + RealmMonthlySilver(realm,
@@ -122,31 +124,26 @@ namespace Wuxia
                 if (!Active(attacker) || !Active(defender) || !defender.holdings.Contains(war.target) || HoldsNode(war.target) ||
                     Protected(attacker.id, defender.id))
                 {
-                    if (Active(attacker)) attacker.troops += war.troops;
                     world.wars = world.wars.Where(entry => entry != war).ToArray();
                     continue;
                 }
-                if (war.troops == 0)
+                if (war.fighters == null)
                 {
                     if (war.declared >= MonthStamp) continue;
-                    war.troops = JianghuMarch(attacker); // v1129 S2ECON: 邊防牽制
-                    attacker.troops -= war.troops;
+                    war.fighters = MarchingPeople(attacker.id).Select(person => person.id).ToArray();
                     attacker.food = Mathf.Max(0, attacker.food - 24);
                     continue;
                 }
                 if (war.due > MonthStamp) continue;
                 busy.Add(attacker.id);
                 busy.Add(defender.id);
-                float strength = war.troops + attacker.martial + KeqingPower(attacker.id); // v1129 S2ECON: 客卿
-                float defense = Defense(defender);
-                bool won = strength > defense * UnityEngine.Random.Range(.85f, 1.15f);
-                attacker.troops += Mathf.RoundToInt(war.troops * (won ? .83f : .63f));
-                defender.troops = Mathf.Max(20, Mathf.RoundToInt(defender.troops * (won ? .75f : .92f)));
+                var available = FactionCombatRoster(FindFaction(attacker.id)).ToDictionary(person => person.id);
+                var march = war.fighters.Where(available.ContainsKey).Select(id => available[id]).ToArray();
+                bool won = ResolveFactionBattle(march, defender);
                 if (won && Policy.annex && (defender.holdings.Length > 1 || age >= Policy.occupationMonths))
                 {
                     defender.holdings = defender.holdings.Where(node => node != war.target).ToArray();
                     attacker.holdings = attacker.holdings.Append(war.target).Distinct().ToArray();
-                    attacker.troops = Mathf.Max(20, attacker.troops - 35);
                     attacker.lastConquest = MonthStamp; // v1129 S2C
                     world.aiWarsWon++; // v1129 S
                     if (!Active(defender))
@@ -181,8 +178,7 @@ namespace Wuxia
                         .Select(other => (realm: other, days: FactionMap.Route(faction.seat, FindFaction(other.id).seat)?.Days ?? 999,
                             node: other.holdings.FirstOrDefault(node => !realm.holdings.Contains(node) && !HoldsNode(node))))
                         .Where(entry => entry.node != null && entry.days <= (expansion ? 45 : 28))
-                        .Where(entry => (JianghuMarch(realm) + realm.martial + KeqingPower(realm.id) - entry.days * 2) / Defense(entry.realm) >=
-                            Threshold(primary, entry.days, difficulty))
+                        .Where(entry => ResolveFactionBattle(MarchingPeople(realm.id), entry.realm))
                         .OrderBy(entry => entry.days).FirstOrDefault();
                     if (target.realm != null)
                     {
@@ -197,27 +193,22 @@ namespace Wuxia
                     }
                 }
                 if (TryFactionAccord(realm, primary, news)) continue;
-                EconomyMuster(realm, faction); // v1129 S2ECON: 商幫／世家以銀養兵
                 int growthCost = GrowthSilver(realm.id);
                 if (realm.food < 35 || realm.silver < growthCost) continue;
                 if ((primary == "defense" || (secondary == "defense" && realm.defenses < 30)) && realm.defenses < 90)
                     realm.defenses += 7;
                 else if (primary == "prestige" && realm.martial < 150)
                     realm.martial += 4;
-                else if (realm.troops < Mathf.Max(240, faction.disciples * 2))
-                    realm.troops += Mathf.RoundToInt((18 + realm.holdings.Length * 4) * (.85f + .15f * difficulty));
                 else continue;
                 world.aiGrowth++; // v1129 S
                 realm.silver -= growthCost;
                 realm.food -= 8;
-                if (MonthStamp % 6 == 0 && realm.troops > faction.disciples + 100)
-                    news.Add(Bulletin(realm.id, $"{faction.Label}整飭軍伍，兵力漸盛。"));
             }
             SiegeLeagueMonth(news); // v1129 S: 包圍網
             report.Lines.Add("江湖大事");
             report.Lines.AddRange(news.Count == 0 ? new[] { "未聞要事。" } : news.ToArray());
             var rising = world.realms.Where(r => Active(r) && !FindFaction(r.id).Court)
-                .OrderByDescending(r => r.holdings.Length).ThenByDescending(r => r.troops).FirstOrDefault();
+                .OrderByDescending(r => r.holdings.Length).ThenByDescending(r => FactionRosterGrade(r.id)).FirstOrDefault();
             if (rising != null && rising.holdings.Length >= 3 && MonthStamp % 3 == 0)
                 report.Lines.Add($"軍師觀勢　{NameOf(rising.id)}據地 {rising.holdings.Length} 處，宜留心其動向。");
         }
@@ -232,7 +223,7 @@ namespace Wuxia
                 .Where(entry => entry.days <= 28).OrderBy(entry => entry.days).FirstOrDefault();
             if (partner.realm == null) return false;
             bool commonThreat = FactionWorld.realms.Any(r => r != realm && r != partner.realm && Active(r)
-                && r.troops > 2 * Math.Max(realm.troops, partner.realm.troops) &&
+                && FactionRosterGrade(r.id) > 2 * Math.Max(FactionRosterGrade(realm.id), FactionRosterGrade(partner.realm.id)) &&
                 (FactionMap.Route(faction.seat, FindFaction(r.id).seat)?.Days ?? 999) <= 35);
             string kind = primary == "trade" ? "trade" : "aid";
             int score = 52 + (commonThreat ? 18 : 0) + (kind == "trade" ? 15 : 0) - partner.days / 4;
@@ -269,14 +260,12 @@ namespace Wuxia
                 HasTie(realm.id, Diplomacy.Pact | Diplomacy.Alliance | Diplomacy.Merged | Diplomacy.Vassal) ||
                 Protected(HeroId, realm.id)) return false;
             bool hostile = Attitude(faction) <= -25;
-            float defense = 150 + SectPower * 2 + 50 * (WarWorks("wall") + WarWorks("watchtower"))
-                - Story.fieldDispatches.Length * 70;
             bool freeFront = FactionWorld.invasions.Length + (Story.sectRaid == null ? 0 : 1) < difficulty + 1 &&
                 Story.sectRaid?.faction != realm.id && !FactionWorld.invasions.Any(r => r.faction == realm.id);
             // v1129 S2ECON: 朝廷 never fights the player — it offers 互市 (resources / technique) instead.
             if (hostile && !faction.Court && freeFront && MonthStamp >= Story.raidResolvedMonth + 4 &&
                 FactionWorld.envoy == null && realm.food >= 40 && UnityEngine.Random.value < .30f &&
-                MarchingStrength(realm) / Mathf.Max(180, defense) >= Threshold(faction.aiPrimary, days, difficulty))
+                WouldAttackPlayer(realm, target))
             {
                 FactionWorld.envoy = new FactionEnvoy { faction = faction.id, kind = "ultimatum",
                     target = target, due = MonthStamp + 1, silver = 35, food = 25 };
@@ -353,18 +342,16 @@ namespace Wuxia
             if (offer.kind == "ultimatum" && Active(realm))
             {
                 int difficulty = Mathf.Clamp(FactionWorld.difficulty, 0, 2);
-                int troops = MarchingStrength(realm);
-                realm.troops -= troops / 6;
                 var invasion = new SectRaid
                 {
-                    faction = realm.id, target = HoldsNode(offer.target) ? offer.target : StartNode, troops = troops, due = MonthStamp + 3 - difficulty,
+                    faction = realm.id, target = HoldsNode(offer.target) ? offer.target : StartNode, fighters = MarchingPeople(realm.id).Select(p => p.id).ToArray(), due = MonthStamp + 3 - difficulty,
                     detected = WarWorks("spy_lodge") + WarWorks("watchtower") > 0
                 };
                 if (Story.sectRaid == null) Story.sectRaid = invasion;
                 else FactionWorld.invasions = FactionWorld.invasions.Append(invasion).ToArray();
                 FactionWorld.raids++;
                 FactionWorld.playerAttacks++; // v1129 S
-                return $"{faction.Label}已出兵，宜遣細作探查。";
+                return $"{faction.Label}已派人來犯，宜遣細作探查。";
             }
             return "議約未成，使者告辭。";
         }
@@ -409,12 +396,45 @@ namespace Wuxia
         private static bool Active(FactionRealm realm) => realm?.holdings?.Length > 0;
         private static string NameOf(string id) => FindFaction(id)?.Label ?? id;
         private string Bulletin(string id, string news) => (IsFactionKnown(id) ? "【已證實】" : "【傳聞】") + news;
-        private static int MarchingStrength(FactionRealm realm) => Mathf.Max(1, realm.troops * 2 / 3);
-        private float Defense(FactionRealm realm) => Mathf.Max(70, realm.troops * .7f + realm.martial + realm.defenses + KeqingPower(realm.id) +
-            FactionWorld.accords.Where(a => a.kind == "aid" && Involves(a, realm.id))
-                .Sum(a => (Realm(a.first == realm.id ? a.second : a.first)?.troops ?? 0) * .13f));
-        private static float Threshold(string primary, int days, int difficulty) =>
-            (primary == "expansion" && days <= 18 ? 1.10f : primary == "defense" && days > 18 ? 1.50f : 1.25f)
-            + (difficulty == 0 ? .15f : difficulty == 2 ? -.10f : 0);
+        internal DiscipleData[] MarchingPeople(string faction)
+        {
+            var people = FactionCombatRoster(FindFaction(faction));
+            var frontier = Economy.frontier;
+            if (frontier?.factions?.Contains(faction) != true) return people;
+            int count = Mathf.CeilToInt(people.Length * Mathf.Clamp(frontier.marchPct, 10, 100) / 100f);
+            return people.Take(count).ToArray();
+        }
+
+        private bool WouldAttackPlayer(FactionRealm attacker, string target)
+        {
+            var raid = new SectRaid { faction = attacker.id, target = target, detected = true,
+                fighters = MarchingPeople(attacker.id).Select(p => p.id).ToArray() };
+            var defenders = DefenseRoster(raid);
+            return defenders.Length == 0 || TakeCampaign(new SectCampaign(this, defenders, FindFaction(attacker.id), raid));
+        }
+
+        private bool ResolveFactionBattle(DiscipleData[] march, FactionRealm defender)
+        {
+            if (march.Length == 0) return false;
+            var catalog = new BattleCatalog();
+            var defenders = FactionCombatRoster(FindFaction(defender.id)).ToList();
+            foreach (var accord in FactionWorld.accords.Where(a => a.kind == "aid" && Involves(a, defender.id)))
+            {
+                string id = accord.first == defender.id ? accord.second : accord.first;
+                if (Active(Realm(id))) defenders.AddRange(ComposeHelpers(FindFaction(id), AidMode.League, false).Select(HelperFighter));
+            }
+            return TakeCampaign(new SectCampaign(FactionWarUnits(march, catalog),
+                FactionWarUnits(defenders.ToArray(), catalog), defender.defenses));
+        }
+
+        private static bool TakeCampaign(SectCampaign campaign)
+        {
+            campaign.Deploy();
+            while (!campaign.Finished) campaign.Advance(false);
+            return !campaign.Won;
+        }
+
+        internal int FactionRosterGrade(string id) => FactionCombatRoster(FindFaction(id))
+            .Sum(person => RankSystem.Index(FighterRank(person)) + 1);
     }
 }

@@ -32,9 +32,9 @@ namespace Wuxia
         internal static string Declined(string leader) =>
             $"你婉言謝絕{leader}的盟帖。使者面色一沉：「也罷，只盼貴派日後莫要後悔。」（{leader}態度 −5）";
 
-        internal static string WaveAtPlayer(IEnumerable<string> senders, int troops, string commander, string goal, WarHelper[] helpers)
+        internal static string WaveAtPlayer(IEnumerable<string> senders, string commander, string goal, WarHelper[] helpers)
         {
-            string line = $"【包圍網】{List(senders)}聯軍 {troops} 人，由{commander}統領，直指{goal}。";
+            string line = $"【包圍網】{List(senders)}遣人聯手，由{commander}統領，直指{goal}。";
             if (helpers is not { Length: > 0 }) return line;
             var groups = helpers.GroupBy(h => h.faction)
                 .Select(g => $"{GameState.FindFaction(g.Key)?.Label ?? g.Key}遣{string.Join("、", g.Select(h => h.name))}");

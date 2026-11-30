@@ -15,7 +15,7 @@ namespace Wuxia
             GameState previous = null;
             MapNode target = null;
             int ap = 0, fame = 0, silver = 0, food = 0;
-            int troops = 0;
+            int health = 0;
             return new (string, Action)[]
             {
                 ("PD2_00_attribute_hover.png", () =>
@@ -75,16 +75,16 @@ namespace Wuxia
                     RequirePd2(campaignOpen && captureCampaign.Allies.Length == party.Length, "map attack opened deployment");
                     ClickCaptureCaption(SectCampaign.FormationNames[(int)WarFormation.Circle]);
                     RequirePd2(captureCampaign.Formation == WarFormation.Circle, "defensive formation selected");
-                    troops = TotalTroops();
+                    health = TotalHealth();
                 }),
                 ("PD2_03_campaign_troop_damage.png", () =>
                 {
                     ClickCaptureCaption("開戰　行動力 2");
                     ClickCaptureCaption("整軍");
-                    int survivors = TotalTroops();
+                    int survivors = TotalHealth();
                     RequirePd2(state.ActionPoints == ap - 2 && captureCampaign.Round == 1 &&
-                        survivors < troops && captureCampaign.CanDuel,
-                        $"first round spent 2 AP and reduced combined troop count from {troops} to {survivors}");
+                        survivors < health && captureCampaign.CanDuel,
+                        $"first round spent 2 AP and reduced combined health from {health} to {survivors}");
                 }),
                 ("PD2_04_campaign_duel.png", () =>
                 {
@@ -104,7 +104,7 @@ namespace Wuxia
                     while (!captureCampaign.Finished && captureCampaign.Round < 30)
                         ClickCaptureCaption("強攻");
                     RequirePd2(captureCampaign.Finished,
-                        $"campaign finished in round {captureCampaign.Round}; victory={captureCampaign.Won}; troops={TotalTroops()}");
+                        $"campaign finished in round {captureCampaign.Round}; victory={captureCampaign.Won}; health={TotalHealth()}");
                 }),
                 ("PD2_07_campaign_settlement.png", () =>
                 {
@@ -142,7 +142,7 @@ namespace Wuxia
                 })
             };
 
-            int TotalTroops() => captureCampaign.Allies.Concat(captureCampaign.Enemies).Sum(unit => unit.Troops);
+            int TotalHealth() => captureCampaign.Allies.Concat(captureCampaign.Enemies).Sum(unit => unit.Health);
         }
 
         private void RevealPd2AttributeTooltip()

@@ -29,6 +29,11 @@ namespace Wuxia
             if (leader || notable != null) lines ??= character?.lines;
             string rank = (leader ? faction.leaderRank : notable?.rank) ?? fallbackRank;
             string cap = leader ? faction.leaderCap : notable?.cap;
+            if (faction != null && notable == null && !leader && slot > 0 && name == GuardName(faction, slot))
+            {
+                rank = GuardRank(faction, slot);
+                cap = RankSystem.At(Math.Min(RankSystem.Index("S"), RankSystem.Index(rank) + 1));
+            }
             if (rank == "B+") rank = "B"; // Legacy faction data has three pre-catalog B+ entries.
             if (RankSystem.Order(rank) < 0)
             {
@@ -43,8 +48,12 @@ namespace Wuxia
         internal DiscipleData EncounterFighter(BattleRequest req, int slot, string name, string portrait)
         {
             if (req.gateFaction != null || req.commanderDuel)
+            {
+                if (req.gateFaction != null && slot == 0 && name == GuardName(req.gateFaction, 1))
+                    return FactionFighter(req.gateFaction, name, portrait, slot: 1);
                 return FactionFighter(req.gateFaction ?? WorldMapData.Load().Factions.FirstOrDefault(f => f.leader == req.enemyLeadName),
                     name, portrait, slot: slot);
+            }
             string key = $"encounter:{req.enemyLeadStandee ?? req.enemyLeadName}:{slot}";
             string rank = slot == 0 ? req.fighterRank ?? (req.IsBoss ? "B" : "C")
                 : req.escortRank ?? (req.IsBoss ? "C" : "D");
@@ -169,6 +178,12 @@ namespace Wuxia
                 enemyLeadPortrait = foe.PortraitId, leadAsStandee = true, commanderDuel = true
             };
             FillAssaultRoster(request, foe, invited);
+            if (string.IsNullOrEmpty(foe.leader) || !GatePersonAvailable(foe.id, foe.leader))
+            {
+                request.enemyLeadName = GuardName(foe, 1);
+                request.enemyLeadPortrait = "npc_am02";
+                request.commanderDuel = false;
+            }
             return request;
         }
 
@@ -176,26 +191,102 @@ namespace Wuxia
         {
             var people = SandboxEncounterRoster(request);
             string Grade(DiscipleData person) => person.name + BattleCombatant.FormatRank(FighterRank(person), request.BeastParty);
-            string lead = Grade(people[0]);
             if (request.gateFaction == null)
                 return string.Join("、", people.Select(Grade).Distinct());
-            var known = (request.defenderNotables ?? Array.Empty<KeqingFoe>()).Concat((request.keqingFoes ?? Array.Empty<KeqingFoe>()).Take(3)).ToArray();
-            var names = known.Select(n => $"{n.name}【{FighterRank(FactionFighter(request.gateFaction, n.name, n.portrait, n.gender, RankSystem.At(n.tier), n.line))}】");
-            var ranks = people.Skip(1 + known.Length).Select(p => RankSystem.Index(FighterRank(p))).Distinct().OrderBy(r => r).ToArray();
-            string guards = ranks.Length == 0 ? null : "守門門人 " + string.Join("／", ranks.Select(RankSystem.At));
-            return "守方　" + string.Join("、", new[] { lead }.Concat(names).Append(guards).Where(x => x != null));
+            return "守方　" + string.Join("、", people.Select(Grade));
         }
 
-        internal static string GuardName(MapFaction faction, int slot) => $"{faction.Label}門人・{slot}";
+        private static string GuardRank(MapFaction faction, int slot)
+        {
+            if (faction.id is "huayue" or "shaolin")
+                return new[] { "S", "A+", "A", "A", "A", "B", "A", "A+", "B", "A" }[(slot - 1) % 10];
+            if ((faction.id == "yeyu" && slot == 3) || (faction.id == "heisong" && slot == 4)) return "S";
+            if (faction.id == "yeyu" && slot == 4) return "A+";
+            if (faction.type == "sect" && faction.disciples >= 300)
+                return new[] { "A+", "A", "B", "B", "A", "C" }[(slot - 1) % 6];
+            if (faction.type is "court" or "military" or "foreign")
+                return new[] { "A", "B", "C", "B", "D" }[(slot - 1) % 5];
+            if (faction.type is "merchant" or "clan")
+                return new[] { "B", "A", "C", "B", "D", "C" }[(slot - 1) % 6];
+            if (faction.Outlaw)
+                return new[] { "C", "B", "C", "B", "D", "E" }[(slot - 1) % 6];
+            return new[] { "B", "A", "C", "B", "C", "D" }[(slot - 1) % 6];
+        }
+
+        internal static string GuardRole(DiscipleData person)
+        {
+            string name = person.name.Split('・')[0];
+            return new[] { "長老", "護法", "親傳", "內門", "護衛", "門人" }.FirstOrDefault(role => name.EndsWith(role, StringComparison.Ordinal));
+        }
+
+        internal static bool IsRosterGuard(DiscipleData person) =>
+            person.id.StartsWith("faction:", StringComparison.Ordinal) && !person.id.EndsWith(":0", StringComparison.Ordinal);
+
+        internal static string GuardName(MapFaction faction, int slot)
+        {
+            string role = faction.type == "sect" ? slot switch
+            {
+                1 => "長老",
+                2 or 3 => "護法",
+                4 or 5 => "親傳",
+                _ => "內門"
+            } : slot <= 3 ? "護衛" : "門人";
+            const string surnames = "韋柳趙鄭陸葉韓崔李鄧郭魏蘇陶錢秦";
+            string[] names = { "行遠", "知白", "承岳", "守拙", "懷瑾", "季川", "聽松", "雲舟", "長風",
+                "行簡", "景明", "昭衡", "文琢", "聞溪", "松亭", "望舒", "立雪", "景山", "敬之", "如晦" };
+            int surname = StableFighterNumber(faction.id) % surnames.Length;
+            return $"{faction.Label}{role}・{surnames[(surname + slot) % surnames.Length]}{names[(slot - 1) % names.Length]}";
+        }
+
+        internal DiscipleData[] FactionCombatRoster(MapFaction faction)
+        {
+            if (faction == null) return Array.Empty<DiscipleData>();
+            bool lead = !string.IsNullOrEmpty(faction.leader) && GatePersonAvailable(faction.id, faction.leader);
+            var request = new BattleRequest
+            {
+                gateFaction = faction, enemyCount = AssaultEnemyCount(faction),
+                enemyLeadName = lead ? faction.leader : GuardName(faction, 1),
+                enemyLeadPortrait = lead ? faction.PortraitId : "npc_am02",
+                defenderNotables = DefenderNotables(faction).Where(n => GatePersonAvailable(faction.id, n.name)).ToArray(),
+                keqingFoes = KeqingFoes(faction), keqingLimit = int.MaxValue
+            };
+            return SandboxEncounterRoster(request);
+        }
+
+        internal DiscipleData[] RaidRoster(SectRaid raid)
+        {
+            var faction = FindFaction(raid.faction);
+            if (faction == null) return Array.Empty<DiscipleData>();
+            var available = FactionCombatRoster(faction);
+            if (raid.fighters is not { Length: > 0 }) return available;
+            var ids = raid.fighters.ToHashSet();
+            var roster = available.Where(p => ids.Contains(p.id)).ToArray();
+            return roster.Length > 0 ? roster : available;
+        }
+
+        internal string RaidRosterText(SectRaid raid) => string.Join("、", RaidRoster(raid)
+            .Concat((raid.foeHelpers ?? Array.Empty<WarHelper>()).Select(HelperFighter))
+            .Select(person => $"{person.name}【{FighterRank(person)}】"));
+
+        internal DiscipleData HelperFighter(WarHelper helper) =>
+            FactionFighter(FindFaction(helper.faction), helper.name, fallbackRank: helper.rank);
 
         internal DiscipleData[] SandboxEncounterRoster(BattleRequest req) =>
-            Enumerable.Range(0, Math.Max(1, req.enemyCount)).Select(slot =>
+            req.enemyPeople ?? Enumerable.Range(0, Math.Max(1, req.enemyCount)).Select(slot =>
             {
+                var notable = req.defenderNotables ?? Array.Empty<KeqingFoe>();
+                var guests = req.keqingFoes ?? Array.Empty<KeqingFoe>();
+                if (slot > 0 && slot <= notable.Length + Math.Min(req.keqingLimit, guests.Length))
+                {
+                    var named = slot <= notable.Length ? notable[slot - 1] : guests[slot - 1 - notable.Length];
+                    return FactionFighter(req.gateFaction, named.name, named.portrait, named.gender,
+                        RankSystem.At(named.tier), named.line);
+                }
                 string name = slot == 0 ? req.enemyLeadName
-                    : req.gateFaction != null ? GuardName(req.gateFaction, slot)
+                    : req.gateFaction != null ? GuardName(req.gateFaction, req.enemyLeadName == GuardName(req.gateFaction, 1) ? slot + 1 : slot)
                     : req.minionNames is { Length: > 0 } ? req.minionNames[(slot - 1) % req.minionNames.Length]
                     : $"隨從・{slot}";
-                return EncounterFighter(req, slot, name, slot == 0 ? req.enemyLeadPortrait : "npc_am02");
+                return EncounterFighter(req, slot > 0 && req.gateFaction != null && req.enemyLeadName == GuardName(req.gateFaction, 1) ? slot + 1 : slot, name, slot == 0 ? req.enemyLeadPortrait : "npc_am02");
             }).ToArray();
 
         internal string FighterRank(DiscipleData person) => FighterRank(person.lines, person.weapon);

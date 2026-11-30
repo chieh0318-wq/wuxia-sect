@@ -9,52 +9,36 @@
       "silverCap": 200000,
       "baseIncome": 480,
       "tradeAccordSilver": 30,
-      "troopUpkeepDiv": 40,
       "growthSilver": 90,
       "maxKeqing": 4,
-      "reserveMonths": 18,
-      "musterSilver": 600,
-      "musterTroops": 40,
-      "musterFloor": 600
+      "reserveMonths": 18
     },
     {
       "id": "yanbang",
       "silverCap": 200000,
       "baseIncome": 440,
       "tradeAccordSilver": 30,
-      "troopUpkeepDiv": 40,
       "growthSilver": 90,
       "maxKeqing": 4,
-      "reserveMonths": 18,
-      "musterSilver": 600,
-      "musterTroops": 40,
-      "musterFloor": 600
+      "reserveMonths": 18
     },
     {
       "id": "cuishi",
       "silverCap": 160000,
       "baseIncome": 380,
       "tradeAccordSilver": 24,
-      "troopUpkeepDiv": 40,
       "growthSilver": 80,
       "maxKeqing": 3,
-      "reserveMonths": 18,
-      "musterSilver": 600,
-      "musterTroops": 30,
-      "musterFloor": 600
+      "reserveMonths": 18
     },
     {
       "id": "nongchao",
       "silverCap": 120000,
       "baseIncome": 300,
       "tradeAccordSilver": 24,
-      "troopUpkeepDiv": 40,
       "growthSilver": 70,
       "maxKeqing": 3,
-      "reserveMonths": 18,
-      "musterSilver": 500,
-      "musterTroops": 30,
-      "musterFloor": 600
+      "reserveMonths": 18
     }
   ],
   "keqingRules": {
@@ -263,7 +247,7 @@
     }
   ],
   "frontier": {
-    "_comment": "邊防牽制：這些勢力的大軍多半壓在大唐邊境，打江湖勢力（AI 對 AI）時只出 marchPct% 兵。對玩家的通牒／來犯兵力公式不變。",
+    "_comment": "邊防牽制：這些勢力須留人鎮守邊境，從具名出戰名冊派出 marchPct% 人員。",
     "factions": [
       "heishan",
       "tubo",

@@ -274,6 +274,7 @@ namespace Wuxia
                 report.Lines.Add("銀兩不敷，拖欠工錢，聲望下降 1。");
             }
 
+            var previousSeason = Season;
             if (Day < 11) Story.day = 11;
             else if (Day < 21) Story.day = 21;
             else
@@ -305,6 +306,7 @@ namespace Wuxia
             }
             report.Lines.Add($"行動力已恢復 {ActionPoints}／{ApMax}。");
             report.Lines.Add($"本旬結餘　銀兩 {Silver}、糧食 {Food}、聲望 {Reputation}");
+            if (previousSeason != Season) SeasonChanged?.Invoke(Season, SeasonDate);
             return report;
         }
 

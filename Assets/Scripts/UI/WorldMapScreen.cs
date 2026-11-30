@@ -60,6 +60,7 @@ namespace Wuxia
             data ??= WorldMapData.Load();
             seats ??= new HashSet<string>(data.Factions.Select(f => f.seat));
             if (canvas == null) Build();
+            RefreshSeason();
             canvas.gameObject.SetActive(true);
             intel.Close();
             diplomacy.Close();
@@ -205,7 +206,7 @@ namespace Wuxia
 
         private static readonly Dictionary<string, Texture2D> Icons = new();
 
-        private static Texture2D Icon(string type)
+        private Texture2D Icon(string type)
         {
             string id = type switch
             {
@@ -214,6 +215,13 @@ namespace Wuxia
                 "pass" => "map_pass_gate",
                 _ => "map_city_minor"
             };
+            if (host is GameState game)
+            {
+                string seasonal = id + "_" + SeasonArt.Suffix(game.Season);
+                if (!Icons.TryGetValue(seasonal, out var variant))
+                    Icons[seasonal] = variant = Resources.Load<Texture2D>("WorldMap/" + seasonal);
+                if (variant != null) return variant;
+            }
             if (!Icons.TryGetValue(id, out var texture) || texture == null)
                 Icons[id] = texture = Resources.Load<Texture2D>("WorldMap/" + id);
             return texture;
@@ -368,6 +376,14 @@ namespace Wuxia
             }
         }
 
+        private readonly List<(MapNode node, RawImage image)> seasonalMarkers = new();
+
+        internal void RefreshSeason()
+        {
+            foreach (var (node, image) in seasonalMarkers)
+                image.texture = IconFor(node);
+        }
+
         private void AddNode(MapNode node)
         {
             Vector2 p = Position(node);
@@ -386,6 +402,7 @@ namespace Wuxia
             shade.raycastTarget = false;
             var art = MapUi.Rect(marker, "據點圖示", 0, 0, width, height).gameObject.AddComponent<RawImage>();
             art.texture = texture;
+            seasonalMarkers.Add((node, art));
             art.color = texture == null ? MapUi.Ink : Color.white;
             art.raycastTarget = true;
             var alert = MapUi.Text(marker, "戰", width - 12, -14, 28, 28, 21, Color.white,

@@ -10,6 +10,7 @@ namespace Wuxia
             var vertices = new List<Vector3>();
             var uvs = new List<Vector2>();
             var triangles = new List<int>();
+            var blossomTriangles = new List<int>();
             var atlas = broadleaf ? Rect.MinMaxRect(.55f, .344f, .833f, .956f) :
                 Rect.MinMaxRect(.649f, .61f, .947f, .966f);
             const int tiers = 7;
@@ -41,7 +42,8 @@ namespace Wuxia
                         tip * .92f + Vector3.up * .23f, reach * .42f + .16f);
                     if (broadleaf)
                         AddSpray(origin + tip * .22f, (across - Vector3.up).normalized,
-                            tip * .85f - Vector3.up * .28f, reach * .36f + .17f);
+                            tip * .85f - Vector3.up * .28f, reach * .36f + .17f,
+                            (branch + tier * 3) % 5 == 0);
                 }
             }
             var mesh = new Mesh { name = "Layered foliage sprays" };
@@ -56,9 +58,22 @@ namespace Wuxia
             crown.transform.localPosition = position;
             crown.transform.localScale = Vector3.one * size;
             crown.GetComponent<MeshFilter>().sharedMesh = mesh;
-            world.Paint(crown.GetComponent<MeshRenderer>(), broadleaf ? "Broadleaf" : "Fir", Courtyard.Tint(broadleaf ? "#A6C1AB" : "#9DBAB5"));
+            world.RegisterCanopy(crown.GetComponent<MeshRenderer>(), broadleaf, seed);
 
-            void AddSpray(Vector3 start, Vector3 across, Vector3 extension, float halfWidth)
+            if (blossomTriangles.Count > 0)
+            {
+                var blossomMesh = new Mesh { name = "Spring blossom sprays" };
+                blossomMesh.SetVertices(vertices);
+                blossomMesh.SetUVs(0, uvs);
+                blossomMesh.normals = normals;
+                blossomMesh.SetTriangles(blossomTriangles, 0);
+                var blossom = new GameObject("Spring blossom", typeof(MeshFilter), typeof(MeshRenderer));
+                blossom.transform.SetParent(crown.transform, false);
+                blossom.GetComponent<MeshFilter>().sharedMesh = blossomMesh;
+                world.RegisterBlossoms(blossom.GetComponent<MeshRenderer>());
+            }
+
+            void AddSpray(Vector3 start, Vector3 across, Vector3 extension, float halfWidth, bool blossom = false)
             {
                 int index = vertices.Count;
                 vertices.Add(start - across * halfWidth);
@@ -69,12 +84,13 @@ namespace Wuxia
                 uvs.Add(new Vector2(atlas.xMax, atlas.yMin));
                 uvs.Add(new Vector2(atlas.xMin, atlas.yMax));
                 uvs.Add(new Vector2(atlas.xMax, atlas.yMax));
-                triangles.Add(index);
-                triangles.Add(index + 2);
-                triangles.Add(index + 1);
-                triangles.Add(index + 2);
-                triangles.Add(index + 3);
-                triangles.Add(index + 1);
+                var faces = blossom ? blossomTriangles : triangles;
+                faces.Add(index);
+                faces.Add(index + 2);
+                faces.Add(index + 1);
+                faces.Add(index + 2);
+                faces.Add(index + 3);
+                faces.Add(index + 1);
             }
         }
     }

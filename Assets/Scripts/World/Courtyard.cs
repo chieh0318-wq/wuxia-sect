@@ -418,7 +418,8 @@ namespace Wuxia
             var meadow = new GameObject("Outer meadow", typeof(MeshFilter), typeof(MeshRenderer));
             meadow.transform.SetParent(root, false);
             meadow.GetComponent<MeshFilter>().sharedMesh = mesh;
-            Paint(meadow.GetComponent<MeshRenderer>(), "Grass", Tint("#8AA9AC"));
+            meadowSurface = meadow.GetComponent<MeshRenderer>();
+            Paint(meadowSurface, "Grass", Tint("#8AA9AC"));
         }
 
         private static float MeadowHeight(float x, float z)

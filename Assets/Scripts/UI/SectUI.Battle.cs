@@ -584,7 +584,7 @@ namespace Wuxia
                 {
                     if (!views.TryGetValue(u, out var unitView) || unitView == null) continue;
                     unitView.HpFill.fillAmount = (float)u.hp / Math.Max(1, u.maxHp);
-                    unitView.HpText.text = $"{u.name}〔{u.element}〕\n{u.hp}/{u.maxHp}";
+                    unitView.HpText.text = $"{u.name}{u.RankLabel}\n{u.hp}/{u.maxHp}";
                     RefreshStatuses(unitView, u, model);
                     unitView.Art.color = u.Alive ? Color.white : new Color(.4f, .4f, .4f, .25f);
                     unitView.Shadow.color = new Color(.17f, .13f, .10f, u.Alive ? .84f : .19f);

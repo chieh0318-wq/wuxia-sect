@@ -266,7 +266,7 @@ namespace Wuxia
                 state.MigrateHeroTalentEffects();
                 _ = state.HeroTalentCap;
                 state.ActionPoints = Mathf.Clamp(snapshot.actionPoints, 0, state.ApMax);
-                if (snapshot.sandboxRoster is not { Length: > 0 }) state.Save(path);
+                if (state.sandboxFightersAdded) state.Save(path);
                 return state;
             }
             catch (Exception error)

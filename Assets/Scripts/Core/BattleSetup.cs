@@ -9,7 +9,9 @@ namespace Wuxia
     {
         public string rank;
         public bool beast;
-        public string RankLabel => string.IsNullOrEmpty(rank) ? "" : beast ? $"（相當於 {rank} 階）" : $"【{rank}】";
+        public string RankLabel => FormatRank(rank, beast);
+        internal static string FormatRank(string rank, bool beast) =>
+            string.IsNullOrEmpty(rank) ? "" : beast ? $"（相當於 {rank} 階）" : $"【{rank}】";
         public string name, spriteId, portraitId, gender, memberId;
         public Texture2D standee;
         public bool isPlayer;
@@ -58,6 +60,8 @@ namespace Wuxia
         public BattleEncounter encounter;
         public BattleGround ground;
         public GateMorale gateMorale;
+        public string enemyLeadGender;
+        public bool BeastParty => enemyLeadPortrait?.StartsWith("beast_", StringComparison.Ordinal) == true;
         public string enemyLeadPortrait = "npc_am01";
         public string enemyLeadName = "山賊頭目";
         public int enemyCount = 3;
@@ -168,6 +172,7 @@ namespace Wuxia
                 string profile = slot == 0 ? (req.IsBoss ? "boss" : "leader") : profiles[(slot - 1) % profiles.Length];
                 var person = roster[slot];
                 var unit = Opponent(state, person, catalog, profile);
+                unit.beast = req.BeastParty;
                 if (slot == 0)
                 {
                     unit.gateRank = 2;
@@ -175,7 +180,6 @@ namespace Wuxia
                     if (req.gateFaction?.leader == person.name)
                         unit.gateIdentity = state.GateIdentity(req.gateFaction, person.name, unit.portraitId, unit.gender, unit.rank);
                     unit.standee = string.IsNullOrEmpty(req.enemyLeadStandee) ? null : Resources.Load<Texture2D>(req.enemyLeadStandee);
-                    unit.beast = req.enemyLeadPortrait?.StartsWith("beast_", StringComparison.Ordinal) == true;
                     if (req.leadAsStandee || unit.standee != null) unit.spriteId = null;
                     else unit.spriteId = "enemy_boss";
                 }

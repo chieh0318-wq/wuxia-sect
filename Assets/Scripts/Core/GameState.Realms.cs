@@ -16,7 +16,7 @@ namespace Wuxia
     /// <summary>A battle that a realm choice or a treasure guardian can start (built into a <see cref="BattleRequest"/>).</summary>
     [Serializable] internal sealed class RealmBattle
     {
-        public string lead, portrait, standee, rank, escortRank, line;
+        public string lead, portrait, standee, gender, rank, escortRank, line;
         public string[] minions;
         public int count = 3;
         public float difficulty = 1;
@@ -134,7 +134,7 @@ namespace Wuxia
             ground = ground,
             enemyLeadName = fight.lead,
             enemyLeadPortrait = string.IsNullOrEmpty(fight.portrait) ? "npc_am01" : fight.portrait,
-            enemyLeadStandee = fight.standee,
+            enemyLeadStandee = fight.standee, enemyLeadGender = fight.gender,
             leadAsStandee = string.IsNullOrEmpty(fight.standee),
             minionNames = fight.minions,
             enemyCount = Mathf.Clamp(fight.count, 1, 4),
@@ -144,7 +144,7 @@ namespace Wuxia
 
         internal static BattleRequest Battle(TreasureGuardian guardian) => Battle(new RealmBattle
         {
-            lead = guardian.name, portrait = guardian.portrait, standee = guardian.standee, minions = guardian.minions,
+            lead = guardian.name, portrait = guardian.portrait, standee = guardian.standee, gender = guardian.gender, minions = guardian.minions,
             rank = guardian.rank, escortRank = guardian.escortRank, line = guardian.line,
             count = guardian.count, difficulty = guardian.difficulty, boss = guardian.boss
         }, BattleGround.MountainGate);

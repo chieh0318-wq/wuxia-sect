@@ -13,14 +13,26 @@ namespace Wuxia
             (M2Data.Load<CharacterCatalog>("characters").storyCharacters ?? Array.Empty<StoryCharacter>())
             .Where(person => person != null && !string.IsNullOrEmpty(person.id)).ToArray();
 
-        private StoryCharacter FactionLeader(MapFaction faction) => StoryCharacters.FirstOrDefault(person =>
-            person.id == faction.PortraitId) ?? new StoryCharacter
+        private StoryCharacter FactionLeader(MapFaction faction) => WithLiveMartial(
+            StoryCharacters.FirstOrDefault(person => person.id == faction.PortraitId) ?? new StoryCharacter
             {
                 id = faction.PortraitId, name = faction.leader ?? faction.Label, title = "掌門",
-                faction = faction.id, portrait = faction.PortraitId, rank = faction.leaderRank,
-                cap = faction.leaderCap, lines = faction.leaderLines?.Where(line => line != null)
-                    .Select(line => new SkillLine { id = line.id, rank = line.rank, cap = line.cap }).ToArray()
-            };
+                faction = faction.id, portrait = faction.PortraitId
+            }, faction, faction.leader);
+
+        private StoryCharacter WithLiveMartial(StoryCharacter source, MapFaction faction, string fighterName)
+        {
+            if (faction == null || !state.IsFactionKnown(faction.id) || string.IsNullOrEmpty(fighterName)) return source;
+            var fighter = state.FactionFighter(faction, fighterName);
+            var person = JsonUtility.FromJson<StoryCharacter>(JsonUtility.ToJson(source));
+            person.rank = state.FighterRank(fighter);
+            person.cap = GameState.FighterCap(fighter);
+            person.lines = fighter.lines;
+            person.signatureSkills = fighter.signatureSkills;
+            person.attrs = fighter.attrs;
+            person.portrait = fighter.portrait;
+            return person;
+        }
 
         private void OpenMapLeader(MapFaction faction)
         {
@@ -381,7 +393,9 @@ namespace Wuxia
                 state.CharacterId(line.character) == person.id).ToArray();
             string factionName = person.id == state.FriendId ? GuestLabel : IsSectPerson(person) || person.id == HeroCharacterId
                 ? state.Data.Start.sectName : faction?.Label ?? person.faction; // v1126 #16
-            ui.ShowCharacterProfile(person, factionName, state.CharacterRelation(person.id),
+            string combatName = faction?.PortraitId == person.id ? faction.leader
+                : faction?.notables?.Any(n => n?.name == person.name) == true ? person.name : null;
+            ui.ShowCharacterProfile(WithLiveMartial(person, faction, combatName), factionName, state.CharacterRelation(person.id),
                 quests, state.QuestStatus, back);
         }
 

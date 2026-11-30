@@ -171,6 +171,7 @@ namespace Wuxia
                         title = "入門弟子", loyalty = p.held ? 22 : 34, injury = 12,
                         origin = NameOf(p.faction)
                     };
+                    CarryCaptiveMartial(p, recruit);
                     recruit = CloneDisciple(recruit);
                     EnsurePortrait(recruit);
                     Disciples.Add(recruit);

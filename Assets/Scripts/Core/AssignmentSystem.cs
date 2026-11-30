@@ -93,6 +93,8 @@ namespace Wuxia
                 record.used++;
                 if (action != null)
                 {
+                    if (action is "combat" or "campaign" or "build" or "farming" or "gather_materials")
+                        state.StrainRecruit(id);
                     state.PracticeWork(id, Relevance(action).Skill);
                     state.RecordTalentActivity(id, action);
                 }
@@ -192,7 +194,7 @@ namespace Wuxia
             float clamped = AttributeSystem.WorkQuality(rank, value, basis);
             string talentKey = TalentKeyFor(actionId, skill);
             float talentPct = talentKey == null ? 0f : state.TalentValue(id, talentKey, 20);
-            float total = clamped * (1f + talentPct / 100f);
+            float total = clamped * (1f + talentPct / 100f) * state.LoyaltyFactor(id);
             string skillLabel = skill == null ? $"基礎（{RankSystem.At(rank)}）" : $"{EffectText.LineName(skill)} {RankSystem.At(rank)}";
             int attrIdx = AttributeSystem.Index(attribute);
             string attrName = attribute == "cha" ? "口才" : attrIdx >= 0 ? AttributeSystem.Names[attrIdx] : attribute;
@@ -209,6 +211,7 @@ namespace Wuxia
             float quality = AttributeSystem.WorkQuality(rank, value, basis);
             string talentKey = TalentKeyFor(actionId, skill);
             quality *= 1 + (talentKey == null ? 0 : state.TalentValue(id, talentKey, 20)) / 100f;
+            quality *= state.LoyaltyFactor(id);
             float success = actionId switch
             {
                 "explore" => state.PatrolChance(id),

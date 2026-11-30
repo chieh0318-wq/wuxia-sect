@@ -569,7 +569,8 @@ namespace Wuxia
                 };
                 s.FillAssaultRoster(request, f, null); // v1129 S2C: same rosters as the game (no invitation in the sim)
                 var (team, foes) = BattleSetup.Create(s, request, Catalog);
-                bool won = BattleSimV1126eCore.Fight(team, foes, Catalog, UnityEngine.Random.Range(0, int.MaxValue)).won;
+                bool won = BattleSimV1126eCore.Fight(team, foes, Catalog, UnityEngine.Random.Range(0, int.MaxValue),
+                    captives => s.TakeGatePrisoners(captives)).won;
                 current.assaults++;
                 current.diffSum += diff;
                 // Same outcome literals as GameBootstrap.StartOffensiveCampaign (victory / defeat).

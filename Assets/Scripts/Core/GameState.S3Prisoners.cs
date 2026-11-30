@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Wuxia
+{
+    [Serializable]
+    public sealed class GatePrisoner
+    {
+        public string faction, name, portrait, gender, rank, personality;
+        public string disposition;
+        public bool held;
+        public int joinedMonth, strainedMonth, appealedXun;
+        internal string DiscipleId => "gate_" + faction + "_" + name;
+        internal bool Available => disposition == "captured";
+    }
+
+    public sealed partial class StoryProgress
+    {
+        public GatePrisoner[] gatePrisoners;
+    }
+
+    internal enum PrisonerOrder { Persuade, Hold, Release, Execute }
+
+    public sealed partial class GameState
+    {
+        internal const int PrisonerGift = 30;
+        internal GatePrisoner[] GatePrisoners => Story.gatePrisoners ?? Array.Empty<GatePrisoner>();
+
+        internal static double GateDeathChance(GateMorale kind, int role) => kind switch
+        {
+            GateMorale.Renowned => role == 2 ? .02 : .04,
+            GateMorale.Bandit => .12,
+            _ => .07
+        };
+
+        internal bool GatePersonAvailable(string faction, string name) =>
+            !GatePrisoners.Any(p => p.faction == faction && p.name == name && p.disposition != "released");
+
+        internal GatePrisoner GateIdentity(MapFaction faction, string name, string portrait, string gender, string rank)
+        {
+            if (!GatePersonAvailable(faction.id, name)) return null;
+            return new GatePrisoner
+            {
+                faction = faction.id, name = name, portrait = portrait, gender = gender ?? "男", rank = rank ?? "B",
+                personality = GateMoraleFor(faction) == GateMorale.Renowned ? "剛烈" :
+                    GateMoraleFor(faction) == GateMorale.Merchant ? "審勢" : "沉著"
+            };
+        }
+
+        internal string TakeGatePrisoners(IEnumerable<GatePrisoner> outcomes)
+        {
+            var lines = new List<string>();
+            foreach (var captive in outcomes)
+            {
+                if (GatePrisoners.Any(p => p.DiscipleId == captive.DiscipleId && p.disposition != "released")) continue;
+                Story.gatePrisoners = GatePrisoners.Where(p => p.DiscipleId != captive.DiscipleId).Append(captive).ToArray();
+                lines.Add(captive.Available
+                    ? $"弟子引{captive.name}至階前：「此人傷重，已卸下兵刃，等掌門發落。」"
+                    : $"弟子俯身探過鼻息：「{captive.name}血染石階，已是回天乏術。」");
+            }
+            return string.Join("\n", lines);
+        }
+
+        internal static float LoyaltyFactor(int loyalty) => loyalty < 40 ? Mathf.Lerp(.50f, .60f, loyalty / 39f)
+            : loyalty < 70 ? Mathf.Lerp(.70f, .90f, (loyalty - 40) / 29f) : 1f;
+
+        internal float LoyaltyFactor(string id) => Disciples.Find(d => d.id == id) is DiscipleData member
+            ? LoyaltyFactor(member.loyalty) : 1f;
+
+        internal void StrainRecruit(string id)
+        {
+            var captive = GatePrisoners.FirstOrDefault(p => p.disposition == "joined" && p.DiscipleId == id);
+            if (captive != null) captive.strainedMonth = MonthStamp;
+        }
+
+        internal bool CanRefuseBattle(DiscipleData member, float roll) => member.loyalty < 40 && roll < .12f
+            && GatePrisoners.Any(p => p.disposition == "joined" && p.DiscipleId == member.id);
+
+        internal void UpdatePrisonerLoyalty(MonthlyReport report, Func<float> roll)
+        {
+            foreach (var p in GatePrisoners.Where(p => p.disposition == "joined"))
+            {
+                var member = Disciples.Find(d => d.id == p.DiscipleId);
+                if (member == null) continue;
+                int months = Math.Max(0, MonthStamp - p.joinedMonth);
+                member.loyalty = Math.Max(member.loyalty, Math.Min(55, 22 + 2 * months));
+                if (member.loyalty >= 40 || p.strainedMonth != MonthStamp - 1 || IsDispatched(member.id)
+                    || roll() >= .18f) continue;
+                Disciples.Remove(member);
+                if (Story.delegateId == member.id) Story.delegateId = null;
+                p.disposition = "released";
+                report.Lines.Add($"{member.name}夜裏捲起行囊，循小道下山。山腳有人提燈相候，正是{member.origin}的舊識。");
+            }
+        }
+
+        internal float PersuadePrisonerChance(GatePrisoner p, bool gift)
+        {
+            var faction = FindFaction(p.faction);
+            var kind = faction == null ? GateMorale.Ordinary : GateMoraleFor(faction);
+            float baseline = kind switch
+            {
+                GateMorale.Renowned => .07f,
+                GateMorale.Bandit => .42f,
+                GateMorale.Merchant => .50f,
+                _ => .25f
+            };
+            float attitude = p.personality switch { "剛烈" => -.07f, "審勢" => .07f, _ => 0 };
+            return Mathf.Clamp(baseline + .012f * (AssignmentSystem.Eloquence(this, HeroId) - 15)
+                + attitude + (gift ? .12f : 0) - (p.held ? .08f : 0), .02f, kind == GateMorale.Renowned ? .20f : .90f);
+        }
+
+        internal (string line, DiscipleData recruit) ResolvePrisoner(GatePrisoner p, PrisonerOrder order, bool gift, float roll)
+        {
+            if (p == null || !GatePrisoners.Contains(p) || !p.Available) return ("弟子拱手：「此人早已有了去處。」", null);
+            string name = p.name;
+            switch (order)
+            {
+                case PrisonerOrder.Hold:
+                    p.held = true;
+                    return ($"弟子收起兵刃：「{name}且在石室養傷，去留容後再議。」", null);
+                case PrisonerOrder.Release:
+                    p.disposition = "released";
+                    return ($"門人解開繩索。{name}回身一揖：「今日得活，他日江湖再見。」", null);
+                case PrisonerOrder.Execute:
+                    if (!p.held) return ("弟子低聲道：「人還未押入石室，請掌門先下令收押。」", null);
+                    p.disposition = "dead";
+                    ApplyEffects(new[] { new GameEffect { key = "relation", @ref = p.faction, value = -40 } });
+                    GainReputation(8, ReputationKind.Evil);
+                    if (FindFaction(p.faction) is MapFaction foe && GateMoraleFor(foe) == GateMorale.Renowned)
+                        GainReputation(-12, ReputationKind.Good);
+                    return ($"次日，{name}伏誅的消息傳下山去。舊門弟子素衣縞冠，立誓要討回這筆血債。", null);
+                default:
+                    if (p.appealedXun == XunStamp) return ($"{name}轉過臉去：「今旬話已說盡，改日再來罷。」", null);
+                    if (Beds > 0 && Disciples.Count >= Beds) return ("弟子拱手：「廂房已滿，還請先騰出一席。」", null);
+                    if (gift && Silver < PrisonerGift) return ("掌事低頭道：「庫中銀兩不足，這份盤纏一時拿不出來。」", null);
+                    p.appealedXun = XunStamp;
+                    if (gift) Apply(new Yield { silver = -PrisonerGift });
+                    if (roll >= PersuadePrisonerChance(p, gift))
+                        return ($"{name}垂眼望著手上舊繭：「山門雖破，舊誓猶在。此事恕難從命。」", null);
+                    p.disposition = "joined";
+                    p.joinedMonth = MonthStamp;
+                    var recruit = new DiscipleData
+                    {
+                        id = p.DiscipleId, name = name, portrait = p.portrait, gender = p.gender,
+                        age = 36, rank = p.rank, cap = p.rank, personality = p.personality,
+                        title = "入門弟子", loyalty = p.held ? 22 : 34, injury = 12,
+                        origin = NameOf(p.faction)
+                    };
+                    recruit = CloneDisciple(recruit);
+                    EnsurePortrait(recruit);
+                    Disciples.Add(recruit);
+                    return ($"{name}收劍入鞘：「承掌門一席之地。我願留下，來日再論交心。」", recruit);
+            }
+        }
+    }
+}

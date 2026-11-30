@@ -88,7 +88,7 @@ namespace Wuxia
                 {
                     var faction = GameState.FindFaction(id);
                     ui.ShowCreation($"攻山・{faction.Label}", AssaultRanks(faction).Split('\n'),
-                        new[] { ("返回", (Action)(() => ui.CloseModal(force: true))) }, null);
+                        new[] { ("返回", (Action)(() => ui.CloseModal(force: true))) }, null, keepLinesWhole: true);
                     yield return null;
                     Shot("05_roster_" + id);
                 }

@@ -40,7 +40,7 @@ namespace Wuxia
         private const float CharactersPerSecond = 40f;
 
         internal void ShowCreation(string heading, IEnumerable<string> lines,
-            IEnumerable<(string, Action)> choices, Action skip, Action next = null)
+            IEnumerable<(string, Action)> choices, Action skip, Action next = null, bool keepLinesWhole = false)
         {
             var backdrop = storyScreen != null ? storyArt.texture as Texture2D : null;
             CloseStoryBeat();
@@ -49,6 +49,10 @@ namespace Wuxia
             if (next != null) buttons.Add(("繼續", next));
             if (skip != null && skip != next) buttons.Add(("略過", skip));
             ShowModal("", lines.Where(line => !string.IsNullOrWhiteSpace(line)), buttons.ToArray(), dismissible: false);
+            if (keepLinesWhole)
+                foreach (Transform child in modalList)
+                    if (child.gameObject.activeSelf && child.TryGetComponent<Text>(out var label))
+                        label.horizontalOverflow = HorizontalWrapMode.Overflow;
             foreach (Transform action in modalButtons)
                 if (action.name != "繼續") UiKit.Skin(action.GetComponent<Image>(), "Wood");
             PinContinueButton();

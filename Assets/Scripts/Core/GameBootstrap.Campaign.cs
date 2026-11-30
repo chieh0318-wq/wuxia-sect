@@ -85,7 +85,7 @@ namespace Wuxia
                 }
             }
             if (raid != null && state.RaidReady) header += 2;
-            ui.ShowCreation("山門軍情", lines.ToArray(), buttons.Take(header).ToArray(), null);
+            ui.ShowCreation("山門軍情", lines.ToArray(), buttons.Take(header).ToArray(), null, keepLinesWhole: true);
             foreach (var option in buttons.Skip(header))
                 ui.CreationChoice(option.Item1, "派人後使用本旬行動次數。", null, option.Item2);
 
@@ -274,7 +274,7 @@ namespace Wuxia
                     }, null);
                 }))).ToList();
                 buttons.Add(("逕自攻山 ›", () => { ui.CloseModal(force: true); Fight(party, invited); }));
-                ui.ShowCreation($"攻山・{node.Label}", lines.ToArray(), buttons.ToArray(), null);
+                ui.ShowCreation($"攻山・{node.Label}", lines.ToArray(), buttons.ToArray(), null, keepLinesWhole: true);
             }
 
             void Fight(string[] party, List<WarHelper> invited)

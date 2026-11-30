@@ -56,6 +56,12 @@ namespace Wuxia
         }
         private TalentCatalog recruitTalents;
         private TalentCatalog RecruitTalents => recruitTalents ??= M2Data.Load<TalentCatalog>("talents");
+        internal const string ElevationMethodId = "elevate_registered";
+        private static readonly RecruitMethod ElevationMethod = new()
+        {
+            id = ElevationMethodId, name = "拔擢記名", desc = "從本門記名弟子中拔擢優秀者，升為外門弟子。"
+        };
+
         private Candidate[] candidates;
         private SectUI.PickerSort recruitSort = new();
         private RecruitMethod activeMethod;
@@ -76,10 +82,16 @@ namespace Wuxia
                 new RecruitMethod { id = "search", name = "江湖尋訪", desc = "派人沿商道尋訪有心習武之人。", silverCost = 8, quality = 1, rareChance = .2f },
                 new RecruitMethod { id = "orphans", name = "收養孤兒", desc = "接納無依的孩子，給他們立身的機會。", poolSize = 3 }
             };
+            if (!methods.Any(method => method.id == ElevationMethodId)) methods = methods.Append(ElevationMethod).ToArray();
             ui.ShowCreation("招收弟子", new[] { $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　（每回招賢限選 1 人；亦可私下重金挖角他派精英）" },
                 new[] { ("返回", (Action)(() => ui.CloseModal(force: true))) }, null);
             foreach (var method in methods)
             {
+                if (method.id == ElevationMethodId)
+                {
+                    ui.CreationChoice(method.name, method.desc, null, () => ShowElevation(method));
+                    continue;
+                }
                 bool tutorialFunds = tutorial?.CanFund("recruit") == true;
                 bool affordable = (state.ActionPoints >= method.apCost && state.Silver >= method.silverCost) || tutorialFunds;
                 string reason = affordable ? "" : "　行動力或銀兩不足";
@@ -92,6 +104,39 @@ namespace Wuxia
                 $"【私下挖角】拉攏他派門人　行動力 2／厚禮 45+ 銀{(canOpenPoach ? $"（可物色 {poachTargets.Length} 人）" : "（尚無已結識之他派精英）")}",
                 "暗中遣使厚禮拜會他派精英門人，試圖勸其改投本門。成功率不高，成敗皆會損及兩派關係。",
                 null, canOpenPoach ? (Action)OpenPoachRecruitment : null);
+        }
+
+        private void ShowElevation(RecruitMethod method, string result = null)
+        {
+            var eligible = AssignmentSystem.ElevationCandidates(state);
+            var block = AssignmentSystem.ElevationCapacityBlock(state);
+            var lines = new System.Collections.Generic.List<string> { method.desc };
+            if (result != null) lines.Add(result);
+            if (block != null) lines.Add($"目前無法拔擢：{block}。");
+            if (eligible.Length == 0) lines.Add("目前沒有可拔擢的優秀記名弟子。");
+            ui.ShowCreation(method.name, lines, new[] { ("返回招募", (Action)(() => OpenRecruitment(recruitmentAction))) }, null);
+            foreach (var candidate in eligible)
+            {
+                var member = candidate.Member;
+                ui.CreationChoice(member.name,
+                    $"潛力上限 {RankSystem.At(candidate.Cap)}　當前品階 {RankSystem.At(candidate.Rank)}　根骨 {candidate.Constitution}　悟性 {candidate.Insight}",
+                    null, block == null ? () => ConfirmElevation(method, member) : null);
+            }
+        }
+
+        private void ConfirmElevation(RecruitMethod method, DiscipleData member)
+        {
+            ui.ShowCreation(method.name, new[] { $"拔擢{member.name}為外門弟子？" }, new[]
+            {
+                ("返回", (Action)(() => ShowElevation(method))),
+                ("確認拔擢", (Action)(() => ResolveElevation(method, member.id)))
+            }, null);
+        }
+
+        private void ResolveElevation(RecruitMethod method, string id)
+        {
+            string block = AssignmentSystem.TryElevate(state, id);
+            ShowElevation(method, block ?? $"{state.Disciples.First(d => d.id == id).name}已升為外門弟子。");
         }
 
         private (StoryCharacter person, MapFaction faction, int giftSilver, int chancePct)[] PoachableTargets()

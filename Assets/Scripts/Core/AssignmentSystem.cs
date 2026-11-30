@@ -134,11 +134,61 @@ namespace Wuxia
         {
             int rank = Grade(state, id);
             int next = rank + 1;
+            return RankCapacityBlock(state, next) ??
+                (Contribution(state, id) < Ladder[next].Contribution ? "貢獻不足" : null);
+        }
+
+        private static string RankCapacityBlock(GameState state, int next)
+        {
             if (next >= Ladder.Length) return "已達最高位階";
             if (state.Disciples.Count(d => Grade(state, d.id) == next) >= SeatLimit(state, next))
                 return Ladder[next].Name + "名額已滿";
-            if (rank == 0 && RankedCount(state) >= state.Beds) return "外門以上床位已滿";
-            return Contribution(state, id) < Ladder[next].Contribution ? "貢獻不足" : null;
+            return next == 1 && RankedCount(state) >= state.Beds ? "外門以上床位已滿" : null;
+        }
+
+        internal static (DiscipleData Member, int Cap, int Rank, int Constitution, int Insight)[] ElevationCandidates(GameState state)
+        {
+            var novices = state.Disciples.Where(d => d != null && Grade(state, d.id) == 0).Select(d =>
+            {
+                var lines = d.lines?.Length > 0 ? d.lines :
+                    RankSystem.Seed(null, d.rank, d.cap, RankSystem.BaseCap, RankSystem.BaseRank);
+                var attributes = state.DiscipleAttributes(d);
+                return (Member: d, Cap: RankSystem.Index(RankSystem.Martial(lines, true)),
+                    Rank: RankSystem.Index(RankSystem.Martial(lines)), Constitution: AttributeSystem.Value(attributes, "con"),
+                    Insight: AttributeSystem.Value(attributes, "wit"));
+            }).ToArray();
+
+            if (novices.Length == 0) return novices;
+
+            int cap = Threshold(n => n.Cap, RankSystem.Index("B"), 1);
+            int rank = Threshold(n => n.Rank, RankSystem.Index("C"), 1);
+            int constitution = Threshold(n => n.Constitution, 12, 2);
+            int insight = Threshold(n => n.Insight, 12, 2);
+            return novices.Select(d => (Candidate: d, Distinctions: (d.Cap >= cap ? 1 : 0) + (d.Rank >= rank ? 1 : 0)
+                    + (d.Constitution >= constitution ? 1 : 0) + (d.Insight >= insight ? 1 : 0)))
+                .Where(d => d.Distinctions >= 2).OrderByDescending(d => d.Distinctions)
+                .ThenByDescending(d => d.Candidate.Cap).ThenByDescending(d => d.Candidate.Rank)
+                .ThenByDescending(d => d.Candidate.Constitution + d.Candidate.Insight)
+                .ThenBy(d => d.Candidate.Member.id, StringComparer.Ordinal).Select(d => d.Candidate).ToArray();
+
+            // Beating this peer value by the required margin means beating a majority of the other novices.
+            int Threshold(Func<(DiscipleData Member, int Cap, int Rank, int Constitution, int Insight), int> value,
+                int floor, int margin) => novices.Length == 1 ? floor :
+                Math.Max(floor, novices.Select(value).OrderBy(v => v).ElementAt((novices.Length - 1) / 2) + margin);
+        }
+
+        internal static string ElevationCapacityBlock(GameState state) => RankCapacityBlock(state, 1);
+
+        internal static string TryElevate(GameState state, string id)
+        {
+            var block = ElevationCapacityBlock(state);
+            if (block != null) return block;
+            var member = ElevationCandidates(state).FirstOrDefault(d => d.Member.id == id).Member;
+            if (member == null) return "此人目前不符合拔擢條件";
+
+            GetRecord(state, id).rank = 1;
+            if (member.title == Ladder[0].Name) member.title = Ladder[1].Name + "弟子";
+            return null;
         }
 
         internal static void StartAsNovice(GameState state, string id)

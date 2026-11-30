@@ -118,6 +118,11 @@
         0
       ],
       "productionBias": 0.05
+    },
+    {
+      "id": "elevate_registered",
+      "name": "拔擢記名",
+      "desc": "從本門記名弟子中拔擢優秀者，升為外門弟子。"
     }
   ],
   "surnames": [

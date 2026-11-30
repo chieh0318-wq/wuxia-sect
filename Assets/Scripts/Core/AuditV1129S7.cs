@@ -100,9 +100,11 @@ namespace Wuxia
             string save = Path.Combine(Path.GetTempPath(), "wuxia-s7-" + Guid.NewGuid() + ".json");
             try
             {
-                File.WriteAllText(save, "{\"version\":1,\"year\":1,\"month\":1,\"buildings\":[],\"disciples\":[],\"story\":{\"sectRaid\":{\"faction\":\"funiu\",\"troops\":99999}}}");
+                File.WriteAllText(save, "{\"version\":1,\"year\":1,\"month\":1,\"buildings\":[],\"disciples\":[{\"id\":\"legacy_novice\",\"name\":\"舊檔門人\",\"title\":\"雜役\"}],\"story\":{\"sectRaid\":{\"faction\":\"funiu\",\"troops\":99999}}}");
                 var loaded = GameState.LoadSave(data, save);
                 Check(loaded?.Story.sectRaid != null, "legacy save with old raid field loads");
+                Check(loaded.Disciples.Single(d => d.id == "legacy_novice").title == "記名弟子" &&
+                    AssignmentSystem.Grade(loaded, "legacy_novice") == 0, "S7B legacy novice title renamed on load");
                 var raid = loaded.Story.sectRaid;
                 var people = loaded.RaidRoster(raid).Select(p => p.id).ToArray();
                 raid.troops = 1;
@@ -115,9 +117,52 @@ namespace Wuxia
                 .Where(path => !Path.GetFileName(path).Contains("AuditV1129S7"));
             var legacyUse = new Regex(@"\b(?:realm|raid|war|unit)\s*\.\s*[Tt]roops\b");
             Check(!active.Any(path => legacyUse.IsMatch(File.ReadAllText(path))), "no gameplay reads of obsolete troop fields");
-            Debug.Log("[S7] PASS personal quotas, roster composition, and legacy save.");
+            AuditElevation(data);
+            Debug.Log("[S7] PASS personal quotas, roster composition, legacy save, and registered-disciple elevation.");
 
             DiscipleData[] Roster(string id) => state.FactionCombatRoster(GameState.FindFaction(id));
+        }
+
+        private static void AuditElevation(GameData data)
+        {
+            var method = M2Data.Load<RecruitCatalog>("recruit").methods;
+            Check(method.Length == 5 && method.Last().id == GameBootstrap.ElevationMethodId &&
+                method.Last().name == "拔擢記名", "S7B recruitment exposes elevation as its fifth method");
+            var state = new GameState(data);
+            var ordinary = new DiscipleData { id = "s7b_ordinary", name = "普通記名", rank = "D", cap = "C" };
+            state.Disciples.Add(ordinary);
+            Check(AssignmentSystem.ElevationCandidates(state).Length == 0, "S7B no forced candidate");
+            var standout = new DiscipleData { id = "s7b_standout", name = "優秀記名", rank = "B", cap = "A", title = "記名弟子" };
+            state.Disciples.Add(standout);
+            Check(AssignmentSystem.ElevationCandidates(state).Select(d => d.Member.id).SequenceEqual(new[] { standout.id }),
+                "S7B only the standout registered disciple qualifies");
+            Check(SectUI.AssignmentMembers(state, false).Contains(standout.id) &&
+                !SectUI.AssignmentMembers(state, true).Contains(standout.id), "S7B available for work but hidden from town travel");
+            Check(AssignmentSystem.PromotionBlock(state, standout.id) == "貢獻不足", "S7B regular contribution requirement retained");
+            Check(AssignmentSystem.TryElevate(state, ordinary.id) == "此人目前不符合拔擢條件", "S7B ordinary disciple rejected");
+            Check(AssignmentSystem.TryElevate(state, standout.id) == null && AssignmentSystem.Grade(state, standout.id) == 1 &&
+                standout.title == "外門弟子" && SectUI.AssignmentMembers(state, true).Contains(standout.id) &&
+                AssignmentSystem.Contribution(state, standout.id) == 0, "S7B elevates only to outer rank and opens town travel");
+            Check(AssignmentSystem.TryElevate(state, standout.id) != null && AssignmentSystem.Grade(state, standout.id) == 1,
+                "S7B repeated elevation cannot jump ranks");
+
+            ordinary.rank = "B";
+            ordinary.cap = "A";
+            int neededBeds = state.Beds - AssignmentSystem.RankedCount(state);
+            for (int i = 0; i < neededBeds; i++) AddRanked(i, 2);
+            Check(AssignmentSystem.TryElevate(state, ordinary.id) == "外門以上床位已滿", "S7B elevation enforces beds");
+            int neededSeats = AssignmentSystem.SeatLimit(state, 1) - state.Disciples.Count(d => AssignmentSystem.Grade(state, d.id) == 1);
+            for (int i = 0; i < neededSeats; i++) AddRanked(neededBeds + i, 1);
+            Check(AssignmentSystem.TryElevate(state, ordinary.id) == "外門名額已滿" && AssignmentSystem.Grade(state, ordinary.id) == 0,
+                "S7B elevation enforces outer seats without changing applicant rank");
+
+            void AddRanked(int index, int rank)
+            {
+                var member = new DiscipleData { id = "s7b_ranked_" + index };
+                state.Disciples.Add(member);
+                AssignmentSystem.StartAsNovice(state, member.id);
+                state.Story.assignments.Single(r => r.id == member.id).rank = rank;
+            }
         }
 
         public static void Regressions()

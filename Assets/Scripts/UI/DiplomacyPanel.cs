@@ -271,10 +271,11 @@ namespace Wuxia
                 known ? Diplomacy.AttitudeColor(attitude) : MapUi.Ink, TextAnchor.MiddleLeft, "Numbers");
             if (known)
             {
+                Bar(detail, 136, 142, 494, 6, attitude);
                 var fame = FactionFame.Of(faction);
                 int total = state.FactionFameTotal(faction);
                 MapUi.Text(detail, $"總聲望 {total}　善 {fame.good}　惡 {fame.evil}　中立 {total - fame.good - fame.evil}　{GameState.Spectrum(fame.good, fame.evil)}",
-                    136, 141, 494, 25, 18, MapUi.Ink);
+                    136, 148, 494, 23, 18, MapUi.Ink);
             }
 
             int strength = Diplomacy.Strength(faction), prestige = state.Prestige;

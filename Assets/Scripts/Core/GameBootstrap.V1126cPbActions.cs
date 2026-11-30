@@ -60,7 +60,7 @@ namespace Wuxia
             state.ActionYield(action, quality, commit);
 
         /// <summary>v1129 X: expected per-旬 yield with one decimal (the carry makes the long-run average exact).</summary>
-        private static string ExpectedChanges(ActionData action, float quality)
+        private string ExpectedChanges(ActionData action, float quality)
         {
             var parts = new List<string>();
             void Add(string label, int value)
@@ -70,7 +70,10 @@ namespace Wuxia
                 parts.Add($"{label} {(v >= 0 ? "+" : "")}{v:0.#}");
             }
             var e = action.effect ?? new Yield();
-            Add("銀兩", e.silver); Add("糧食", e.food); Add("材料", e.materials); Add("聲望", e.reputation);
+            Add("銀兩", e.silver); Add("糧食", e.food); Add("材料", e.materials);
+            int fame = state.ReputationEffect(AssignedYield(action, quality).reputation);
+            if (e.reputation != 0)
+                parts.Add($"本旬{(action.id == "medicine" ? "善名" : "中立名氣")} {fame:+0;-0;0}");
             return parts.Count == 0 ? "" : "每旬約 " + string.Join("、", parts);
         }
 

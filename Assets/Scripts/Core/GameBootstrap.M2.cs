@@ -125,10 +125,11 @@ namespace Wuxia
                     if (controls != null) controls.enabled = true;
                     if (won)
                     {
+                        int fameBefore = state.Reputation;
                         state.Apply(new Yield { silver = 18, reputation = 2 });
                         ui.Refresh(state);
                         ShowCommands();
-                        ui.Message("山門演武凱旋！獲得 銀兩 +18、聲望 +2、先輩積分 +10。");
+                        ui.Message($"山門演武凱旋！獲得 銀兩 +18、中立名氣 +{state.Reputation - fameBefore}、先輩積分 +10。");
                     }
                     else
                     {

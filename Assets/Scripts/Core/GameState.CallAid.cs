@@ -14,12 +14,13 @@ namespace Wuxia
         private const int AidFameLead = 25;
 
         internal int FactionFameTotal(MapFaction faction) =>
-            Mathf.Max(0, FactionFame.Of(faction).Total - ValueOf(Story.aidRefusalPenalties, faction.id));
+            Mathf.Max(0, FactionFame.Of(faction).Total - ValueOf(Story.aidRefusalPenalties ?? Array.Empty<StoryValue>(), faction.id));
 
         private MapFaction AidFaction(SectRaid raid)
         {
             if (raid == null) return null;
-            return WorldMapData.Load().Factions
+            SeedFactionWorld();
+            return FactionMap.Factions
                 .Where(f => f.id != raid.faction && !f.Court && IsFactionKnown(f.id) &&
                     !HasTie(f.id, Diplomacy.Merged) && !InLeague(f.id) && Active(Realm(f.id)) &&
                     AidExpert(f).name != null)

@@ -4,6 +4,11 @@ namespace Wuxia
 {
     public enum ReputationKind { Good, Evil, Neutral }
 
+    public sealed partial class StoryProgress
+    {
+        public float xunCarryGoodFame;
+    }
+
     public sealed partial class GameState
     {
         public int GoodFame { get; private set; }

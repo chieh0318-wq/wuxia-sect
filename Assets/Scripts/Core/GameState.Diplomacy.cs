@@ -495,9 +495,13 @@ namespace Wuxia
                         SetTie(faction, Diplomacy.Bit(effect.@ref), value > 0);
                         parts.Add(value > 0 ? "結成" + Diplomacy.TieNames(Diplomacy.Bit(effect.@ref)) : "解除" + Diplomacy.TieNames(Diplomacy.Bit(effect.@ref)));
                         break;
+                    case "reputation":
+                        int fameBefore = Reputation;
+                        ApplyEffects(new[] { effect });
+                        parts.Add($"聲望 {Reputation - fameBefore:+0;-0;0}");
+                        break;
                     default:
                         ApplyEffects(new[] { effect });
-                        if (effect.key == "reputation") parts.Add($"聲望 {value:+0;-0}");
                         break;
                 }
             }

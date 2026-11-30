@@ -211,6 +211,10 @@ namespace Wuxia
                     state.Protagonist = hero;
                 }
                 state.Story = snapshot.story ?? new StoryProgress();
+                // JsonUtility can materialize absent inline objects with empty faction ids.
+                if (string.IsNullOrEmpty(state.Story.sectRaid?.faction)) state.Story.sectRaid = null;
+                if (state.Story.factionCampaign is { } campaign && string.IsNullOrEmpty(campaign.envoy?.faction))
+                    campaign.envoy = null;
                 state.Story.fieldDispatches ??= Array.Empty<FieldDispatch>();
                 state.Story.manualTraining ??= Array.Empty<ManualPractice>();
                 state.Story.knownFactions ??= Array.Empty<string>();

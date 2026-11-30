@@ -50,7 +50,7 @@ namespace Wuxia
             int goodwill = Mathf.Max(0, GoodFame - EvilFame);
             if (FactionFame.Of(faction).Orthodox && action.id is "trade" or "pact" or "alliance")
                 return Mathf.Min(.2f, goodwill * .004f);
-            if (action.id == "intimidate" || ((faction.Outlaw || Diplomacy.Group(faction) == "merchant"
+            if (action.id == "intimidate" || ((faction.Outlaw || faction.type == "merchant"
                 || faction.id == "nongchao") && action.id is "vassal" or "merge" or "trade"))
                 return Mathf.Min(.18f, EvilFame * .004f);
             return 0;

@@ -205,11 +205,13 @@ namespace Wuxia
             Story.materials = System.Math.Max(0, Story.materials - cost.materials);
         }
 
-        public void Apply(Yield effect)
+        public void Apply(Yield effect) => Apply(effect, ReputationKind.Neutral);
+
+        internal void Apply(Yield effect, ReputationKind kind)
         {
             Silver += effect.silver;
             Food += effect.food;
-            GainReputation(effect.reputation, ReputationKind.Neutral);
+            GainReputation(effect.reputation, kind);
             Story.materials = System.Math.Max(0, Story.materials + effect.materials);
         }
 

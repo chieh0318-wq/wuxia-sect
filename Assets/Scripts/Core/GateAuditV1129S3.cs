@@ -70,6 +70,7 @@ namespace Wuxia
             guard.gateMorale = GateMorale.Ordinary;
             var raider = Unit("來犯武士");
             raider.speed = 100;
+            raider.personalArts = true;
             var counter = new BattleModel(new List<BattleCombatant> { guard },
                 new List<BattleCombatant> { raider }, catalog, 3, () => false, () => ("", 0, 0));
             Check(counter.DefenderMorale == 60, "玩家守山沿用同一套士氣");

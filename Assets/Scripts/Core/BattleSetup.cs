@@ -7,7 +7,7 @@ namespace Wuxia
 {
     internal sealed class BattleCombatant
     {
-        public string name, spriteId, portraitId, gender;
+        public string name, spriteId, portraitId, gender, memberId;
         public Texture2D standee;
         public bool isPlayer;
         public int level, hp, maxHp, qi, maxQi, attack, speed;
@@ -152,8 +152,8 @@ namespace Wuxia
                 for (int i = 0; i < players.Count; i++)
                 {
                     var unit = players[i];
-                    unit.gateRank = ids.Contains(GameState.HeroId) && unit.name == state.Protagonist.name
-                        ? 2 : i == 0 ? 1 : 0;
+                    unit.gateRank = unit.memberId == GameState.HeroId ? 2
+                        : i == 0 || AssignmentSystem.Grade(state, unit.memberId) == AssignmentSystem.Ladder.Length - 1 ? 1 : 0;
                     unit.outerDefense += req.defenseBonus;
                     unit.innerDefense += req.defenseBonus;
                 }
@@ -300,11 +300,10 @@ namespace Wuxia
                 enemies.AddRange(req.foeGuests.Select((h, k) => Build(h, k, false)));
             if (req.allyGuests is not { Length: > 0 }) return;
             var guests = req.allyGuests.Select((h, k) => Build(h, k, true)).ToList();
-            bool guestsFirst = players.Count + guests.Count >= 2 * enemies.Count;
+            bool guestsFirst = !req.defendingGate && players.Count + guests.Count >= 2 * enemies.Count;
             var own = players.ToList();
             players.Clear();
-            if (req.defendingGate) players.AddRange(own.Take(BattleModel.MaxActivePerSide).Concat(guests).Concat(own.Skip(BattleModel.MaxActivePerSide)));
-            else if (guestsFirst) players.AddRange(guests.Concat(own));
+            if (guestsFirst) players.AddRange(guests.Concat(own));
             else players.AddRange(own.Take(BattleModel.MaxActivePerSide).Concat(guests).Concat(own.Skip(BattleModel.MaxActivePerSide)));
         }
         /// <summary>v1124 C17: a bout between fellow disciples — both sides use their own derived stats and arts.</summary>
@@ -343,6 +342,7 @@ namespace Wuxia
             return state.ApplyBattleTalents(GameState.HeroId, new BattleCombatant
             {
                 // v1124 B10/A5: the battle HUD names the protagonist, never 「三師兄／三師姐」.
+                memberId = GameState.HeroId,
                 name = !string.IsNullOrWhiteSpace(state.Protagonist.name) ? state.Protagonist.name
                     : state.Protagonist.title,
                 standee = CharacterFactory.HeroOriginStandee(state.Protagonist.gender,
@@ -382,6 +382,7 @@ namespace Wuxia
             float loyalty = GameState.LoyaltyFactor(d.loyalty);
             return state.ApplyBattleTalents(d.id, new BattleCombatant
             {
+                memberId = d.id,
                 name = d.name,
                 spriteId = null,
                 portraitId = PortraitService.IdOrDefault(d.portrait, d.id),

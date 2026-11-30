@@ -104,6 +104,7 @@ namespace Wuxia
             if (Food < SparFoodCost || !TrySpendAp(SparApCost, "sparring")) return false;
             Pay(new Cost { food = SparFoodCost });
             if (ids != null) AssignmentSystem.Commit(this, ids);
+            if (ids != null) RecordTalentActivity(ids, "spar"); // v1129 T: 演武 歷練
             return true;
         }
 

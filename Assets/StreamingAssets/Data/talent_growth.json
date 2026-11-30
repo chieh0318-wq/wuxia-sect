@@ -220,20 +220,20 @@
   "cleanseNegative": [
     {
       "flawId": "jiushang",
-      "attrKey": "con", "minAttr": 13, "activity": "combat", "minCount": 4,
-      "hint": "根骨達 13 且調養／修練滿 4 次",
+      "attrKey": "con", "minAttr": 13, "activity": "combat", "minCount": 24,
+      "hint": "根骨達 13 且調養／修練滿 24 次",
       "quote": "長年調息養傷、強健筋骨，昔日舊傷暗疾終得痊癒！"
     },
     {
       "flawId": "dunwu",
-      "skillId": "any_combat", "minRank": "A",
-      "hint": "任一戰鬥武學修至 A 階",
+      "skillId": "any_combat", "minRank": "A+",
+      "hint": "任一戰鬥武學修至 A+ 階（創角最高 A，須入門後苦練）",
       "quote": "勤能補拙、水滴石穿，多年苦練終破駑鈍之障！"
     },
     {
       "flawId": "kouzhuo",
-      "attrKey": "cha", "minAttr": 13, "activity": "diplomacy", "minCount": 3,
-      "hint": "魅力達 13 或外交歷練滿 3 次",
+      "attrKey": "cha", "minAttr": 13, "activity": "diplomacy", "minCount": 8,
+      "hint": "魅力達 13 且外交／說項歷練滿 8 次",
       "quote": "歷經諸多江湖折衝，如今言談舉止已從容有度！"
     },
     {

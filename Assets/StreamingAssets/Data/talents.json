@@ -126,8 +126,8 @@
     {
       "id": "travel_light",
       "name": "過澗無塵",
-      "desc": "外派腳程＋0.5 格／月",
-      "summary": "外派腳程＋0.5 格／月",
+      "desc": "外派腳程＋0.5 格／旬",
+      "summary": "外派腳程＋0.5 格／旬",
       "category": "martial",
       "rarity": "rare",
       "cost": 4,
@@ -900,7 +900,7 @@
       "name": "聞雞起舞",
       "rarity": "rare",
       "cost": 5,
-      "desc": "雞鳴即起，夜半方歇。旁人一月辦三件事，你辦得了四件。",
+      "desc": "雞鳴即起，夜半方歇。旁人一旬辦四件事，你辦得了五件。",
       "effects": [
         {
           "key": "apMax",

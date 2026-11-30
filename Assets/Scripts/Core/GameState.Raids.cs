@@ -63,6 +63,7 @@ namespace Wuxia
             string block = RaidBlock(order);
             if (block != null) return block;
             if (!AssignmentSystem.Commit(this, party)) return "所選人手無法出勤。";
+            RecordTalentActivity(party, "raid"); // v1129 T
             var raid = Story.sectRaid;
             if (order == RaidOrder.Bribe) Silver -= 20;
             if (UnityEngine.Random.value > RaidChance(order, party[0])) return "此行失手，未能取得成果。";

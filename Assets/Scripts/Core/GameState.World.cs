@@ -26,6 +26,7 @@ namespace Wuxia
             if (members.Length == 0 || members.Any(id => AssignmentSystem.Block(this, id) != null) ||
                 !TrySpendAp(ap, "travel:" + destination)) return false;
             AssignmentSystem.Commit(this, members);
+            RecordTalentActivity(members, "march"); // v1129 T: 外派／行旅 歷練
             travellingMembers = members;
             Story.arrivedMapParty = members;
             return true;

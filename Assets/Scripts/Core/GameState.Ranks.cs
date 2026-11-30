@@ -132,7 +132,8 @@ namespace Wuxia
             // v1126b 決定 1: training speed comes from 悟性 only (武力 no longer adds its own share).
             if (hero)
                 experience *= StudyMultiplier(line.id);
-            if (TalentValue(worker, "growth", 1) > 0) experience *= Year <= 3 ? .9f : 1.3f;
+            // v1129 T: the protagonist's 大器晚成 now lives in StudyMultiplier (every martial gain: 研讀、操練、切磋、實戰、閉關).
+            if (!hero) experience *= GrowthFactor(worker);
             string major = hero ? Protagonist.major : RankSystem.BestCombat(lines)?.id;
             if (line.id == major) experience *= 1.2f;
             if (art != null) experience *= 1 + TalentValue(worker, "read", 43) / 100f;
@@ -145,8 +146,11 @@ namespace Wuxia
             var study = Protagonist.study ?? Array.Empty<StoryValue>();
             int pct = ValueOf(study, lineId) + (RankSystem.IsCombat(lineId) ? ValueOf(study, "all") : 0)
                 + (lineId == Protagonist.major ? ValueOf(study, "martial") : 0);
-            return Mathf.Max(.25f, 1 + pct / 100f);
+            return Mathf.Max(.25f, 1 + pct / 100f) * (RankSystem.IsCombat(lineId) ? GrowthFactor(HeroId) : 1f);
         }
+
+        /// <summary>大器晚成（growth）: 修練 ×0.9 in years 1–3, ×1.3 from year 4 (as the talent says).</summary>
+        internal float GrowthFactor(string worker) => TalentValue(worker, "growth", 1) > 0 ? (Year <= 3 ? .9f : 1.3f) : 1f;
 
         /// <summary>Study keys: "all" every combat line (ref ""), "martial" the 主修, otherwise a line id.</summary>
         private static string StudyKey(string id) => string.IsNullOrEmpty(id) ? "all" : id;

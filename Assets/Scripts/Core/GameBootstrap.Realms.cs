@@ -246,6 +246,7 @@ namespace Wuxia
                 ui.ChooseAssignment(state, "秘境探尋", "secret_realm", 3, party =>
                 {
                     if (!AssignmentSystem.Commit(state, party)) return;
+                    state.RecordTalentActivity(party, "secret_realm"); // v1129 T
                     expeditionParty = party;
                     foreach (string id in party) AssignmentSystem.Credit(state, id, 1);
                     StartSecretRealm(source);
@@ -385,6 +386,7 @@ namespace Wuxia
             if (party.Any(id => AssignmentSystem.Block(state, id) != null) ||
                 !state.TrySpendAp(1, "treasure:" + site.id)) return;
             AssignmentSystem.Commit(state, party);
+            state.RecordTalentActivity(party, "secret_realm"); // v1129 T
             BeginTreasureScene(site, party);
         }
 

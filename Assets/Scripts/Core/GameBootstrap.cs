@@ -633,6 +633,7 @@ namespace Wuxia
             var prediction = AssignmentSystem.Predict(state, action.id, worker);
             var output = AssignedYield(action, prediction.Quality, commit: true);
             AssignmentSystem.Commit(state, party);
+            state.RecordTalentActivity(party, action.id); // v1129 T: 經商、耕作、修習、施藥… count as 歷練 for talent growth
             state.Pay(action.cost);
             foreach (string id in party) AssignmentSystem.Credit(state, id, 1);
             if (action.id is "explore" or "secret_realm") expeditionParty = party;

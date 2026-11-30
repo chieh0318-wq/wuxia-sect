@@ -11,6 +11,17 @@ namespace Wuxia
             (M2Data.Load<TalentCatalog>("talents").talents ?? Array.Empty<CreationOption>())
             .Where(option => option != null).ToDictionary(option => option.id);
 
+        internal static CreationOption Option(string id) =>
+            !string.IsNullOrEmpty(id) && Options.TryGetValue(id, out var option) ? option : null;
+
+        /// <summary>v1129 T: may <paramref name="id"/> join <paramref name="owned"/> (exclusive groups, one legendary)?</summary>
+        internal static bool Compatible(string id, IEnumerable<string> owned)
+        {
+            var option = Option(id);
+            return option == null || Compatible(option, (owned ?? Array.Empty<string>()).Where(other => other != id)
+                .Select(Option).Where(other => other != null));
+        }
+
         internal static bool Compatible(CreationOption option, IEnumerable<CreationOption> selected) =>
             !selected.Any(previous =>
                 (option.rarity == "legendary" && previous.rarity == "legendary") ||

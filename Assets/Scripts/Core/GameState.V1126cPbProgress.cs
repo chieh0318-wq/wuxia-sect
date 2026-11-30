@@ -63,7 +63,12 @@ namespace Wuxia
             int target = record.initialCap + Mathf.Min(balance.capMaxAboveStart,
                 record.tasks / Mathf.Max(1, balance.capGainPerTasks));
             RankSystem.Shift(line, Mathf.Max(0, target - RankSystem.Index(line.cap)), true);
-            record.xp = Mathf.Min(record.xp + balance.xpPerTask,
+            // v1129 T: the protagonist's 修習速度 talents on a life skill (家傳醫術、好為人師、陶朱遺風、藥王門徒…) speed its 熟練;
+            // they used to touch combat lines only. Fractions round stochastically so +20% of 4 averages 4.8.
+            float gain = balance.xpPerTask * (id == HeroId ? StudyMultiplier(skill) : 1f);
+            int whole = Mathf.FloorToInt(gain);
+            if (UnityEngine.Random.value < gain - whole) whole++;
+            record.xp = Mathf.Min(record.xp + whole,
                 (RankSystem.Index(line.cap) - RankSystem.Index(line.rank)) * LifeProgressMax + LifeProgressMax);
             while (CanAdvance(line) && record.xp >= LifeProgressMax)
             {

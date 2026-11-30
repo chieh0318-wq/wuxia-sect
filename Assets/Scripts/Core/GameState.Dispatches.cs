@@ -43,13 +43,19 @@ namespace Wuxia
                 speed = party.Average(MarchSpeedOf)
             };
             Story.fieldDispatches = Story.fieldDispatches.Append(mission).ToArray();
-            return $"已派隊前往{site.name}，預計 {TravelMonths(mission.distance, mission.speed)} 個月抵達。";
+            RecordTalentActivity(party, "march"); // v1129 T
+            return $"已派隊前往{site.name}，預計 {TravelXun(mission.distance, mission.speed)} 旬抵達。";
         }
 
-        private static int TravelMonths(float distance, float speed) => Mathf.CeilToInt(distance / speed);
-        internal int DispatchReturnMonth(FieldDispatch mission) => MonthStamp + TravelMonths(
-            mission.returning ? mission.traveled : mission.distance, mission.speed) +
-            (mission.returning ? 0 : TravelMonths(mission.distance - mission.traveled, mission.speed));
+        // v1129 T: dispatches move every 旬 (AdvanceDispatches runs each EndMonth), so speed is 格／旬 and the
+        // estimate counts 旬; the return date converts 旬 to the calendar month (it used to add 旬 as months).
+        private static int TravelXun(float distance, float speed) => Mathf.CeilToInt(distance / speed);
+        internal int DispatchReturnMonth(FieldDispatch mission)
+        {
+            int xun = TravelXun(mission.returning ? mission.traveled : mission.distance, mission.speed) +
+                (mission.returning ? 0 : TravelXun(mission.distance - mission.traveled, mission.speed));
+            return MonthStamp + (XunIndex + xun) / 3;
+        }
 
         internal void RecallDispatch(FieldDispatch mission)
         {

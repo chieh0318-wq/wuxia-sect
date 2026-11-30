@@ -56,12 +56,12 @@ namespace Wuxia
         }
 
         private static PickerRow PickerMember(GameState state, string id, string action, string prefix,
-            string blocked, float? chance, Action toggle)
+            string blocked, float? chance, Action toggle, int apCost = 0)
         {
             var (skill, attribute) = AssignmentSystem.Relevance(action);
             var prediction = AssignmentSystem.Predict(state, action, id);
             var rank = AssignmentSystem.RankOf(state, id);
-            int remaining = AssignmentSystem.Remaining(state, id, action);
+            int remaining = AssignmentSystem.Remaining(state, id, action, apCost);
             bool spar = action == "sparring";
             bool campaign = action == "campaign";
             bool showCombatRank = campaign || action == "secret_realm";
@@ -100,7 +100,7 @@ namespace Wuxia
                     quality, matchedText },
                 keys = new IComparable[] { state.SparName(id), AssignmentSystem.Grade(state, id), remaining,
                     grade, spar ? state.SparPower(id) : attr, success, spar ? line?.progress ?? -1 :
-                        campaign ? SectCampaign.CommandCapacity(state, id) : action == "build_plot" ? buildQuality : prediction.Quality, talentBonus },
+                        campaign ? state.SparPower(id) : action == "build_plot" ? buildQuality : prediction.Quality, talentBonus },
                 selected = prefix.Length > 0,
                 toggle = blocked == null ? toggle : null,
                 qualityTip = qualityTip,
@@ -128,24 +128,7 @@ namespace Wuxia
 
         private static string BuildQualityTip(GameState state, string id, string action, string matchedText)
         {
-            if (action == "campaign")
-            {
-                var rank = AssignmentSystem.RankOf(state, id);
-                int wit = AssignmentSystem.Attribute(state, id, "wit");
-                int cha = AssignmentSystem.Attribute(state, id, "cha");
-                int cmd = (wit + cha) / 2;
-                int cap = SectCampaign.CommandCapacity(state, id);
-                return string.Join("\n", new[]
-                {
-                    "【統領兵力構成】",
-                    $"基礎（身分 {rank.Name}）：{rank.Troops} 兵",
-                    "相關技能階位：無（領兵不計技藝）",
-                    $"相關屬性（統率 (悟性 {wit}＋魅力 {cha})÷2 = {cmd}）：×{60 + 4 * cmd}%",
-                    "天賦加成：無",
-                    "其他：無",
-                    $"= 總品質：{cap} 兵"
-                });
-            }
+            if (action == "campaign") return $"個人戰力　{state.SparPower(id):0}";
             if (action == "sparring")
             {
                 var line = state.CurrentStudyLine(id);

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Wuxia
 {
@@ -17,7 +18,7 @@ namespace Wuxia
             foreach (var rank in AssignmentSystem.Ladder)
                 CreationChoice(rank.Name, $"累積貢獻 {rank.Contribution}　能力 +{rank.Ability}", null, null);
             CreationChoice(AssignmentSystem.Head.Name, "每人每旬行動與建設各 1 次，兼程者各 2 次。", null, null);
-            foreach (var member in state.Disciples)
+            foreach (var member in state.Disciples.OrderByDescending(d => AssignmentSystem.Contribution(state, d.id)))
             {
                 string id = member.id;
                 var rank = AssignmentSystem.RankOf(state, id);

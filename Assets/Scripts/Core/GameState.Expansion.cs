@@ -40,13 +40,13 @@ namespace Wuxia
 
         internal bool ExpandSect(string worker)
         {
-            if (ExpansionBlock() != null || AssignmentSystem.Block(this, worker, "build") != null ||
+            if (ExpansionBlock() != null || AssignmentSystem.Block(this, worker, "build", 1) != null ||
                 !TrySpendAp(1, "expand")) return false;
             var next = Scales[SectScale + 1];
             int silver = Mathf.CeilToInt(next.silver / Mathf.Max(1, AssignmentSystem.Predict(this, "build", worker).Quality));
             Pay(new Cost { silver = silver, materials = next.materials });
             Story.sectScale++;
-            AssignmentSystem.Commit(this, new[] { worker }, "build");
+            AssignmentSystem.Commit(this, new[] { worker }, "build", 1);
             AssignmentSystem.Credit(this, worker, 3);
             return true;
         }

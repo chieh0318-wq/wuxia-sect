@@ -111,7 +111,7 @@ namespace Wuxia
 
         internal string BuildHall(HallData hall, string worker = HeroId)
         {
-            if (AssignmentSystem.Block(this, worker, "build") is string unavailable) return unavailable;
+            if (AssignmentSystem.Block(this, worker, "build", hall.ap) is string unavailable) return unavailable;
             string block = HallBuildBlock(hall);
             if (block != null) return block;
             var cost = HallCost(hall);
@@ -119,7 +119,7 @@ namespace Wuxia
             cost = new Cost { silver = Mathf.CeilToInt(cost.silver / Mathf.Max(1, quality)), food = cost.food };
             if (!TrySpendAp(hall.ap, "hall:" + hall.id)) return "行動力不足";
             Pay(cost);
-            AssignmentSystem.Commit(this, new[] { worker }, "build");
+            AssignmentSystem.Commit(this, new[] { worker }, "build", hall.ap);
             AssignmentSystem.Credit(this, worker, 2);
             int level = HallLevel(hall.id) + 1;
             SetValue(ref Story.flags, "hall_" + hall.id, level, false);

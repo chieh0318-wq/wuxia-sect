@@ -120,7 +120,7 @@ namespace Wuxia
 
         internal bool UpgradeBuilding(string id, string worker = HeroId)
         {
-            if (!IsUpgradeableBuilding(id) || AssignmentSystem.Block(this, worker, "build") != null) return false;
+            if (!IsUpgradeableBuilding(id) || AssignmentSystem.Block(this, worker, "build", 1) != null) return false;
             int level = BuildingLevel(id);
             if (level is <= 0 or >= 3) return false;
             float quality = AssignmentSystem.Predict(this, "build", worker).Quality;
@@ -133,7 +133,7 @@ namespace Wuxia
             if (!CanPay(cost) || !TrySpendAp(1, "upgrade_" + id)) return false;
             Pay(cost);
             SetValue(ref Story.buildingLevels, id, level + 1, false);
-            AssignmentSystem.Commit(this, new[] { worker }, "build");
+            AssignmentSystem.Commit(this, new[] { worker }, "build", 1);
             AssignmentSystem.Credit(this, worker, 2);
             return true;
         }

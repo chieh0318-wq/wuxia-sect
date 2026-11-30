@@ -452,7 +452,7 @@ namespace Wuxia
                     FillCandidates();
                 }));
             ui.ShowCreation(activeMethod.name,
-                new[] { $"銀兩 {state.Silver}　已收徒 {accepted}／{Recruitment.maxAcceptPerVisit}　點姓名可查候選人詳情。" }, buttons, null);
+                new[] { $"銀兩 {state.Silver}　已收徒 {accepted}／{Recruitment.maxAcceptPerVisit}　新收雜役不限床位。點姓名可查候選人詳情。" }, buttons, null);
             ui.RecruitPicker(candidates, recruitSort, RecruitPrice, RecruitRestriction, ShowCandidates, ReviewCandidate);
         }
 
@@ -478,7 +478,7 @@ namespace Wuxia
                 return;
             state.Pay(cost, silver);
             state.Apply(recruitmentAction.effect);
-            candidate.title ??= "入門弟子";
+            candidate.title ??= "雜役";
             candidate.trait ??= candidate.personality;
             state.Disciples.Add(candidate);
             AssignmentSystem.StartAsNovice(state, candidate.id);

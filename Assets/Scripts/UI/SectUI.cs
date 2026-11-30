@@ -697,7 +697,7 @@ namespace Wuxia
             var affairs = MapUi.Docket(page, "門務", 30, 194, 470, 572);
             MapUi.Text(affairs, "門務簿", 24, 14, 250, 56, 30, MapUi.Red);
             MapUi.Text(affairs, "點建築開啟功能", 230, 22, 216, 44, 18, MapUi.Ink, TextAnchor.MiddleRight);
-            MapUi.Text(affairs, $"床位 {state.Beds}　弟子 {state.Disciples.Count}　聲望 {state.Reputation}",
+            MapUi.Text(affairs, $"外門以上床位 {AssignmentSystem.RankedCount(state)}／{state.Beds}　聲望 {state.Reputation}",
                 24, 72, 422, 40, 21, MapUi.Ink);
             var works = LedgerScroll(affairs, 22, 120, 426, 432);
             int workY = 0;

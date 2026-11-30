@@ -34,7 +34,7 @@ namespace Wuxia
                         ShowCommands();
                         ui.Message($"山門已擴為【{GameState.Scales[state.SectScale].name}】：新開 {state.UnlockedLots - lotsBefore} 塊地、" +
                             $"{state.LandCapacity - landBefore} 格（用地 {state.LandUsed}／{state.LandCapacity}）。");
-                    }, ShowSectExpansion)) : null, picked: i == scale);
+                    }, ShowSectExpansion, apCost: 1)) : null, picked: i == scale);
             }
             ui.TrackPanelBack(Back);
         }

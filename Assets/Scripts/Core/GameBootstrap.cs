@@ -83,6 +83,9 @@ namespace Wuxia
             else if (Application.isBatchMode && Array.IndexOf(args, "-wuxiaSandboxCapture") is int sandboxCapture &&
                 sandboxCapture >= 0 && sandboxCapture + 1 < args.Length)
                 StartCoroutine(CaptureSandbox(args[sandboxCapture + 1]));
+            else if (Application.isBatchMode && Array.IndexOf(args, "-wuxiaS7Capture") is int s7Capture &&
+                s7Capture >= 0 && s7Capture + 1 < args.Length)
+                StartCoroutine(CaptureS7(args[s7Capture + 1]));
             else if (diplomacyCapture >= 0 && diplomacyCapture + 1 < args.Length)
                 StartCoroutine(CaptureDiplomacy(args[diplomacyCapture + 1]));
             // Smoke tests: "-wuxiaQuitAfter 20" exits cleanly after N seconds so no process has to be killed.
@@ -595,7 +598,7 @@ namespace Wuxia
                         ui.Refresh(state);
                         ShowCommands();
                         ShowBuilding(building, capturedSlotForDemolish);
-                    });
+                    }, apCost: 1);
                 } : null));
             }
             AddDemolishOption();
@@ -632,7 +635,7 @@ namespace Wuxia
             }
             bool expedition = action.id is "explore" or "secret_realm";
             ui.ChooseAssignment(state, action.name, action.id, expedition ? 3 : 1,
-                party => ExecuteAssignedAction(action, party), preview: id => AssignedPreview(action, id));
+                party => ExecuteAssignedAction(action, party), preview: id => AssignedPreview(action, id), apCost: action.apCost);
         }
 
         private void ExecuteAssignedAction(ActionData action, string[] party, string manual = null, bool personalPractice = false)
@@ -788,7 +791,8 @@ namespace Wuxia
 
             if (capturing) { CompleteConstruction(index, GameState.HeroId); return; }
             SectUI.ActiveBuildChoice = buildChoice;
-            ui.ChooseAssignment(state, $"興建{buildChoice.name}", "build_plot", 1, party => CompleteConstruction(index, party[0]));
+            ui.ChooseAssignment(state, $"興建{buildChoice.name}", "build_plot", 1, party => CompleteConstruction(index, party[0]),
+                apCost: buildAction.apCost);
         }
 
         private void CompleteConstruction(int index, string worker)
@@ -1004,7 +1008,7 @@ namespace Wuxia
 
         private string HousingInfo()
         {
-            return $"床位 {state.Beds}　弟子 {state.Disciples.Count}";
+            return $"外門以上床位 {AssignmentSystem.RankedCount(state)}／{state.Beds}";
         }
 
         private string BuildingWorldLabel(int index, BuildingData building)
@@ -1205,12 +1209,14 @@ namespace Wuxia
             ui.ChooseAssignment(state, $"奇襲「{res.name}」（削弱敵派實力）", "combat", 4, party =>
             {
                 if (party == null || party.Length == 0) return;
-                if (!state.TrySpendAp(1, "raid_resource")) return;
+                if (state.ActionPoints < 1 || !AssignmentSystem.Commit(state, party, "combat") ||
+                    !state.TrySpendAp(1, "raid_resource")) return;
                 var parentFac = state.ResourceHolderFaction(res); // v1129 S2ECON: whoever holds the point now
                 string foeName = parentFac != null ? $"{parentFac.Label}守衛" : "資源點守衛";
-                int baseStr = parentFac != null ? state.EffectiveFactionStrength(parentFac) : 65;
                 var request = BattleRequest.MapAssault(foeName, $"{res.name}守將", parentFac?.PortraitId ?? "",
-                    Mathf.Clamp(baseStr * 2, 100, 320), 0.75f);
+                    0.75f);
+                if (parentFac != null)
+                    request.enemyPeople = state.FactionCombatRoster(parentFac).Skip(1).Take(request.enemyCount).ToArray();
                 request.ground = BattleGround.Road;
                 request.expeditionParty = party;
                 request.onComplete = won =>

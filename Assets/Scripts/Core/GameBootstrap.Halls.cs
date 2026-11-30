@@ -61,7 +61,7 @@ namespace Wuxia
         }
 
         private void BuildHall(HallData hall) =>
-            ui.ChooseAssignment(state, hall.name, "build", 1, party => BuildHall(hall, party[0]), ShowHalls);
+            ui.ChooseAssignment(state, hall.name, "build", 1, party => BuildHall(hall, party[0]), ShowHalls, apCost: hall.ap);
 
         private void BuildHall(HallData hall, string worker)
         {

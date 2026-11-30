@@ -119,15 +119,20 @@ namespace Wuxia
             }
             foreach (var profile in Economy.keqing ?? Array.Empty<KeqingProfile>())
                 if (profile != null) FactionFighter(null, "客卿・" + profile.name, profile.portrait, profile.gender, profile.rank, profile.line);
-            foreach (var realm in SecretRealms.All)
-                if (realm.boss != null) SandboxEncounterRoster(RealmContent.Battle(realm.boss, BattleGround.MountainGate));
             foreach (var road in RealmContent.Data.roadEvents)
                 foreach (var choice in road.choices)
                     if (choice?.battle != null) SandboxEncounterRoster(RealmContent.Battle(choice.battle, BattleGround.Road));
-            foreach (var site in RealmContent.Data.treasures)
-                if (site.Guarded) SandboxEncounterRoster(RealmContent.Battle(site.guardian));
+            foreach (var request in SandboxRealms()) SandboxEncounterRoster(request);
             sandboxWorldSeeded = true;
         }
+
+        private static IEnumerable<BattleRequest> SandboxRealms() =>
+            SecretRealms.All.Where(realm => realm.boss != null)
+                .Select(realm => RealmContent.Battle(realm.boss, BattleGround.MountainGate))
+                .Concat(RealmContent.Data.treasures.Where(site => site.Guarded).Select(site => RealmContent.Battle(site.guardian)));
+
+        internal Dictionary<string, string> SandboxRealmRanks() =>
+            SandboxRealms().SelectMany(SandboxEncounterRoster).Distinct().ToDictionary(person => person.id, FighterRank);
 
         internal Dictionary<string, string> SandboxRanks()
         {

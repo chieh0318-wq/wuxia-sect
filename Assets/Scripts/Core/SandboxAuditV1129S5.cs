@@ -43,11 +43,16 @@ namespace Wuxia
             Require(BattleSetup.EnemyRoster(state, assault, catalog).Any(e => e.gateRank == 1), "assault includes named elder");
 
             var before = state.SandboxRanks();
+            var realmBefore = state.SandboxRealmRanks();
             for (int xun = 0; xun < 108; xun++) state.EndMonth();
             var after = state.SandboxRanks();
             var promoted = before.Keys.Where(id => RankSystem.Index(after[id]) > RankSystem.Index(before[id])).ToArray();
-            Require(promoted.Any(id => id.StartsWith("faction:")) && promoted.Any(id => id.StartsWith("encounter:")),
-                "faction and realm fighters advance");
+            var realmAfter = state.SandboxRealmRanks();
+            Require(promoted.Any(id => id.StartsWith("faction:")) && realmBefore.Any(entry =>
+                RankSystem.Index(realmAfter[entry.Key]) > RankSystem.Index(entry.Value)), "faction and realm fighters advance");
+            var boss = state.SandboxEncounterRoster(realm)[0];
+            Require(state.FighterRank(boss) == realmAfter[boss.id], "realm roster uses advanced grade");
+            Debug.Log($"[S5] {boss.name} over three years: {realmBefore[boss.id]}→{realmAfter[boss.id]}.");
             Debug.Log($"[S5] Promoted in three years: {promoted.Length}/{before.Count}; "
                 + string.Join("、", promoted.Take(5).Select(id => $"{id} {before[id]}→{after[id]}")));
             string save = Path.Combine(Path.GetTempPath(), "wuxia-v1129-s5-audit-" + Guid.NewGuid() + ".json");

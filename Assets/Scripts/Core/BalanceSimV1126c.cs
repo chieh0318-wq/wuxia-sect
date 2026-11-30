@@ -254,6 +254,7 @@ namespace Wuxia
             start = s.StartNode;
             var samples = new List<Sample>();
             var initialFighters = s.SandboxRanks();
+            var realmFighters = s.SandboxRealmRanks();
             int recruits = 0;
             int silverBefore = s.Silver;
             partyNode = start; skipTurns = 0; carryDays = 0;
@@ -300,7 +301,7 @@ namespace Wuxia
                     .Select(r => (realm: r, faction: GameState.FindFaction(r.id)))
                     .Where(e => e.faction != null && !e.faction.Court && !e.faction.special).ToArray();
                 int yearEnd = (month + 1) % 12 == 0 ? (month + 1) / 12 : 0;
-                if (yearEnd > 0) ProbeRealm(s, initialFighters, yearEnd);
+                if (yearEnd > 0) ProbeRealm(s, initialFighters, realmFighters, yearEnd);
                 if (new[] { 1, 3, 5, 8, 10, 15 }.Contains(yearEnd))
                     current.realmSnapshots.Add($"第 {yearEnd} 年：" + string.Join("；", living.OrderByDescending(e => e.realm.holdings.Length)
                         .ThenByDescending(e => e.realm.troops).Take(6).Select(e =>
@@ -600,13 +601,14 @@ namespace Wuxia
             return false;
         }
 
-        private static void ProbeRealm(GameState state, Dictionary<string, string> initial, int year)
+        private static void ProbeRealm(GameState state, Dictionary<string, string> initial, Dictionary<string, string> realmInitial, int year)
         {
             var now = state.SandboxRanks();
             int Count(string prefix) => initial.Count(entry => entry.Key.StartsWith(prefix, StringComparison.Ordinal)
                 && RankSystem.Index(now[entry.Key]) > RankSystem.Index(entry.Value));
+            int realmPromotions = realmInitial.Count(entry => RankSystem.Index(now[entry.Key]) > RankSystem.Index(entry.Value));
             var bosses = SecretRealms.All.Where(r => r.boss != null).ToArray();
-            current.personalGrowth.Add($"第 {year} 年：勢力晉階 {Count("faction:")} 人、秘境晉階 {Count("encounter:")} 位");
+            current.personalGrowth.Add($"第 {year} 年：勢力晉階 {Count("faction:")} 人、秘境晉階 {realmPromotions} 位");
             var random = UnityEngine.Random.state;
             try
             {

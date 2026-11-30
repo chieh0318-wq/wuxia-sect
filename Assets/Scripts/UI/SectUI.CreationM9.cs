@@ -37,8 +37,8 @@ namespace Wuxia
             Anchor(female, Vector2.right, Vector2.one, new(-110, 4), new(0, -4));
         }
 
-        /// <summary>Custom sect name input + random button + quick-pick chips (exile founding &amp; in-game rename).</summary>
-        internal void CreationSectNameInput(string sectNameValue, Action<string> changed, Func<string> suggest, string[] quickPicks = null)
+        /// <summary>Custom sect name input + random button (exile founding &amp; in-game rename).</summary>
+        internal void CreationSectNameInput(string sectNameValue, Action<string> changed, Func<string> suggest)
         {
             var row = CreationRow("門派名稱", 54);
             var tag = Label(row, "暫定門號", 20, TextAnchor.MiddleLeft);
@@ -58,20 +58,6 @@ namespace Wuxia
             var rand = Button(row, "隨機門號", () => { input.text = suggest(); changed(input.text); });
             Anchor(rand, Vector2.right, Vector2.one, new(-150, 4), new(0, -4));
 
-            if (quickPicks is { Length: > 0 })
-            {
-                var chipRow = CreationRow("推薦門號", 40);
-                var hg = chipRow.gameObject.AddComponent<HorizontalLayoutGroup>();
-                hg.spacing = 8;
-                hg.childControlWidth = hg.childControlHeight = true;
-                hg.childForceExpandWidth = hg.childForceExpandHeight = true;
-                foreach (string pick in quickPicks)
-                {
-                    string captured = pick;
-                    var btn = Button(chipRow, captured, () => { input.text = captured; changed(captured); });
-                    StyleKoeiButton(btn, captured == sectNameValue);
-                }
-            }
         }
 
         /// <summary>
@@ -130,14 +116,12 @@ namespace Wuxia
         /// <summary>Scrollable 3-column talent pane docked below pinned SkillTiles (matches CreationArts height/UX).</summary>
         internal void CreationTalentScroll(CreationOption[] options, float scrollPos, Action<CreationOption> draw)
         {
-            // v1126 #2: the 主修 row sits above the skill tiles. v1126c PF: with the picks moved into the card's
-            // drop-down, the list takes whatever height the page has left below the rows above it (at least 316).
-            float used = 8;
-            foreach (Transform child in modalList)
-                if (child.gameObject.activeSelf && child.GetComponent<LayoutElement>() is { } above)
-                    used += above.preferredHeight + 9;
-            float room = ((RectTransform)modalList.parent).rect.height - used - 2;
-            var row = CreationRow("可選天賦捲軸", Mathf.Max(316, room));
+            // Measure the laid-out header rows and leave the footer outside the talent viewport.
+            Canvas.ForceUpdateCanvases();
+            var viewport = (RectTransform)modalList.parent;
+            var stack = modalList.GetComponent<VerticalLayoutGroup>();
+            float room = viewport.rect.height - LayoutUtility.GetPreferredHeight(modalList) - stack.spacing - 2;
+            var row = CreationRow("可選天賦捲軸", Mathf.Max(188, room));
             var pane = Panel("天賦列表框", row, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var content = ScrollList(pane, new(12, 12), new(-28, -12));
             var scroll = content.parent.GetComponent<ScrollRect>();
@@ -154,7 +138,7 @@ namespace Wuxia
                 const float cellH = 152f;
                 int rows = (options.Length + cols - 1) / cols;
                 var gridObj = Rect("天賦網格", content);
-                gridObj.gameObject.AddComponent<LayoutElement>().preferredHeight = rows * cellH + Math.Max(0, rows - 1) * gap;
+                var gridHeight = gridObj.gameObject.AddComponent<LayoutElement>();
                 var grid = gridObj.gameObject.AddComponent<GridLayoutGroup>();
                 float availW = creationListWidth - 44f;
                 grid.cellSize = new Vector2((availW - (cols - 1) * gap) / cols, cellH);
@@ -167,6 +151,8 @@ namespace Wuxia
                 creationGrid = gridObj;
                 foreach (var option in options)
                     draw(option);
+                // A card can grow to fit wrapped text. Account for every row at the final cell height.
+                gridHeight.preferredHeight = rows * grid.cellSize.y + (rows - 1) * gap;
                 creationGrid = null;
             }
 

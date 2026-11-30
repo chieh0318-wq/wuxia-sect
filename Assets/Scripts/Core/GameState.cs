@@ -100,17 +100,39 @@ namespace Wuxia
         internal static bool IsUpgradeableBuilding(string id) => id is "council" or "quarters" or "library" or "infirmary"
             or "teahouse" or "workshop" or "smithy" or "field" or "mine" or "logging" or "kitchen" or "hall";
 
-        internal Cost BuildingUpgradeCost(string id)
+        internal (int Ap, Cost Resources) BuildingUpgradeCost(string id, float quality = 1f)
         {
-            int level = System.Math.Max(1, BuildingLevel(id));
-            if (id == "council")
-                return new Cost { silver = BuildSilver(18 * level), materials = 8 * level };
-            return new Cost { silver = BuildSilver(14 * level), materials = 6 * level };
+            bool toLevelThree = BuildingLevel(id) == 2;
+            var (ap, silver, materials) = id switch
+            {
+                "council" => toLevelThree ? (3, 90, 28) : (2, 30, 10),
+                "field" or "logging" or "mine" or "workshop" => toLevelThree ? (1, 28, 12) : (1, 14, 6),
+                _ => toLevelThree ? (2, 48, 16) : (1, 18, 8)
+            };
+            return (ap, new Cost
+            {
+                silver = UnityEngine.Mathf.CeilToInt(BuildSilver(silver) / System.Math.Max(1f, quality)),
+                materials = materials
+            });
         }
+
+        internal bool SectRecordsOrganized =>
+            Story.flags.Any(flag => flag.id == "sect_records" && flag.value > 0);
+
+        internal ActionData WithCouncilCost(ActionData action) =>
+            action?.id == "council" && !SectRecordsOrganized
+                ? new ActionData
+                {
+                    id = action.id, name = action.name, type = action.type, effect = action.effect,
+                    summary = "整理門派紀錄（僅一次），每旬行動力上限 +1",
+                    apCost = 2, cost = new Cost { silver = 20, materials = 6 }
+                }
+                : action;
 
         internal static string BuildingUpgradeSummary(string id, int nextLevel) => id switch
         {
-            "council" => $"升為 {nextLevel} 級：每旬行動力上限 +1，並解鎖更高階段門派擴張條件",
+            "council" when nextLevel == 2 => "解鎖擴建山門「小有規模」與整理門派紀錄",
+            "council" => "解鎖擴建山門「一方大派」與「名門正宗」",
             "quarters" => $"升為 {nextLevel} 級：每座弟子廂房床位再 +2",
             "library" => $"升為 {nextLevel} 級：藏經閣每旬額外聲望 +1，門派底蘊更深",
             "infirmary" => $"升為 {nextLevel} 級：藥廬產出 +25%，療傷照護更見起色",
@@ -120,20 +142,15 @@ namespace Wuxia
 
         internal bool UpgradeBuilding(string id, string worker = HeroId)
         {
-            if (!IsUpgradeableBuilding(id) || AssignmentSystem.Block(this, worker, "build", 1) != null) return false;
             int level = BuildingLevel(id);
-            if (level is <= 0 or >= 3) return false;
+            if (!IsUpgradeableBuilding(id) || level is <= 0 or >= 3) return false;
             float quality = AssignmentSystem.Predict(this, "build", worker).Quality;
-            var baseCost = BuildingUpgradeCost(id);
-            var cost = new Cost
-            {
-                silver = UnityEngine.Mathf.CeilToInt(baseCost.silver / System.Math.Max(1, quality)),
-                materials = baseCost.materials
-            };
-            if (!CanPay(cost) || !TrySpendAp(1, "upgrade_" + id)) return false;
+            var (ap, cost) = BuildingUpgradeCost(id, quality);
+            if (AssignmentSystem.Block(this, worker, "build", ap) != null ||
+                !CanPay(cost) || !TrySpendAp(ap, "upgrade_" + id)) return false;
             Pay(cost);
             SetValue(ref Story.buildingLevels, id, level + 1, false);
-            AssignmentSystem.Commit(this, new[] { worker }, "build", 1);
+            AssignmentSystem.Commit(this, new[] { worker }, "build", ap);
             AssignmentSystem.Credit(this, worker, 2);
             return true;
         }

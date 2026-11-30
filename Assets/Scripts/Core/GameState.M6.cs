@@ -370,7 +370,7 @@ namespace Wuxia
         internal string Decree()
         {
             ApplyEffects(new[] { new GameEffect { key = "loyaltyAll", value = DecreeLoyalty } });
-            return $"門規張貼於祖師殿前，全門忠誠 +{DecreeLoyalty}。";
+            return $"門規張貼於議事堂前，全門忠誠 +{DecreeLoyalty}。";
         }
 
         internal string Lodge()

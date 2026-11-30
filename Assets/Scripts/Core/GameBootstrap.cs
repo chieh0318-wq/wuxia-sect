@@ -577,6 +577,7 @@ namespace Wuxia
                 var action = state.Data.Actions.FirstOrDefault(entry => entry.id == id);
                 if (action != null)
                 {
+                    action = state.WithCouncilCost(action);
                     bool runnable = CanUseAp(action) && state.CanPay(action.cost);
                     actions.Add(($"【臨時加派】{ActionLabel(action)}", ActionPreview(action), runnable ? () => RunAction(action) : null));
                 }
@@ -586,12 +587,14 @@ namespace Wuxia
             int level = state.BuildingLevel(building.id);
             if (GameState.IsUpgradeableBuilding(building.id) && level > 0 && level < 3)
             {
-                var upCost = state.BuildingUpgradeCost(building.id);
-                bool mayUpgrade = state.ActionPoints >= 1 && state.CanPay(upCost);
-                string lack = state.ActionPoints < 1 ? "（行動力不足）"
-                    : state.Silver < upCost.silver ? "（銀兩不足）"
-                    : state.Materials < upCost.materials ? "（材料不足）" : "";
-                actions.Add(($"升級至 {level + 1} 級　行動力 1／銀 {upCost.silver}／材 {upCost.materials}{lack}",
+                var (ap, upCost) = state.BuildingUpgradeCost(building.id);
+                bool mayUpgrade = state.ActionPoints >= ap && state.Materials >= upCost.materials &&
+                    SectUI.AssignmentMembers(state, false).Any(id => AssignmentSystem.Block(state, id, "build", ap) == null &&
+                        state.CanPay(state.BuildingUpgradeCost(building.id, AssignmentSystem.Predict(state, "build", id).Quality).Resources));
+                string lack = state.ActionPoints < ap ? "（行動力不足）"
+                    : state.Materials < upCost.materials ? "（材料不足）"
+                    : !mayUpgrade ? "（無可負擔費用的可用人手）" : "";
+                actions.Add(($"升級至 {level + 1} 級　行動力 {ap}／銀 {upCost.silver}／材 {upCost.materials}{lack}",
                     GameState.BuildingUpgradeSummary(building.id, level + 1), mayUpgrade ? () =>
                 {
                     ui.ChooseAssignment(state, $"升級{building.name}", "build", 1, party =>
@@ -601,7 +604,13 @@ namespace Wuxia
                         ui.Refresh(state);
                         ShowCommands();
                         ShowBuilding(building, capturedSlotForDemolish);
-                    }, apCost: 1);
+                    }, preview: id =>
+                    {
+                        var (_, cost) = state.BuildingUpgradeCost(building.id, AssignmentSystem.Predict(state, "build", id).Quality);
+                        return $"行動力 {ap}／銀 {cost.silver}／材 {cost.materials}";
+                    }, apCost: ap, extraBlock: id =>
+                        state.CanPay(state.BuildingUpgradeCost(building.id, AssignmentSystem.Predict(state, "build", id).Quality).Resources)
+                            ? null : "銀兩或材料不足");
                 } : null));
             }
             AddDemolishOption();
@@ -610,6 +619,7 @@ namespace Wuxia
 
         private void RunAction(ActionData action)
         {
+            action = state.WithCouncilCost(action);
             if (!CanUseAp(action))
                 return;
             if (action.type == "build")
@@ -644,7 +654,8 @@ namespace Wuxia
         private void ExecuteAssignedAction(ActionData action, string[] party, string manual = null, bool personalPractice = false)
         {
             var before = ActionSnapshot();
-            if (!state.CanPay(action.cost) || party.Any(id => AssignmentSystem.Block(state, id, action.id, action.apCost) != null) ||
+            action = state.WithCouncilCost(action);
+            if (!CanUseAp(action) || !state.CanPay(action.cost) || party.Any(id => AssignmentSystem.Block(state, id, action.id, action.apCost) != null) ||
                 !SpendActionAp(action)) return;
             string worker = party[0];
             var prediction = AssignmentSystem.Predict(state, action.id, worker);
@@ -695,7 +706,7 @@ namespace Wuxia
             }
             if (action.id == "forge_gear")
                 AudioManager.Play("complete");
-            if (action.id == "council" && state.BuildingLevel("council") >= 2)
+            if (action.id == "council" && !state.SectRecordsOrganized)
                 state.ApplyEffects(new[] { new GameEffect { key = "flag", @ref = "sect_records", value = 1 } });
             state.PracticeWork(worker, AssignmentSystem.Relevance(action.id).Skill);
             ui.Refresh(state);
@@ -1095,8 +1106,11 @@ namespace Wuxia
         }
 
         // Recruitment opens a menu. Each paid method checks its own cost, and elevation costs no AP.
-        private bool CanUseAp(ActionData action) => action.type == "recruit" ||
-            state.ActionPoints >= action.apCost || TutorialApGrant(action);
+        private bool CouncilLocked(ActionData action) =>
+            action.id == "council" && state.BuildingLevel("council") < 2;
+
+        private bool CanUseAp(ActionData action) => !CouncilLocked(action) && (action.type == "recruit" ||
+            state.ActionPoints >= action.apCost || TutorialApGrant(action));
 
         private bool SpendActionAp(ActionData action)
         {
@@ -1113,7 +1127,7 @@ namespace Wuxia
                 return $"{action.name}　›";
             int silver = action.cost.silver;
             string resources = silver == 0 && action.cost.food == 0 && action.cost.materials == 0 ? "" : $"\n{CostText(silver, action.cost.food, action.cost.materials)}";
-            string reason = !CanUseAp(action) ? "（行動力不足）" : (!state.CanPay(action.cost) ? "（資源不足）" : "");
+            string reason = CouncilLocked(action) ? "（議事堂二級後才能整理）" : !CanUseAp(action) ? "（行動力不足）" : (!state.CanPay(action.cost) ? "（資源不足）" : "");
             string ap = action.apCost > 0 ? $"　行動力 {action.apCost}" : "";
             return $"{action.name}{(opensPage ? "　›" : ap)}{reason}{resources}";
         }
@@ -1160,7 +1174,7 @@ namespace Wuxia
                     })
                 }, null);
             ui.CreationSectNameInput(draft, v => { if (!string.IsNullOrWhiteSpace(v)) draft = v.Trim(); },
-                GameState.RandomSectName, GameState.SuggestedSectNames.Take(5).ToArray());
+                GameState.RandomSectName);
         }
 
         private void OpenStrongholdsAndResources()

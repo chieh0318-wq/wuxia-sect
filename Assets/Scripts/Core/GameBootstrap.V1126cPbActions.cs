@@ -11,6 +11,7 @@ namespace Wuxia
         {
             string detail = action.id switch
             {
+                "council" when CouncilLocked(action) => "議事堂二級後才能整理門派紀錄。",
                 "train" => $"全門各修習 1 路，基礎進度 +{BalanceV1126c.Martial.drillProgress}；授業 B 以上進度再 +{BalanceV1126c.Martial.teacherBonusPct}%",
                 "study" => $"所選門人研讀 1 路，基礎進度 +{BalanceV1126c.Martial.practiceProgress}",
                 "explore" => "武學奇遇與秘境入口分開判定。選人時可查成敗機率。",

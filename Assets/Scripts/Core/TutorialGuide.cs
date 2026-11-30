@@ -176,7 +176,7 @@ namespace Wuxia
                 int end = text.IndexOf('}', at);
                 if (end < 0) break;
                 string type = text.Substring(at + 6, end - at - 6);
-                text = text.Substring(0, at) + TutorialAdvice.Cost(TutorialAdvice.Action(state, type)) + text.Substring(end + 1);
+                text = text.Substring(0, at) + TutorialAdvice.Cost(state.WithCouncilCost(TutorialAdvice.Action(state, type))) + text.Substring(end + 1);
             }
             return text;
         }

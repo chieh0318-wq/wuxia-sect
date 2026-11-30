@@ -13,7 +13,7 @@ namespace Wuxia
     internal static class TutorialAdvice
     {
         internal static ActionData Action(GameState state, string type) =>
-            state.Data.Actions?.FirstOrDefault(action => action != null && action.type == type);
+            state.Data.Actions?.FirstOrDefault(action => action != null && (action.id == type || action.type == type));
 
         /// <summary>Monthly food produced by buildings (with the farming multiplier) plus site and agreements, minus mouths.</summary>
         internal static (int income, int eaten) FoodPerMonth(GameState state)
@@ -117,6 +117,7 @@ namespace Wuxia
             if (action.apCost > 0) parts.Add($"行動力\u00A0{action.apCost}");
             if (action.cost != null && action.cost.silver > 0) parts.Add($"銀\u00A0{action.cost.silver}");
             if (action.cost != null && action.cost.food > 0) parts.Add($"糧\u00A0{action.cost.food}");
+            if (action.cost != null && action.cost.materials > 0) parts.Add($"材\u00A0{action.cost.materials}");
             return parts.Count == 0 ? "不花費" : string.Join("・", parts);
         }
 
@@ -144,7 +145,7 @@ namespace Wuxia
             var (silverIn, upkeep) = SilverPerMonth(state);
             var tip = new List<string>
             {
-                $"開山第 {played} 月提點：來月行動力 {state.ApMax} 點（{state.ApDescription.Replace("\n", "、")}）；興建議事堂每級可再添 1 點。",
+                $"開山第 {played} 月提點：來月行動力 {state.ApMax} 點（{state.ApDescription.Replace("\n", "、")}）。",
                 $"糧食每月產 {foodIn}、耗 {eaten}，淨 {foodIn - eaten:+0;-0}；銀兩每月進 {silverIn}、維護 −{upkeep}，淨 {silverIn - upkeep:+0;-0}。"
             };
             var pick = Recommend(state);

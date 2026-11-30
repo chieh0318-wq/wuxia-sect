@@ -882,14 +882,11 @@ namespace Wuxia
             if (string.IsNullOrWhiteSpace(state.Story.customSectName))
                 state.Story.customSectName = localPick;
             string draft = state.Story.customSectName;
-            string[] quickPicks = new[] { localPick }
-                .Concat(GameState.SuggestedSectNames.Where(n => n != localPick))
-                .Take(5).ToArray();
             ui.ShowCreation("重立門戶・暫定門號",
                 new[]
                 {
                     $"崤山舊山門已失，眾人於【{siteName}】重整旗鼓。為避仇敵耳目並昭示新生，請為本門暫定名號：",
-                    "（可自由輸入、點選下方推薦或隨機門號；日後隨時可於「人事 → 更改門號」修改，光復崤山時亦可選擇重舉【崤山劍門】大旗。）"
+                    "（可自由輸入或隨機門號；日後隨時可於「人事 → 更改門號」修改，光復崤山時亦可選擇重舉【崤山劍門】大旗。）"
                 },
                 new (string, Action)[]
                 {
@@ -900,7 +897,7 @@ namespace Wuxia
                     })
                 }, null);
             ui.CreationSectNameInput(draft, v => { if (!string.IsNullOrWhiteSpace(v)) draft = v.Trim(); },
-                GameState.RandomSectName, quickPicks);
+                GameState.RandomSectName);
         }
 
         private void SetLocation(StoryLocation option)

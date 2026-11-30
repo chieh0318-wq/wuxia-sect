@@ -45,7 +45,8 @@ namespace Wuxia
         internal string LandHint(BuildingData building)
         {
             int fit = LargestFreeFit();
-            string need = $"　【用地不足：需同一地塊相連 {Footprint(building)} 格，院中最大只剩 {fit} 格】";
+            string need = fit == 0 ? "　【用地不足：院中已無空格】"
+                : $"　【用地不足：需同一地塊相連 {Footprint(building)} 格，院中最大只剩 {fit} 格】";
             if (SectScale >= Scales.Length - 1) return need;
             int nextScale = SectScale + 1;
             var next = Scales[nextScale];

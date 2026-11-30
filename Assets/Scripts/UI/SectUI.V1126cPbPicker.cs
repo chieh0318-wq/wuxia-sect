@@ -61,7 +61,7 @@ namespace Wuxia
             var (skill, attribute) = AssignmentSystem.Relevance(action);
             var prediction = AssignmentSystem.Predict(state, action, id);
             var rank = AssignmentSystem.RankOf(state, id);
-            int remaining = AssignmentSystem.Remaining(state, id);
+            int remaining = AssignmentSystem.Remaining(state, id, action);
             bool spar = action == "sparring";
             bool campaign = action == "campaign";
             bool showCombatRank = campaign || action == "secret_realm";
@@ -94,7 +94,7 @@ namespace Wuxia
             {
                 id = id,
                 cells = new[] { (prefix.Length > 0 ? prefix + "\n" : "") + state.SparName(id) +
-                    (blocked == null ? "" : "\n" + blocked), rank.Name, $"{remaining}／{rank.Monthly}",
+                    (blocked == null ? "" : "\n" + blocked), rank.Name, $"{remaining}／{AssignmentSystem.Limit(state, id)}",
                     skillText, spar ? $"戰力 {state.SparPower(id):0}" : $"{attrName} {attr}",
                     blocked != null || (spar || campaign || action == "secret_realm") && !variableOdds ? "—" : $"{success:P0}",
                     quality, matchedText },

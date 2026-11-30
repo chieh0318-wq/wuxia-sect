@@ -40,7 +40,7 @@ namespace Wuxia
 
         internal bool ExpandSect(string worker)
         {
-            if (ExpansionBlock() != null || AssignmentSystem.Block(this, worker) != null ||
+            if (ExpansionBlock() != null || AssignmentSystem.Block(this, worker, "build") != null ||
                 !TrySpendAp(1, "expand")) return false;
             var next = Scales[SectScale + 1];
             int silver = Mathf.CeilToInt(next.silver / Mathf.Max(1, AssignmentSystem.Predict(this, "build", worker).Quality));

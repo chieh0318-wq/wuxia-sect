@@ -81,7 +81,7 @@ namespace Wuxia
             {
                 rows.Add(("現有門人（含軍師）", Disciples.Count));
                 rows.Add(("弟子廂房總床位", Beds));
-                rows.Add(("尚餘空床位", Mathf.Max(0, Beds - Disciples.Count)));
+                rows.Add(("尚餘空床位", Mathf.Max(0, Beds - AssignmentSystem.RankedCount(this))));
             }
             if (resource == 5)
             {

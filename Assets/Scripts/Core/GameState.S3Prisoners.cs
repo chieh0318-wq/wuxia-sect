@@ -156,7 +156,6 @@ namespace Wuxia
                     return ($"次日，{name}伏誅的消息傳下山去。舊門弟子素衣縞冠，立誓要討回這筆血債。", null);
                 default:
                     if (p.appealedXun == XunStamp) return ($"{name}轉過臉去：「今旬話已說盡，改日再來罷。」", null);
-                    if (Beds > 0 && Disciples.Count >= Beds) return ("弟子拱手：「廂房已滿，還請先騰出一席。」", null);
                     if (gift && Silver < PrisonerGift) return ("掌事低頭道：「庫中銀兩不足，這份盤纏一時拿不出來。」", null);
                     p.appealedXun = XunStamp;
                     if (gift) Apply(new Yield { silver = -PrisonerGift });
@@ -175,6 +174,7 @@ namespace Wuxia
                     recruit = CloneDisciple(recruit);
                     EnsurePortrait(recruit);
                     Disciples.Add(recruit);
+                    AssignmentSystem.StartAsNovice(this, recruit.id);
                     return ($"{name}收劍入鞘：「承掌門一席之地。我願留下，來日再論交心。」", recruit);
             }
         }

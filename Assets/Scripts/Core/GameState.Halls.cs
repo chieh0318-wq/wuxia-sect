@@ -111,7 +111,7 @@ namespace Wuxia
 
         internal string BuildHall(HallData hall, string worker = HeroId)
         {
-            if (AssignmentSystem.Block(this, worker) is string unavailable) return unavailable;
+            if (AssignmentSystem.Block(this, worker, "build") is string unavailable) return unavailable;
             string block = HallBuildBlock(hall);
             if (block != null) return block;
             var cost = HallCost(hall);

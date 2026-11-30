@@ -106,7 +106,7 @@ namespace Wuxia
 
                     string seatInfo = tier.estimatedTotal > 0
                         ? $"編制：{tier.maxSeats} 席（推估門人約 {tier.estimatedTotal} 人）"
-                        : $"在任 {tier.members.Count}／編制 {tier.maxSeats} 席";
+                        : tier.maxSeats < 0 ? $"在冊 {tier.members.Count} 人／不限名額" : $"在任 {tier.members.Count}／編制 {tier.maxSeats} 席";
                     var hdr = Label(tierBox, $"【{tier.rankTitle}】　{seatInfo}", 19, TextAnchor.MiddleLeft);
                     hdr.color = UiKit.HeaderGold;
                     Anchor(hdr.rectTransform, Vector2.up, Vector2.one, new(14, -34), new(-14, -6));

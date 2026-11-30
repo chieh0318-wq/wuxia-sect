@@ -165,13 +165,6 @@ namespace Wuxia
         {
             int scale = Mathf.Clamp(state.SectScale + 1, 1, 4);
             string[] scaleNames = { "草創山門（一級）", "小有規模（二級）", "一方大派（三級）", "名門正宗（四級）" };
-            var seats = scale switch
-            {
-                1 => (elders: 1, hallMasters: 2, inner: 4, outer: 6),
-                2 => (elders: 2, hallMasters: 3, inner: 6, outer: 9),
-                3 => (elders: 3, hallMasters: 4, inner: 8, outer: 12),
-                _ => (elders: 4, hallMasters: 6, inner: 10, outer: 16)
-            };
             var view = new SectHierarchyView
             {
                 sectId = "own",
@@ -181,10 +174,12 @@ namespace Wuxia
             };
             var tRetired = new HierarchyTier { rankTitle = "隱居尊長（雲遊／後山）", maxSeats = 2 };
             var tHead = new HierarchyTier { rankTitle = "現任掌門／代掌門", maxSeats = 1 };
-            var tElder = new HierarchyTier { rankTitle = "軍師／長老", maxSeats = seats.elders };
-            var tHall = new HierarchyTier { rankTitle = "核心親傳／堂主", maxSeats = seats.hallMasters };
-            var tInner = new HierarchyTier { rankTitle = "內門弟子（各房執事）", maxSeats = seats.inner };
-            var tOuter = new HierarchyTier { rankTitle = "外門弟子", maxSeats = seats.outer };
+            var tElder = new HierarchyTier { rankTitle = "軍師／長老", maxSeats = AssignmentSystem.SeatLimit(state, 4) };
+            var tHall = new HierarchyTier { rankTitle = "核心親傳／堂主", maxSeats = AssignmentSystem.SeatLimit(state, 3) };
+            var tInner = new HierarchyTier { rankTitle = "內門弟子（各房執事）", maxSeats = AssignmentSystem.SeatLimit(state, 2) };
+            var tOuter = new HierarchyTier { rankTitle = "外門弟子", maxSeats = AssignmentSystem.SeatLimit(state, 1) };
+
+            var tNovice = new HierarchyTier { rankTitle = "雜役", maxSeats = -1 };
 
             void AddNode(HierarchyTier tier, StoryCharacter p)
             {
@@ -197,19 +192,17 @@ namespace Wuxia
             {
                 if (p.id is "master" or "uncle_schemer") AddNode(tRetired, p);
                 else if (p.id == HeroCharacterId) AddNode(tHead, p);
-                else if (p.id == state.FriendId) AddNode(tElder, p);
-                else
-                {
-                    string ttl = p.title ?? "";
-                    bool isSenior = p.id is "lin" or "xu" || ttl.Contains("大師兄") || ttl.Contains("二師姐") || ttl.Contains("堂主") || ttl.Contains("總管");
-                    bool isInner = ttl.Contains("執事") || ttl.Contains("管事") || ttl.Contains("匠頭") || RankSystem.Index(p.rank) >= RankSystem.Index("B");
-                    if (isSenior && tHall.members.Count < tHall.maxSeats) AddNode(tHall, p);
-                    else if ((isSenior || isInner) && tInner.members.Count < tInner.maxSeats) AddNode(tInner, p);
-                    else AddNode(tOuter, p);
-                }
+                else if (state.Disciples.Any(d => d.id == p.id))
+                    AddNode(AssignmentSystem.Grade(state, p.id) switch
+                    {
+                        4 => tElder,
+                        3 => tHall,
+                        2 => tInner,
+                        1 => tOuter,
+                        _ => tNovice
+                    }, p);
             }
-            if (tOuter.members.Count > tOuter.maxSeats) tOuter.maxSeats = tOuter.members.Count;
-            view.tiers.AddRange(new[] { tRetired, tHead, tElder, tHall, tInner, tOuter });
+            view.tiers.AddRange(new[] { tRetired, tHead, tElder, tHall, tInner, tOuter, tNovice });
             return view;
         }
 

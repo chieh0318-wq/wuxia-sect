@@ -141,18 +141,16 @@ namespace Wuxia
         {
             var targets = PoachableTargets();
             ui.ShowCreation("私下挖角・他派門人",
-                new[] { $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　門人 {state.Disciples.Count}／床位 {state.Beds}　｜　點選人物查看詳情與所屬門派情報；挖角須耗行動力 2 與厚禮。" },
+                new[] { $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　新收雜役不限名額　｜　點選人物查看詳情與所屬門派情報；挖角須耗行動力 2 與厚禮。" },
                 new[] { ("返回招賢", (Action)(() => OpenRecruitment(recruitmentAction))) }, null);
             if (targets.Length == 0)
             {
                 ui.CreationChoice("暫無可挖角目標", "尚無已結識之他派精英門人。", null, null);
                 return;
             }
-            int beds = state.Beds;
-            bool full = beds > 0 && state.Disciples.Count >= beds;
             foreach (var (person, faction, gift, chance) in targets)
             {
-                string block = full ? "【床位已滿】" : state.ActionPoints < 2 ? "【行動力不足】" : state.Silver < gift ? "【銀兩不足】" : "";
+                string block = state.ActionPoints < 2 ? "【行動力不足】" : state.Silver < gift ? "【銀兩不足】" : "";
                 var capturedPerson = person;
                 var capturedFaction = faction;
                 int capturedGift = gift;
@@ -164,10 +162,7 @@ namespace Wuxia
 
         private void OpenPoachDetail(StoryCharacter target, MapFaction faction, int giftSilver, int chancePct)
         {
-            int beds = state.Beds;
-            bool full = beds > 0 && state.Disciples.Count >= beds;
             var missing = new System.Collections.Generic.List<string>();
-            if (full) missing.Add("廂房床位");
             if (state.ActionPoints < 2) missing.Add("行動力");
             if (state.Silver < giftSilver) missing.Add("銀兩");
             bool canPoach = missing.Count == 0;
@@ -271,6 +266,7 @@ namespace Wuxia
                     look = CharacterFactory.ForRecruit(string.IsNullOrEmpty(target.gender) ? "男" : target.gender, "入門弟子")
                 };
                 state.Disciples.Add(recruit);
+                AssignmentSystem.StartAsNovice(state, recruit.id);
                 world.SpawnDisciple(recruit);
                 state.ApplyEffects(new[] { new GameEffect { key = "relation", @ref = faction.id, value = -25 } });
                 AudioManager.Play("recruit");
@@ -437,9 +433,6 @@ namespace Wuxia
                 return Recruited;
             if (accepted >= Recruitment.maxAcceptPerVisit)
                 return "這一趟收徒名額已滿";
-            int beds = state.Beds;
-            if (beds > 0 && state.Disciples.Count >= beds && tutorial?.CanFund("recruit") != true)
-                return "床位已滿";
             if (!state.CanPay(recruitmentAction.cost, RecruitPrice(candidate)) && tutorial?.CanFund("recruit") != true)
                 return "銀兩或糧食不足";
             return "";
@@ -488,6 +481,7 @@ namespace Wuxia
             candidate.title ??= "入門弟子";
             candidate.trait ??= candidate.personality;
             state.Disciples.Add(candidate);
+            AssignmentSystem.StartAsNovice(state, candidate.id);
             world.SpawnDisciple(candidate);
             AudioManager.Play("recruit");
             if (candidate.story != null)

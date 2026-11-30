@@ -638,12 +638,12 @@ namespace Wuxia
         private void ExecuteAssignedAction(ActionData action, string[] party, string manual = null, bool personalPractice = false)
         {
             var before = ActionSnapshot();
-            if (!state.CanPay(action.cost) || party.Any(id => AssignmentSystem.Block(state, id) != null) ||
+            if (!state.CanPay(action.cost) || party.Any(id => AssignmentSystem.Block(state, id, action.id, action.apCost) != null) ||
                 !SpendActionAp(action)) return;
             string worker = party[0];
             var prediction = AssignmentSystem.Predict(state, action.id, worker);
             var output = AssignedYield(action, prediction.Quality, commit: true);
-            AssignmentSystem.Commit(state, party);
+            AssignmentSystem.Commit(state, party, action.id, action.apCost, recordWork: false);
             state.RecordTalentActivity(party, action.id); // v1129 T: 經商、耕作、修習、施藥… count as 歷練 for talent growth
             state.Pay(action.cost);
             foreach (string id in party) AssignmentSystem.Credit(state, id, 1);
@@ -794,14 +794,14 @@ namespace Wuxia
         private void CompleteConstruction(int index, string worker)
         {
             if (buildChoice == null || !state.CanPlaceInCells(index, buildChoice) || !state.IsAvailable(buildChoice) ||
-                AssignmentSystem.Block(state, worker) != null) return;
+                AssignmentSystem.Block(state, worker, "build_plot", buildAction.apCost) != null) return;
             var before = ActionSnapshot();
             string grant = TutorialBuildAid();
             var total = BuildTotal(buildChoice);
             int buildMonths = state.CalcBuildMonths(buildChoice, worker);
             if (!state.CanPay(total) || !SpendActionAp(buildAction)) return;
             state.Pay(total);
-            AssignmentSystem.Commit(state, new[] { worker }, "build");
+            AssignmentSystem.Commit(state, new[] { worker }, "build_plot", buildAction.apCost);
             AssignmentSystem.Credit(state, worker, 2);
             state.Apply(buildAction.effect);
             state.Buildings[index] = buildChoice;

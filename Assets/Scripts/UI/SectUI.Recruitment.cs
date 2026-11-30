@@ -232,7 +232,7 @@ namespace Wuxia
             string costSummary =
                 $"預估成功率：約 {chancePct}%（{breakdown}）\n" +
                 $"私下結交：銀 10・行動力 1（不掉門派關係，拉高勝算）\n" +
-                $"正式挖角：銀 {giftSilver}・行動力 2　｜　床位 {state.Disciples.Count}/{(state.Beds > 0 ? state.Beds.ToString() : "∞")}";
+                $"正式挖角：銀 {giftSilver}・行動力 2　｜　新收雜役不限床位";
             var costLbl = Label(costBox, costSummary, 18, TextAnchor.UpperLeft);
             costLbl.color = KoeiUiKit.Ivory;
             costLbl.horizontalOverflow = HorizontalWrapMode.Wrap;

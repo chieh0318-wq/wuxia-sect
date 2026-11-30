@@ -5,6 +5,22 @@
   "ceilingNote": "創角的潛力提升有限。秘笈、奇遇、秘境與師承可讓潛力更上一層。",
   "talents": [
     {
+      "id": "double_duty",
+      "name": "兼程",
+      "desc": "此人每旬可做 2 次耗行動力的活動，另可做 2 次不耗行動力的建設。",
+      "summary": "每旬行動與建設各 2 次",
+      "category": "life",
+      "rarity": "common",
+      "cost": 4,
+      "weight": 4,
+      "modifiers": [
+        {
+          "key": "assignmentExtra",
+          "value": 1
+        }
+      ]
+    },
+    {
       "id": "keen_eye",
       "name": "鷹視",
       "desc": "命中＋10%",

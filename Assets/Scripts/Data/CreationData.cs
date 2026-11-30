@@ -155,7 +155,7 @@ namespace Wuxia
     [Serializable] public sealed class AssignmentRecord
     {
         public string id;
-        public int rank, month, used, contribution;
+        public int rank, month, used, constructionUsed, contribution;
     }
 
     [Serializable] public sealed partial class StoryProgress

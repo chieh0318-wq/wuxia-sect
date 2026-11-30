@@ -28,12 +28,12 @@ namespace Wuxia
             // promotion thresholds are ×3 (was 0/4/12/24/42) to keep the monthly-era promotion pace.
             new("雜役", 0, 1, 0, 100),
             new("外門", 12, 1, 0, 250),
-            new("內門", 36, 2, 1, 500),
-            new("親傳", 72, 2, 2, 800),
-            new("長老", 126, 3, 3, 1200)
+            new("內門", 36, 1, 1, 500),
+            new("親傳", 72, 1, 2, 800),
+            new("長老", 126, 1, 3, 1200)
         };
 
-        internal static readonly Rank Head = new("代掌門", 0, 3, 0, 1600);
+        internal static readonly Rank Head = new("代掌門", 0, 1, 0, 1600);
         internal static int Grade(GameState state, string id) => id == GameState.HeroId ? Ladder.Length :
             id == state.FriendId ? Ladder.Length - 1 :
             Mathf.Clamp(Record(state, id)?.rank ?? (state.IsNamedDisciple(id) ? 2 : 0), 0, Ladder.Length - 1);
@@ -54,14 +54,19 @@ namespace Wuxia
 
         private static int Month(GameState state) => (state.Year * 12 + state.Month) * 3 + state.XunIndex;
 
-        internal static int Remaining(GameState state, string id)
+        internal static int Limit(GameState state, string id) => 1 + (int)state.TalentValue(id, "assignmentExtra", 1);
+
+        internal static bool IsConstruction(string action, int apCost) =>
+            apCost == 0 && action is ("build" or "build_plot");
+
+        internal static int Remaining(GameState state, string id, string action = null, int apCost = 0)
         {
             var record = Record(state, id);
-            int used = record?.month == Month(state) ? record.used : 0;
-            return Mathf.Max(0, RankOf(state, id).Monthly - used);
+            int used = record?.month == Month(state) ? (IsConstruction(action, apCost) ? record.constructionUsed : record.used) : 0;
+            return Mathf.Max(0, Limit(state, id) - used);
         }
 
-        internal static string Block(GameState state, string id)
+        internal static string Block(GameState state, string id, string action = null, int apCost = 0)
         {
             if (state.IsDispatched(id)) return "正在外派";
             if (id == GameState.HeroId)
@@ -75,13 +80,14 @@ namespace Wuxia
                 if (member.injury >= 3) return "傷勢未癒";
                 if (id == state.Story.delegateId) return "正專責門務";
             }
-            return Remaining(state, id) == 0 ? "本旬次數已用完" : null;
+            return Remaining(state, id, action, apCost) > 0 ? null :
+                IsConstruction(action, apCost) ? "本旬建設已用完" : "本旬行動已用完";
         }
 
-        internal static bool Commit(GameState state, IEnumerable<string> ids, string action = null)
+        internal static bool Commit(GameState state, IEnumerable<string> ids, string action = null, int apCost = 0, bool recordWork = true)
         {
             var party = ids.Distinct().ToArray();
-            if (party.Length == 0 || party.Any(id => Block(state, id) != null)) return false;
+            if (party.Length == 0 || party.Any(id => Block(state, id, action, apCost) != null)) return false;
             foreach (string id in party)
             {
                 var record = GetRecord(state, id);
@@ -89,9 +95,11 @@ namespace Wuxia
                 {
                     record.month = Month(state);
                     record.used = 0;
+                    record.constructionUsed = 0;
                 }
-                record.used++;
-                if (action != null)
+                if (IsConstruction(action, apCost)) record.constructionUsed++;
+                else record.used++;
+                if (recordWork && action != null)
                 {
                     if (action is "combat" or "campaign" or "build" or "build_plot" or "farming" or "gather_materials")
                         state.StrainRecruit(id);
@@ -109,9 +117,34 @@ namespace Wuxia
 
         internal static bool CanPromote(GameState state, string id)
         {
+            return PromotionBlock(state, id) == null;
+        }
+
+        private static readonly int[,] Seats =
+        {
+            { 6, 4, 2, 1 },
+            { 9, 6, 3, 2 },
+            { 12, 8, 4, 3 },
+            { 16, 10, 6, 4 }
+        };
+
+        internal static int SeatLimit(GameState state, int grade) => Seats[state.SectScale, grade - 1];
+        internal static int RankedCount(GameState state) => state.Disciples.Count(d => Grade(state, d.id) > 0);
+
+        internal static string PromotionBlock(GameState state, string id)
+        {
             int rank = Grade(state, id);
-            return id != GameState.HeroId && rank + 1 < Ladder.Length &&
-                Contribution(state, id) >= Ladder[rank + 1].Contribution;
+            int next = rank + 1;
+            if (next >= Ladder.Length) return "已達最高位階";
+            if (state.Disciples.Count(d => Grade(state, d.id) == next) >= SeatLimit(state, next))
+                return Ladder[next].Name + "名額已滿";
+            if (rank == 0 && RankedCount(state) >= state.Beds) return "外門以上床位已滿";
+            return Contribution(state, id) < Ladder[next].Contribution ? "貢獻不足" : null;
+        }
+
+        internal static void StartAsNovice(GameState state, string id)
+        {
+            GetRecord(state, id).rank = 0;
         }
 
         internal static void Promote(GameState state, string id)

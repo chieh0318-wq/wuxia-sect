@@ -120,7 +120,7 @@ namespace Wuxia
 
         internal bool UpgradeBuilding(string id, string worker = HeroId)
         {
-            if (!IsUpgradeableBuilding(id) || AssignmentSystem.Block(this, worker) != null) return false;
+            if (!IsUpgradeableBuilding(id) || AssignmentSystem.Block(this, worker, "build") != null) return false;
             int level = BuildingLevel(id);
             if (level is <= 0 or >= 3) return false;
             float quality = AssignmentSystem.Predict(this, "build", worker).Quality;

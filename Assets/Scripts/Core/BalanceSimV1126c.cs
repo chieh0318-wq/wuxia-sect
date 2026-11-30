@@ -58,28 +58,33 @@ namespace Wuxia
             BalanceV1126c.Reload();
             // v1129 X A/B: WUXIA_SIM_LEGACY=1 replays the pre-X per-旬 scaling (see GameState.LegacyXunScaling).
             GameState.LegacyXunScaling = Environment.GetEnvironmentVariable("WUXIA_SIM_LEGACY") == "1";
+            string[] selectedStyles = (Environment.GetEnvironmentVariable("WUXIA_SIM_STYLES") ?? "")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries);
+            int styleCount = Styles.Count(id => selectedStyles.Length == 0 || selectedStyles.Contains(id));
+            bool playTalentChoices = Environment.GetEnvironmentVariable("WUXIA_SIM_TALENT_CHOICES") == "1";
             var data = GameData.Load();
             var csv = new StringBuilder("style,seed,month,silver,food,reputation,members,topTier,heroTier,heroCap,techs,maxTechTier,routes,settled,tradeYear,loyal,subjects,held,masters,grand,apMax,netSilver," +
                 string.Join(",", GameState.RouteIds.Select(id => "met_" + id)) + "\n");
             var md = new StringBuilder();
             md.AppendLine($"# v1129 平衡模擬（一旬一回合；{(tag.Length > 0 ? tag : "new")}）");
             md.AppendLine();
-            md.AppendLine($"產生時間 {DateTime.Now:yyyy-MM-dd HH:mm}。{years} 年 × {seeds} 個種子 × {Styles.Length} 種玩法；每旬（一回合）用旬補滿的行動力行動，再走真正的 GameState.EndMonth（每月三次）；表中取年末數字。");
+            md.AppendLine($"產生時間 {DateTime.Now:yyyy-MM-dd HH:mm}。{years} 年 × {seeds} 個種子 × {styleCount} 種玩法；每旬（一回合）用旬補滿的行動力行動，再走真正的 GameState.EndMonth（每月三次）；表中取年末數字。");
             md.AppendLine($"種子 = 1126 + 7919×seed + 104729×玩法序號。聲望倍率 reputation.gainScalePct = {BalanceV1126c.Reputation.gainScalePct}%。");
             md.AppendLine();
+            if (playTalentChoices)
+                md.AppendLine("階段 P 情境：創角選天縱奇才，入局後確認符合條件的固定進階，有空格時收下新悟，師門候選優先薪火入松。");
             var routeTable = new List<string>();
             for (int si = 0; si < Styles.Length; si++)
             {
                 style = Styles[si];
                 // v1129 S: WUXIA_SIM_STYLES=conqueror,balanced limits the run (quick tuning passes).
-                string only = Environment.GetEnvironmentVariable("WUXIA_SIM_STYLES");
-                if (!string.IsNullOrEmpty(only) && !only.Split(',').Contains(style)) continue;
+                if (selectedStyles.Length > 0 && !selectedStyles.Contains(style)) continue;
                 var runs = new List<Run>();
                 for (int seed = 0; seed < seeds; seed++)
                 {
                     UnityEngine.Random.InitState(1126 + 7919 * seed + 104729 * si);
                     current = new Run();
-                    try { current.months = Play(data, years); }
+                    try { current.months = Play(data, years, playTalentChoices); }
                     catch (Exception error) { Debug.LogError($"[BalanceSim] {style} seed {seed}: {error}"); continue; }
                     runs.Add(current);
                     for (int m = 0; m < current.months.Length; m++)
@@ -214,7 +219,7 @@ namespace Wuxia
             return done;
         }
 
-        private static Sample[] Play(GameData data, int years)
+        private static Sample[] Play(GameData data, int years, bool playTalentChoices)
         {
             var s = new GameState(data);
             var hero = s.Protagonist;
@@ -230,6 +235,12 @@ namespace Wuxia
                 "martial" => new[] { 15, 14, 12, 12, 15, 10, 12 },
                 _ => new[] { 12, 12, 12, 11, 14, 14, 13 }
             };
+            if (playTalentChoices)
+            {
+                hero.talents = new[] { "tianzong" };
+                s.ApplyCreationTalent("tianzong");
+                s.RefillAp();
+            }
             var map = WorldMapData.Load();
             start = s.StartNode;
             var samples = new List<Sample>();
@@ -247,6 +258,15 @@ namespace Wuxia
                     if (s.RaidReady) DefendRaid(s);
                     if (s.PendingDiploEvent != null) s.ResolveDiploEvent(0);
                     var report = s.EndMonth();
+                    if (playTalentChoices)
+                    {
+                        foreach (var rule in GameState.TalentGrowth.upgrades)
+                            if (s.HasOwnedTalent(GameState.HeroId, rule.fromId))
+                                s.HeroUpgradeTalent(rule.fromId, rule.toId);
+                        s.AcceptHeroTalent("p_teacher");
+                        foreach (string id in s.PendingHeroTalents)
+                            if (!s.AcceptHeroTalent(id)) s.ResolveHeroTalentOffer(id, entireMentorOffer: false);
+                    }
                     if (current.news.Count < 400)
                         foreach (string line in report.Lines)
                             if (NewsKeys.Any(line.Contains)) current.news.Add($"{s.Year}年{s.Month}月　{line}");

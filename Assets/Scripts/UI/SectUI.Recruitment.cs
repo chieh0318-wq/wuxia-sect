@@ -303,7 +303,8 @@ namespace Wuxia
 
             Heading("【所屬門派情報】");
             InfoLine($"門派　{faction.Label}（{faction.TypeName}）　｜　據點　{seatName}", KoeiUiKit.GoldBright);
-            string leaderRank = string.IsNullOrEmpty(faction.leaderRank) ? "" : $"（{RankSystem.FormatKnown(faction.leaderRank, faction.leaderCap)}）";
+            var leader = string.IsNullOrEmpty(faction.leader) ? null : state.FactionFighter(faction, faction.leader);
+            string leaderRank = leader == null ? "（尚待探明）" : $"（{RankSystem.FormatKnown(state.FighterRank(leader), GameState.FighterCap(leader))}）";
             InfoLine($"首領　{leaderName}{leaderRank}");
             InfoLine($"門派規模　門下人馬約 {faction.disciples:N0} 人　｜　江湖聲望 {faction.reputation}　｜　綜合戰力 {strength}　｜　庫銀 {faction.money:N0}");
             if (!string.IsNullOrWhiteSpace(faction.Arts))

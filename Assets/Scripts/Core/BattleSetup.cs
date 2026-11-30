@@ -7,6 +7,11 @@ namespace Wuxia
 {
     internal sealed class BattleCombatant
     {
+        public string rank;
+        public bool beast;
+        public string RankLabel => FormatRank(rank, beast);
+        internal static string FormatRank(string rank, bool beast) =>
+            string.IsNullOrEmpty(rank) ? "" : beast ? $"（相當於 {rank} 階）" : $"【{rank}】";
         public string name, spriteId, portraitId, gender, memberId;
         public Texture2D standee;
         public bool isPlayer;
@@ -55,6 +60,8 @@ namespace Wuxia
         public BattleEncounter encounter;
         public BattleGround ground;
         public GateMorale gateMorale;
+        public string enemyLeadGender;
+        public bool BeastParty => enemyLeadPortrait?.StartsWith("beast_", StringComparison.Ordinal) == true;
         public string enemyLeadPortrait = "npc_am01";
         public string enemyLeadName = "山賊頭目";
         public int enemyCount = 3;
@@ -72,6 +79,7 @@ namespace Wuxia
         public bool leadAsStandee, commanderDuel;
         public string enemyLeadStandee;
         public string[] minionNames;
+        public string fighterRank, fighterLine, escortRank;
         /// <summary>
         /// v1124 C17 同門切磋: the player side is exactly these fighters ("hero" or disciple ids) and the opposing side
         /// is built from <see cref="sparOpponents"/> with the same stat derivation — no bandits involved.
@@ -110,23 +118,13 @@ namespace Wuxia
             ? Mathf.RoundToInt(power * (AttributeSystem.BaseAttack / (float)AttributeSystem.LegacyBaseQiPower))
             : power;
 
-        /// <summary>
-        /// v1126e #1: enemies scale from 外功 plus half of any 內功 surplus. v1126d read 外功 only, so a 內功 build met
-        /// bosses with ~30% less 氣血 (BattleSimV1126e: 6.0 rounds against 7.2 for 外功); scaling on the full 內功 swung
-        /// it the other way (8.6), because the inner arts carry no area or armour-breaking moves. A quarter (sweep 0 / .25 / .5)
-        /// keeps every build within about ±10% win rate and ±1 round of v1126d without either pure build pulling ahead.
-        /// </summary>
+        // Kept for the historical v1126e sweep's API. S5 combat does not use this weight.
         internal static float InnerSurplusScaling = .25f;
-        private static int Scaled(int attack, int inner) => AttributeSystem.LegacyV1126d ? attack
-            : attack + Mathf.RoundToInt(InnerSurplusScaling * Math.Max(0, inner - attack));
-        private static int Offense(BattleCombatant unit) => Scaled(unit.attack, unit.internalAttack);
-        private static int Offense(DerivedStats stats) => Scaled(stats.Attack, stats.QiPower);
 
         public static (List<BattleCombatant> party, List<BattleCombatant> enemies) Create(GameState state, BattleRequest req, BattleCatalog catalog)
         {
             if (req.IsSparring)
                 return Sparring(state, req, catalog);
-            var stats = state.HeroStats;
             var players = new List<BattleCombatant>();
             var ids = req.expeditionParty ?? new[] { GameState.HeroId }
                 .Concat(state.Disciples.Where(member => member != null).Take(2).Select(member => member.id)).ToArray();
@@ -159,142 +157,78 @@ namespace Wuxia
                 }
             }
 
-            // Build enemy squad
-            var enemies = new List<BattleCombatant>();
-            float diff = Mathf.Clamp(req.difficulty, 0.7f, 1.8f);
-            // Budget about five rounds of focused damage for the boss, plus its escorts.
-            // Attacks stay moderate so the party can spend those rounds fighting.
-            float partyHp = (float)players.Average(unit => unit.maxHp);
-            int bossHp = req.IsBoss
-                ? Mathf.RoundToInt(players.Sum(Offense) * 7.9f * diff)
-                : Mathf.RoundToInt(stats.MaxHp * 1.15f * diff);
-            var leadStandee = string.IsNullOrEmpty(req.enemyLeadStandee) ? null : Resources.Load<Texture2D>(req.enemyLeadStandee);
-            enemies.Add(new BattleCombatant
-            {
-                name = req.enemyLeadName,
-                gateMorale = req.gateMorale,
-                gateRank = 2,
-                gateIdentity = req.gateFaction == null || string.IsNullOrEmpty(req.gateFaction.leader) ? null
-                    : state.GateIdentity(req.gateFaction, req.gateFaction.leader, req.enemyLeadPortrait, "男", req.gateFaction.leaderRank),
-                spriteId = leadStandee != null || req.leadAsStandee ? null : "enemy_boss",
-                standee = leadStandee,
-                portraitId = req.enemyLeadPortrait,
-                gender = req.gateFaction == null ? "男" : GameState.GateCharacter(req.enemyLeadName)?.gender ?? "男",
-                isPlayer = false,
-                level = 10 + Mathf.RoundToInt(diff * 5),
-                hp = bossHp, maxHp = bossHp, qi = 100, maxQi = 100,
-                attack = Mathf.RoundToInt((req.IsBoss ? partyHp * .135f : Offense(stats) * .72f) * diff),
-                speed = Math.Max(10, stats.Speed - 3),
-                defense = Math.Max(AttributeSystem.MinDefense, (int)players.Average(Offense) / 3),
-                enemyProfile = req.IsBoss ? "boss" : "leader",
-                dodge = 0.05f
-            });
-            string[] minionSprites = { "enemy_scout", "enemy_axe", "enemy_assassin" };
-            string[] minionProfiles = { "scout", "axe", "assassin" };
-            string[] minionNames = req.minionNames is { Length: > 0 } ? req.minionNames : new[] { "山賊斥候", "山寨悍匪", "黑衣刺客" };
-            int count = !req.defendingGate && req.gateMorale == GateMorale.None ? Mathf.Clamp(req.enemyCount, 1, 4) : req.enemyCount;
-            for (int i = 1; i < count; i++)
-            {
-                int mHp = Mathf.RoundToInt(stats.MaxHp * 0.58f * diff);
-                enemies.Add(new BattleCombatant
-                {
-                    name = minionNames[(i - 1) % minionNames.Length],
-                    spriteId = minionSprites[(i - 1) % minionSprites.Length],
-                    portraitId = "npc_am02",
-                    gender = "男",
-                    isPlayer = false,
-                    level = 8 + Mathf.RoundToInt(diff * 4),
-                    hp = mHp, maxHp = mHp, qi = 60, maxQi = 60,
-                    attack = Mathf.RoundToInt((req.IsBoss ? partyHp * .055f : Offense(stats) * .52f) * diff),
-                    speed = Math.Max(10, stats.Speed - 4 + (req.gateMorale == GateMorale.None ? i : (i - 1) % 3 + 1)),
-                    defense = Math.Max(5, Offense(stats) / 5),
-                    enemyProfile = minionProfiles[(i - 1) % minionProfiles.Length],
-                    dodge = 0.06f
-                });
-            }
-
-            AddKeqing(state, enemies, req, stats, partyHp, diff);
-            AddGuests(state, players, enemies, req, stats, partyHp, diff, catalog);
-            foreach (var enemy in enemies) enemy.element = catalog.Enemies[enemy.enemyProfile].element;
-            var leader = WorldMapData.Load().Factions.FirstOrDefault(faction => faction.PortraitId == req.enemyLeadPortrait);
-            var known = (leader?.martialArts ?? Array.Empty<string>()).Select(MartialArts.Find).Where(art => art != null);
-            enemies[0].knownMoves = MartialArts.KnownMoves(known, null, catalog.Skills.ContainsKey);
-            enemies[0].personalArts = req.commanderDuel && enemies[0].knownMoves.Length > 0;
+            var enemies = EnemyRoster(state, req, catalog);
+            AddGuests(state, players, enemies, req, catalog);
             return (players, enemies);
         }
 
-        /// <summary>
-        /// v1129 S2ECON: 客卿 replace the generic escorts (and fill empty slots up to four enemies). Each tier above A adds 8%
-        /// to an escort's 氣血 / 攻擊 baseline, and they start from a sturdier base (.72 / .60 instead of .58 / .52).
-        /// </summary>
-        private static void AddKeqing(GameState state, List<BattleCombatant> enemies, BattleRequest req, DerivedStats stats, float partyHp, float diff)
+        internal static List<BattleCombatant> EnemyRoster(GameState state, BattleRequest req, BattleCatalog catalog)
         {
-            // v1129 S2C: the defender's own 名宿 first, then (at most three) 客卿. Escort places 1–3 are replaced, any
-            // extra 名宿 join the reserve (BattleModel fields four). 客卿 alone behave exactly as in S2ECON (never past four).
+            string[] profiles = { "scout", "axe", "assassin" };
+            var enemies = new List<BattleCombatant>();
+            var roster = state.SandboxEncounterRoster(req);
+            for (int slot = 0; slot < roster.Length; slot++)
+            {
+                string profile = slot == 0 ? (req.IsBoss ? "boss" : "leader") : profiles[(slot - 1) % profiles.Length];
+                var person = roster[slot];
+                var unit = Opponent(state, person, catalog, profile);
+                unit.beast = req.BeastParty;
+                if (slot == 0)
+                {
+                    unit.gateRank = 2;
+                    unit.gateMorale = req.gateMorale;
+                    if (req.gateFaction?.leader == person.name)
+                        unit.gateIdentity = state.GateIdentity(req.gateFaction, person.name, unit.portraitId, unit.gender, unit.rank);
+                    unit.standee = string.IsNullOrEmpty(req.enemyLeadStandee) ? null : Resources.Load<Texture2D>(req.enemyLeadStandee);
+                    if (req.leadAsStandee || unit.standee != null) unit.spriteId = null;
+                    else unit.spriteId = "enemy_boss";
+                }
+                enemies.Add(unit);
+            }
+
+            // 名人優先、客卿次之。場上四人，其餘依原順序留在後備。
             var named = (req.defenderNotables ?? Array.Empty<KeqingFoe>()).Select(n => (foe: n, notable: true))
                 .Concat((req.keqingFoes ?? Array.Empty<KeqingFoe>()).Take(3).Select(k => (foe: k, notable: false))).ToArray();
-            if (named.Length == 0) return;
             for (int k = 0; k < named.Length; k++)
             {
-                var foe = named[k].foe;
-                float tier = 1f + .08f * (foe.tier - RankSystem.Index("A"));
-                int hp = Mathf.RoundToInt(stats.MaxHp * .72f * tier * diff);
-                string profile = foe.line is "blade" or "polearm" or "fist" ? "axe" : foe.line == "hidden" ? "assassin" : "scout";
-                var unit = new BattleCombatant
-                {
-                    name = foe.name,
-                    gateRank = named[k].notable ? 1 : 0,
-                    gateIdentity = req.gateFaction == null ? null : state.GateIdentity(req.gateFaction,
-                        foe.name, foe.portrait, foe.gender, RankSystem.At(foe.tier)),
-                    spriteId = req.gateFaction != null && foe.portrait != "npc_am02" ? null : "enemy_" + profile,
-                    portraitId = foe.portrait,
-                    gender = foe.gender ?? "男",
-                    isPlayer = false,
-                    level = 9 + Mathf.RoundToInt(diff * 4) + foe.tier,
-                    hp = hp, maxHp = hp, qi = 70, maxQi = 70,
-                    attack = Mathf.RoundToInt((req.IsBoss ? partyHp * .07f : Offense(stats) * .6f) * tier * diff),
-                    speed = Math.Max(10, stats.Speed - 2 + k),
-                    defense = Math.Max(5, Offense(stats) / 4),
-                    enemyProfile = profile,
-                    dodge = .07f
-                };
+                var (foe, notable) = named[k];
+                var person = state.FactionFighter(req.gateFaction, foe.name, foe.portrait, foe.gender, RankSystem.At(foe.tier), foe.line);
+                var unit = Opponent(state, person, catalog, foe.line is "blade" or "polearm" or "fist" ? "axe"
+                    : foe.line == "hidden" ? "assassin" : "scout");
+                unit.gateRank = notable ? 1 : 0;
+                if (req.gateFaction != null)
+                    unit.gateIdentity = state.GateIdentity(req.gateFaction, foe.name, unit.portraitId, unit.gender, unit.rank);
                 int slot = 1 + k;
                 if (slot < enemies.Count) enemies[slot] = unit;
-                else if (enemies.Count < 4 || named[k].notable || req.defenderNotables is { Length: > 0 }) enemies.Add(unit);
+                else if (enemies.Count < 4 || notable || req.defenderNotables is { Length: > 0 }) enemies.Add(unit);
             }
+            return enemies;
         }
 
-        /// <summary>
-        /// v1129 S2C 助陣. Enemy-side guests (other 包圍網 members' fighters) join behind the defender's own people. Player-side
-        /// guests are added after the boss was sized, so they really help (the boss does not grow with them). Same base as a
-        /// 客卿 (.72 氣血 / .60 攻擊 × 8% per tier above A) and attack × GameState.GuestCohesion (不如本派齊心).
-        /// 守方優勢 4: when the attackers number at least twice the defenders, the borrowed fighters go in first and the
-        /// attacking sect's own people wait behind; otherwise our first four go in and the guests wait after them.
-        /// </summary>
-        private static void AddGuests(GameState state, List<BattleCombatant> players, List<BattleCombatant> enemies, BattleRequest req,
-            DerivedStats stats, float partyHp, float diff, BattleCatalog catalog)
+        private static BattleCombatant Opponent(GameState state, DiscipleData person, BattleCatalog catalog, string profile)
+        {
+            var unit = Member(state, person, catalog, false);
+            unit.enemyProfile = profile;
+            unit.element = catalog.Enemies[profile].element;
+            if (person.portrait == "npc_am02") unit.spriteId = "enemy_" + profile;
+            return unit;
+        }
+
+        private static void AddGuests(GameState state, List<BattleCombatant> players, List<BattleCombatant> enemies,
+            BattleRequest req, BattleCatalog catalog)
         {
             BattleCombatant Build(WarHelper h, int k, bool ally)
             {
-                float tier = 1f + .08f * (RankSystem.Index(h.rank) - RankSystem.Index("A"));
-                string profile = new[] { "scout", "axe", "assassin" }[k % 3];
                 var faction = GameState.FindFaction(h.faction);
-                int hp = Mathf.RoundToInt(stats.MaxHp * .72f * tier * (ally ? 1f : diff));
-                return new BattleCombatant
-                {
-                    name = h.name, spriteId = ally ? null : "enemy_" + profile,
-                    gateIdentity = !ally && req.gateFaction != null && h.Named && faction != null
-                        ? state.GateIdentity(faction, h.name, h.role == "leader" ? faction.PortraitId : "npc_am02", "男", h.rank) : null,
-                    portraitId = h.role == "leader" && faction != null ? faction.PortraitId : "npc_am02",
-                    gender = "男", isPlayer = ally, guest = true,
-                    level = 9 + Mathf.RoundToInt(diff * 4) + RankSystem.Index(h.rank),
-                    hp = hp, maxHp = hp, qi = 70, maxQi = 70,
-                    attack = Mathf.RoundToInt((ally ? Offense(stats) * .6f : req.IsBoss ? partyHp * .07f : Offense(stats) * .6f)
-                        * tier * (ally ? 1f : diff) * GameState.GuestCohesion),
-                    speed = Math.Max(10, stats.Speed - 2 + k % 3),
-                    defense = Math.Max(5, Offense(stats) / 4),
-                    element = ally ? "水" : null, enemyProfile = ally ? null : profile, dodge = .06f
-                };
+                var person = state.FactionFighter(faction, h.name, fallbackRank: h.rank);
+                var unit = Opponent(state, person, catalog, new[] { "scout", "axe", "assassin" }[k % 3]);
+                unit.isPlayer = ally;
+                unit.guest = true;
+                unit.attack = Mathf.RoundToInt(unit.attack * GameState.GuestCohesion);
+                unit.internalAttack = Mathf.RoundToInt(unit.internalAttack * GameState.GuestCohesion);
+                if (!ally && req.gateFaction != null && h.Named && faction != null)
+                    unit.gateIdentity = state.GateIdentity(faction, h.name, unit.portraitId, unit.gender, unit.rank);
+                return unit;
             }
             if (req.foeGuests is { Length: > 0 })
                 enemies.AddRange(req.foeGuests.Select((h, k) => Build(h, k, false)));
@@ -343,6 +277,7 @@ namespace Wuxia
             {
                 // v1124 B10/A5: the battle HUD names the protagonist, never 「三師兄／三師姐」.
                 memberId = GameState.HeroId,
+                rank = state.FighterRank(state.Protagonist.lines, state.Protagonist.weapon),
                 name = !string.IsNullOrWhiteSpace(state.Protagonist.name) ? state.Protagonist.name
                     : state.Protagonist.title,
                 standee = CharacterFactory.HeroOriginStandee(state.Protagonist.gender,
@@ -383,6 +318,7 @@ namespace Wuxia
             return state.ApplyBattleTalents(d.id, new BattleCombatant
             {
                 memberId = d.id,
+                rank = state.FighterRank(lines, d.weapon),
                 name = d.name,
                 spriteId = null,
                 portraitId = PortraitService.IdOrDefault(d.portrait, d.id),

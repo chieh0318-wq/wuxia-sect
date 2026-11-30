@@ -298,6 +298,7 @@ namespace Wuxia
             ActionPoints = ApMax;
             if (monthClosing)
             {
+                TrainSandboxWorld();
                 UpdatePrisonerLoyalty(report, () => UnityEngine.Random.value);
                 RaidMonth(report);
                 FactionMonth(report);

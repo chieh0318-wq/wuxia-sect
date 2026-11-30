@@ -74,23 +74,23 @@ namespace Wuxia
         internal void ChooseCampaignAssignment(GameState state, string title, Action<string[]> selected) =>
             ChooseAboveMap(state, title, "campaign", 10, selected);
 
-        internal void ChooseMapAssignment(GameState state, string title, Action<string[]> selected)
+        internal void ChooseMapAssignment(GameState state, string title, Action<string[]> selected, string opposition = null)
         {
             bool assaultOrMarch = !string.IsNullOrEmpty(title) &&
                 (title.Contains("攻") || title.Contains("討") || title.Contains("征") || title.Contains("舉派") || title.Contains("前往") || title.Contains("行軍"));
-            ChooseAboveMap(state, title, assaultOrMarch ? "campaign" : "secret_realm", assaultOrMarch ? 20 : 4, selected);
+            ChooseAboveMap(state, title, assaultOrMarch ? "campaign" : "secret_realm", assaultOrMarch ? 20 : 4, selected, preview: opposition);
         }
 
         private void ChooseAboveMap(GameState state, string title, string actionId, int limit,
             Action<string[]> selected, Func<string, float> chance = null,
-            Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null)
+            Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null, string preview = null)
         {
             var layer = canvas.GetComponent<Canvas>();
             int order = layer.sortingOrder;
             layer.sortingOrder = 60;
             void Restore() => layer.sortingOrder = order;
             ChooseAssignment(state, title, actionId, limit,
-                party => { Restore(); selected(party); }, Restore, chance, outcomes: outcomes);
+                party => { Restore(); selected(party); }, Restore, chance, preview: _ => preview, outcomes: outcomes);
         }
 
         private Action AssignmentBack

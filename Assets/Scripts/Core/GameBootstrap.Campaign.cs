@@ -205,6 +205,16 @@ namespace Wuxia
                 : "階前山風未止。來人衣上血跡已乾，仍站得筆直。" }, buttons.ToArray(), null);
         }
 
+        private string AssaultRanks(MapFaction foe) => state.SandboxOpposition(state.AssaultBattleRequest(foe));
+
+        private string PartyRanks(string[] party) => "我方　" + string.Join("、", party.Select(id =>
+        {
+            var member = state.Disciples.Find(d => d.id == id);
+            string rank = id == GameState.HeroId ? state.FighterRank(state.Protagonist.lines, state.Protagonist.weapon)
+                : member == null ? "尚待探明" : state.FighterRank(member);
+            return $"{state.SparName(id)}【{rank}】";
+        }));
+
         private void StartOffensiveCampaign(MapNode node, MapFaction foe, Action<string> finished)
         {
             if (campaignOpen || ui.BattleOpen) return;
@@ -231,12 +241,12 @@ namespace Wuxia
             void ChooseAssaultAid(string[] party)
             {
                 var invited = new List<WarHelper>();
-                var lines = new List<string>();
+                var lines = new List<string> { AssaultRanks(foe), PartyRanks(party) };
                 var allied = state.LeagueAssaultHelpers(foe);
                 var guarding = state.DefenderLeagueHelpers(foe);
                 var options = state.AssaultAidOptions(node.id, foe);
                 string far = state.AidTooFar(node.id, foe.id);
-                if (allied.Length == 0 && guarding.Length == 0 && options.Length == 0 && far == null) { Fight(party, invited); return; }
+
                 if (allied.Length > 0)
                     lines.Add($"盟中各派依約遣人助陣：{string.Join("、", allied.Select(h => h.name))}。諸派掌門坐鎮本山，未曾親至。");
                 if (guarding.Length > 0)
@@ -261,25 +271,12 @@ namespace Wuxia
 
             void Fight(string[] party, List<WarHelper> invited)
             {
-                // v1129 S: shared with the balance sim; adds AI defenses, leader rank vs hero 主修 and 包圍網 state.
-                int enemyTotal = state.AssaultEnemyCount(foe);
-                float diff = state.AssaultDifficulty(foe);
                 string prisonerReport = null;
                 var refusals = new List<string>();
-                var req = new BattleRequest
-                {
-                    encounter = BattleEncounter.Boss,
-                    ground = BattleGround.MountainGate,
-                    expeditionParty = party,
-                    enemyCount = enemyTotal,
-                    enemyLeadName = !string.IsNullOrWhiteSpace(foe.leader) ? foe.leader : foe.Label + "掌門",
-                    enemyLeadPortrait = foe.PortraitId,
-                    leadAsStandee = true,
-                    commanderDuel = true,
-                    difficulty = diff,
-                    onBattleRefusal = refusals.Add,
-                    onGateAftermath = outcomes => prisonerReport = state.TakeGatePrisoners(outcomes),
-                    onComplete = won =>
+                var req = state.AssaultBattleRequest(foe, party, invited);
+                req.onBattleRefusal = refusals.Add;
+                req.onGateAftermath = outcomes => prisonerReport = state.TakeGatePrisoners(outcomes);
+                req.onComplete = won =>
                     {
                         int fameBefore = state.Reputation;
                         string leagueNews = null;
@@ -311,10 +308,7 @@ namespace Wuxia
                                 ? "\n守門弟子請示：「掌門可往人事名冊，親自發落俘虜。」" : ""));
                         if (won && node.id == "xiaoshan" && state.RouteFlag("reclaimed_xiaoshan") == 0)
                             TriggerReclaimXiaoshanStory();
-                    }
                 };
-                // v1129 S2C: 客卿 (S2ECON), the defender's 名宿 (守方全員上場), league guards, and our invited / league helpers.
-                state.FillAssaultRoster(req, foe, invited);
                 ui.StartTurnBattle(state, req, this);
             }
 
@@ -324,7 +318,7 @@ namespace Wuxia
                 return;
             }
             // No pre-staged party: allow dispatching unlimited sect members (all-out sect assault!).
-            ui.ChooseMapAssignment(state, $"舉派攻山・{node.Label}（不限人數）", LaunchMartialAssault);
+            ui.ChooseMapAssignment(state, $"舉派攻山・{node.Label}（不限人數）", LaunchMartialAssault, AssaultRanks(foe));
         }
 
         /// <summary>v1129 #5: Special restoration story when the player reclaims the ancestral Xiaoshan mountain gate.</summary>

@@ -40,7 +40,7 @@ namespace Wuxia
             public bool hasFameAxes;
             public int goodFame, evilFame, neutralFame;
             public string[] buildings;
-            public DiscipleData[] disciples;
+            public DiscipleData[] disciples, sandboxRoster;
             public ProtagonistData protagonist;
             public StoryProgress story;
         }
@@ -105,6 +105,7 @@ namespace Wuxia
             try
             {
                 _ = HeroTalentCap;
+                EnsureSandboxWorld();
                 Story.martialProgressScalePb = MartialProgressMax;
                 var snapshot = new SaveData
                 {
@@ -112,7 +113,7 @@ namespace Wuxia
                     reputation = Reputation, actionPoints = ActionPoints, hasFameAxes = true,
                     goodFame = GoodFame, evilFame = EvilFame, neutralFame = NeutralFame,
                     buildings = Buildings.Select(building => building?.id ?? "").ToArray(),
-                    disciples = Disciples.ToArray(), protagonist = Protagonist, story = Story
+                    disciples = Disciples.ToArray(), sandboxRoster = sandboxFighters.Values.ToArray(), protagonist = Protagonist, story = Story
                 };
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 string temp = path + ".tmp";
@@ -210,6 +211,9 @@ namespace Wuxia
                     hero.gear ??= Array.Empty<GearItem>();
                     state.Protagonist = hero;
                 }
+                foreach (var fighter in snapshot.sandboxRoster ?? Array.Empty<DiscipleData>())
+                    if (!string.IsNullOrEmpty(fighter?.id)) state.sandboxFighters[fighter.id] = fighter;
+                state.EnsureSandboxWorld();
                 state.Story = snapshot.story ?? new StoryProgress();
                 // JsonUtility can materialize absent inline objects with empty faction ids.
                 if (string.IsNullOrEmpty(state.Story.sectRaid?.faction)) state.Story.sectRaid = null;
@@ -262,6 +266,7 @@ namespace Wuxia
                 state.MigrateHeroTalentEffects();
                 _ = state.HeroTalentCap;
                 state.ActionPoints = Mathf.Clamp(snapshot.actionPoints, 0, state.ApMax);
+                if (state.sandboxFightersAdded) state.Save(path);
                 return state;
             }
             catch (Exception error)

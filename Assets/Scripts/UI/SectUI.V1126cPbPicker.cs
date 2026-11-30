@@ -64,7 +64,9 @@ namespace Wuxia
             int remaining = AssignmentSystem.Remaining(state, id);
             bool spar = action == "sparring";
             bool campaign = action == "campaign";
-            var line = spar ? state.CurrentStudyLine(id) : state.MemberLines(id).FirstOrDefault(entry => entry?.id == skill);
+            bool showCombatRank = campaign || action == "secret_realm";
+            var line = spar ? state.CurrentStudyLine(id) : showCombatRank ? RankSystem.BestCombat(state.MemberLines(id))
+                : state.MemberLines(id).FirstOrDefault(entry => entry?.id == skill);
             int grade = RankSystem.Order(line?.rank);
             int attr = attribute == "cha" ? AssignmentSystem.Eloquence(state, id) : AssignmentSystem.Attribute(state, id, attribute);
             string attrName = attribute == "cha" ? "口才" : AttributeSystem.Names[AttributeSystem.Index(attribute)];
@@ -80,6 +82,11 @@ namespace Wuxia
                 : $"{prediction.Quality:P0}";
             string qualityTip = BuildQualityTip(state, id, action, matchedText);
             string skillText = line == null ? "—" : $"{EffectText.LineName(line.id)} {line.rank}";
+            if (showCombatRank && line != null)
+            {
+                string weapon = id == GameState.HeroId ? state.Protagonist.weapon : state.Disciples.Find(d => d.id == id)?.weapon;
+                skillText = $"{EffectText.LineName(line.id)} 【{state.FighterRank(state.MemberLines(id), weapon)}】";
+            }
             if (!spar && line != null && !RankSystem.IsCombat(line.id))
                 skillText += $"\n{state.WorkPractice(id, line.id)?.xp ?? 0}／{GameState.LifeProgressMax}";
             bool variableOdds = chance.HasValue || action is "explore" or "gather_rumors";

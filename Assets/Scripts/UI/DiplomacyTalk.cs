@@ -239,8 +239,15 @@ namespace Wuxia
                 backdrop.uvRect = crop <= 1 ? new Rect((1 - crop) / 2, 0, crop, 1)
                     : new Rect(0, (1 - 1 / crop) / 2, 1, 1 / crop);
             }
-            backdrop.color = new Color(.86f, .83f, .78f);
+            backdrop.color = state.Season switch
+            {
+                SectSeason.Spring => Courtyard.Tint("#E5DDCC"),
+                SectSeason.Summer => Courtyard.Tint("#C5D6C2"),
+                SectSeason.Autumn => Courtyard.Tint("#E7C4A1"),
+                _ => Courtyard.Tint("#D7E3EC")
+            };
             backdrop.raycastTarget = false;
+            SeasonArt.Layer(backdrop.rectTransform, state.Season, .63f);
             var head = MapUi.Kit(page, "刊首", 18, 10, 1512, 68, "Wood");
             MapUi.Text(head, (action?.name ?? incident.title) + "　・　" + stage, 24, 0, 770, 68, 36, MapUi.Paper);
             MapUi.Text(head, $"{state.SectLabel}　／　{target.Label}", 800, 0, 684, 68, 24, MapUi.Gold, TextAnchor.MiddleRight);

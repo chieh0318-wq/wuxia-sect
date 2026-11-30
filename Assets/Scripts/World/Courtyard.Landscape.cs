@@ -61,7 +61,8 @@ namespace Wuxia
             var plane = Part("Packed courtyard earth", PrimitiveType.Plane, root,
                 new(0, -.055f, 0), new(yardWidth / 10, 1, 4.2f), Color.white);
             // Unity's plane UVs run in reverse world X and Z.
-            PaintEarth(plane.GetComponent<Renderer>(), new Vector4(-1, -1, 1, 1), Color.white);
+            yardSurface = plane.GetComponent<Renderer>();
+            PaintEarth(yardSurface, new Vector4(-1, -1, 1, 1), Color.white);
         }
 
         private void PaintEarth(Renderer surface, Vector4 uv, Color color)

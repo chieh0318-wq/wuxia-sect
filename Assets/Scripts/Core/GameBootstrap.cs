@@ -18,7 +18,7 @@ namespace Wuxia
             string[] args = Environment.GetCommandLineArgs();
             MuteAudio = Application.isBatchMode || args.Contains("-wuxiaCapture") ||
                 args.Contains("-wuxiaCaptureRes") || args.Contains("-wuxiaQuitAfter") ||
-                args.Contains("-wuxiaDiplomacyCapture") ||
+                args.Contains("-wuxiaDiplomacyCapture") || args.Contains("-wuxiaSeasonCapture") ||
                 args.Contains("-runTests");
             if (MuteAudio)
             {
@@ -77,6 +77,9 @@ namespace Wuxia
             ShowTitle();
             if (capture >= 0 && capture + 1 < args.Length)
                 StartCoroutine(Capture(args[capture + 1]));
+            else if (Array.IndexOf(args, "-wuxiaSeasonCapture") is int seasonCapture &&
+                seasonCapture >= 0 && seasonCapture + 1 < args.Length)
+                StartCoroutine(CaptureSeasons(args[seasonCapture + 1]));
             else if (diplomacyCapture >= 0 && diplomacyCapture + 1 < args.Length)
                 StartCoroutine(CaptureDiplomacy(args[diplomacyCapture + 1]));
             // Smoke tests: "-wuxiaQuitAfter 20" exits cleanly after N seconds so no process has to be killed.
@@ -141,6 +144,7 @@ namespace Wuxia
 
         private void EnterCourtyard(GameState next, bool startTutorial, bool resumeTutorial = false)
         {
+            ResetSeasonPresentation(next);
             state = next;
             ui.CreationCancel = null;
             ui.GoalsFromSystem = () => ui.ShowSectGoals(next, ui.ShowSystemMenu);
@@ -196,6 +200,7 @@ namespace Wuxia
         {
             world = new Courtyard(transform, ui, state.CourtyardCells(),
                 state.Data.Start.slots.Where(slot => slot.scale <= state.SectScale).ToArray(), state.SectScale);
+            ApplyCourtyardSeason();
             controls?.SetCourtyardScale(state.SectScale);
             for (int index = 0; index < state.Buildings.Length; index++)
             {
@@ -312,6 +317,7 @@ namespace Wuxia
 
         private void ReturnToTitle()
         {
+            ResetSeasonPresentation(null);
             if (choosingBuilding) CancelBuild();
             state = null;
             newGame = null;

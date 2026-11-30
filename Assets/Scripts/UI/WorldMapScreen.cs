@@ -60,6 +60,7 @@ namespace Wuxia
             data ??= WorldMapData.Load();
             seats ??= new HashSet<string>(data.Factions.Select(f => f.seat));
             if (canvas == null) Build();
+            RefreshSeason();
             canvas.gameObject.SetActive(true);
             intel.Close();
             diplomacy.Close();
@@ -129,10 +130,9 @@ namespace Wuxia
             viewport.gameObject.AddComponent<RectMask2D>();
             map = MapUi.Rect(viewport,"Projected map",0,0,MapWidth,MapHeight);
             map.pivot = new Vector2(.5f,.5f);
-            var image = map.gameObject.AddComponent<RawImage>();
-            image.texture = Resources.Load<Texture2D>("WorldMap/world_map_san10") ?? M2RuntimeAssets.Load()?.map;
-            image.color = image.texture == null ? MapUi.Paper : Color.white;
-            image.raycastTarget = false;
+            worldMapImage = map.gameObject.AddComponent<RawImage>();
+            worldMapImage.texture = Resources.Load<Texture2D>("WorldMap/world_map_san10") ?? M2RuntimeAssets.Load()?.map;
+            worldMapImage.raycastTarget = false;
             var regions = MapUi.Rect(map,"Region names",0,0,MapWidth,MapHeight);
             var roads = MapUi.Rect(map,"Post roads",0,0,MapWidth,MapHeight);
             routeLayer = MapUi.Rect(map,"Travel route",0,0,MapWidth,MapHeight);
@@ -205,7 +205,7 @@ namespace Wuxia
 
         private static readonly Dictionary<string, Texture2D> Icons = new();
 
-        private static Texture2D Icon(string type)
+        private Texture2D Icon(string type)
         {
             string id = type switch
             {
@@ -214,6 +214,13 @@ namespace Wuxia
                 "pass" => "map_pass_gate",
                 _ => "map_city_minor"
             };
+            if (host is GameState game)
+            {
+                string seasonal = id + "_" + SeasonArt.Suffix(game.Season);
+                if (!Icons.TryGetValue(seasonal, out var variant))
+                    Icons[seasonal] = variant = Resources.Load<Texture2D>("WorldMap/" + seasonal);
+                if (variant != null) return variant;
+            }
             if (!Icons.TryGetValue(id, out var texture) || texture == null)
                 Icons[id] = texture = Resources.Load<Texture2D>("WorldMap/" + id);
             return texture;
@@ -368,6 +375,24 @@ namespace Wuxia
             }
         }
 
+        private readonly List<(MapNode node, RawImage image)> seasonalMarkers = new();
+        private RawImage worldMapImage;
+
+        internal void RefreshSeason()
+        {
+            if (worldMapImage != null)
+                worldMapImage.color = worldMapImage.texture == null ? MapUi.Paper : (host as GameState)?.Season switch
+                {
+                    SectSeason.Spring => Courtyard.Tint("#F4F2DF"),
+                    SectSeason.Summer => Courtyard.Tint("#DAF0E7"),
+                    SectSeason.Autumn => Courtyard.Tint("#FFE2B9"),
+                    SectSeason.Winter => Courtyard.Tint("#DDE4FD"),
+                    _ => Color.white
+                };
+            foreach (var (node, image) in seasonalMarkers)
+                image.texture = IconFor(node);
+        }
+
         private void AddNode(MapNode node)
         {
             Vector2 p = Position(node);
@@ -386,6 +411,7 @@ namespace Wuxia
             shade.raycastTarget = false;
             var art = MapUi.Rect(marker, "據點圖示", 0, 0, width, height).gameObject.AddComponent<RawImage>();
             art.texture = texture;
+            seasonalMarkers.Add((node, art));
             art.color = texture == null ? MapUi.Ink : Color.white;
             art.raycastTarget = true;
             var alert = MapUi.Text(marker, "戰", width - 12, -14, 28, 28, 21, Color.white,

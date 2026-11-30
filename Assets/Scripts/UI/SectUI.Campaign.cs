@@ -49,6 +49,7 @@ namespace Wuxia
                     image.color = new Color(.62f, .64f, .57f);
                     image.raycastTarget = false;
                 }
+                SeasonArt.Layer(stage, state.Season, .55f);
                 var header = MapUi.Kit(stage, "軍令", 15, 12, 1370, 85, "Lacquer");
                 MapUi.Text(header, title, 20, 4, 980, 44, 32, MapUi.Gold);
                 string status = battle.Surprise ? "敵軍突襲・無法選陣" : $"守備加成 {battle.Prepared}";

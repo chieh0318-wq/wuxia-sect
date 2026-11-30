@@ -61,6 +61,8 @@ namespace Wuxia
                 background.color = new Color(.82f, .79f, .75f);
             }
 
+            SeasonArt.Layer(bgRect, state.Season, .55f);
+
             // ── TOP HUD: Left Player Lead | Center Round Medallion | Right Enemy Lead ──
             var lead = players[0];
             var enemyLead = enemies[0];

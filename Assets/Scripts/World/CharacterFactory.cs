@@ -223,6 +223,11 @@ namespace Wuxia
 
         internal static Texture2D HeroOriginStandee(string gender, string lookId, string backgroundId, string title)
         {
+            // v1130: Respect the player's chosen hero look (hero_m1..12 / hero_f1..12) first so all 24 portraits
+            // display their own unique full-body 3D standee in creation preview, courtyard, and battle!
+            if (!string.IsNullOrWhiteSpace(lookId) && Resources.Load<Texture2D>("Standees/" + lookId) is Texture2D lookTexture)
+                return lookTexture;
+
             string sex = gender == "女" ? "f" : "m";
             string outfit = (backgroundId, sex) switch
             {

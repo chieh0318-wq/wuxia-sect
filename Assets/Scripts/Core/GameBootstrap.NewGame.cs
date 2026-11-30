@@ -233,15 +233,10 @@ namespace Wuxia
             var bgOptions = characters.backgrounds ?? Array.Empty<CreationOption>();
             background ??= bgOptions.FirstOrDefault();
 
-            if (string.IsNullOrWhiteSpace(state.Story.customSectName))
-                state.Story.customSectName = GameState.RandomSectName();
             ui.ShowCreation("形貌與出身", Array.Empty<string>(), Back(Begin), StartTalents, StartTalents);
             ui.CreationSummary(Sheet(ChosenTalents, ChosenSkills, "出身"));
             ui.CreationNameAndGender(hero.name, value => hero.name = string.IsNullOrWhiteSpace(value) ? SuggestedName() : value.Trim(),
                 SuggestedName, hero.gender, gender => { if (gender != hero.gender) ChooseGender(gender); });
-            ui.CreationSectNameInput(state.Story.customSectName,
-                value => state.Story.customSectName = string.IsNullOrWhiteSpace(value) ? GameState.RandomSectName() : value.Trim(),
-                GameState.RandomSectName, GameState.SuggestedSectNames.Take(5).ToArray());
             ui.CreationPortraitStrip(looks, look, background?.id, hero.title, candidate =>
             {
                 look = candidate;
@@ -825,7 +820,7 @@ namespace Wuxia
                     else
                     {
                         AssignShelterLocation(disaster?.id, option.id);
-                        Play(option.beats, () => Play(story.closingBeats, Finish, Finish), Finish);
+                        Play(option.beats, () => Play(story.closingBeats, ChooseExileSectName, ChooseExileSectName), ChooseExileSectName);
                     }
                 }, banner: true, effect: EffectText.Describe(option.effects, state));
         }
@@ -863,12 +858,43 @@ namespace Wuxia
         {
             AudioManager.Music("jianghu_map");
             var options = story.locations ?? Array.Empty<StoryLocation>();
-            if (options.Length == 0) { Play(story.closingBeats, Finish, Finish); return; }
+            if (options.Length == 0) { Play(story.closingBeats, ChooseExileSectName, ChooseExileSectName); return; }
             ui.ShowSettlementMap(state, options, FormatStory(story.locationPrompt), option =>
             {
                 SetLocation(option);
-                Play(story.closingBeats, Finish, Finish);
+                Play(story.closingBeats, ChooseExileSectName, ChooseExileSectName);
             }, null, previewFirst);
+        }
+
+        /// <summary>v1130: After losing Xiaoshan and picking a new refuge, let the player name their exile sect.</summary>
+        private void ChooseExileSectName()
+        {
+            ui.CloseStoryBeat();
+            string siteName = WorldMapData.Load().NodeLabel(state.StartNode);
+            string localPick = !string.IsNullOrWhiteSpace(siteName) && siteName != "崤山"
+                ? siteName + "劍廬" : GameState.RandomSectName();
+            if (string.IsNullOrWhiteSpace(state.Story.customSectName))
+                state.Story.customSectName = localPick;
+            string draft = state.Story.customSectName;
+            string[] quickPicks = new[] { localPick }
+                .Concat(GameState.SuggestedSectNames.Where(n => n != localPick))
+                .Take(5).ToArray();
+            ui.ShowCreation("重立門戶・暫定門號",
+                new[]
+                {
+                    $"崤山舊山門已失，眾人於【{siteName}】重整旗鼓。為避仇敵耳目並昭示新生，請為本門暫定名號：",
+                    "（可自由輸入、點選下方推薦或隨機門號；日後隨時可於「人事 → 更改門號」修改，光復崤山時亦可選擇重舉【崤山劍門】大旗。）"
+                },
+                new (string, Action)[]
+                {
+                    ("開山立幟・踏入江湖", () =>
+                    {
+                        state.Story.customSectName = string.IsNullOrWhiteSpace(draft) ? localPick : draft.Trim();
+                        Finish();
+                    })
+                }, null);
+            ui.CreationSectNameInput(draft, v => { if (!string.IsNullOrWhiteSpace(v)) draft = v.Trim(); },
+                GameState.RandomSectName, quickPicks);
         }
 
         private void SetLocation(StoryLocation option)

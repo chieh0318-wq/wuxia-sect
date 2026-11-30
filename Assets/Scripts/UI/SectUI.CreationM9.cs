@@ -42,7 +42,8 @@ namespace Wuxia
         {
             var row = CreationRow("門派名稱", 54);
             var tag = Label(row, "暫定門號", 20, TextAnchor.MiddleLeft);
-            tag.color = KoeiUiKit.GoldBright;
+            tag.color = Ink;
+            tag.fontStyle = FontStyle.Bold;
             Anchor(tag.rectTransform, Vector2.zero, new(0, 1), new(6, 4), new(102, -4));
 
             var entry = Panel("門號輸入", row, Vector2.zero, Vector2.one, new(106, 4), new(-160, -4));

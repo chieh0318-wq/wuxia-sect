@@ -213,7 +213,7 @@
           "name": "劫獄出走，亡命江湖",
           "summary": "{sect}並未私藏甲兵，便一個字也不認。一位背劍的女鏢師夜開縣獄，眾人亡命出走。官府冊上是逃犯，江湖人口中是好漢。",
           "effects": [
-            { "key": "reputation", "value": 20, "ref": "" },
+            { "key": "reputation", "value": 20, "ref": "good" },
             { "key": "relation", "value": -40, "ref": "yushitai" },
             { "key": "relation", "value": -30, "ref": "jinwuwei" },
             { "key": "silver", "value": -30, "ref": "" },
@@ -309,7 +309,7 @@
           "name": "夜襲伏牛，一刀兩斷",
           "summary": "不求誰，也不跪誰。一個走索的戲班女孩領路，三更夜襲伏牛山後院，把同門一個不少地搶回來——從此與伏牛劍派是死仇。",
           "effects": [
-            { "key": "reputation", "value": 20, "ref": "" },
+            { "key": "reputation", "value": 20, "ref": "good" },
             { "key": "relation", "value": -30, "ref": "funiu" },
             { "key": "silver", "value": -20, "ref": "" },
             { "key": "food", "value": -10, "ref": "" },
@@ -399,7 +399,7 @@
           "name": "施藥立名，另闢山門",
           "summary": "不靠誰。疫中活下來的人都記得，是誰給他們端過藥。{sect}兩手空空地走，身後跟著的，是一路的名聲和自願追隨的人。",
           "effects": [
-            { "key": "reputation", "value": 30, "ref": "" },
+            { "key": "reputation", "value": 30, "ref": "good" },
             { "key": "relation", "value": 10, "ref": "henan_fu" },
             { "key": "silver", "value": -20, "ref": "" },
             { "key": "food", "value": -10, "ref": "" },

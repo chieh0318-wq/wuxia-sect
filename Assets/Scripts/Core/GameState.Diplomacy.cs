@@ -260,7 +260,7 @@ namespace Wuxia
         internal float DiploChance(DiploAction action, MapFaction faction, string worker = null)
         {
             int eloquence = worker == null ? Eloquence(out _) : AssignmentSystem.Eloquence(this, worker);
-            float gap = Mathf.Clamp((Prestige - Diplomacy.Strength(faction)) * .004f, -.2f, .2f);
+            float gap = FameGap(faction) + FameAffinity(action, faction);
             float talent = TalentValue(worker ?? EnvoyId ?? HeroId, "diplomacy", 20) / 100f;
             float chance = talent + action.chance / 100f + (eloquence - 15) * AttributeSystem.DiplomacyPerPoint +
                 Attitude(faction) * .003f + gap + Legitimacy / 100f;
@@ -329,7 +329,7 @@ namespace Wuxia
                 {
                     gain = Mathf.Max(0, Mathf.Min(gain, 10 - Attitude(faction)));
                     int repBefore = Reputation;
-                    ApplyEffects(new[] { new GameEffect { key = "reputation", value = 2 } });
+                    GainReputation(2, ReputationKind.Good);
                     extra = $"聲望 +{Reputation - repBefore}。";
                     break;
                 }
@@ -345,7 +345,12 @@ namespace Wuxia
                         extra += $"{enemy.Label}視本派為敵，態度 {shift:+0;-0;0}。";
                     }
                     break;
-                case "intimidate": SetTie(faction, Diplomacy.Awed, true); break;
+                case "intimidate":
+                    SetTie(faction, Diplomacy.Awed, true);
+                    int evilBefore = EvilFame;
+                    GainReputation(3, ReputationKind.Evil);
+                    extra = $"惡名 +{EvilFame - evilBefore}。";
+                    break;
                 case "vassal": SetTie(faction, Diplomacy.Vassal, true); break;
                 case "merge":
                 {

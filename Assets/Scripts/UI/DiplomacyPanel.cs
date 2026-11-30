@@ -157,8 +157,8 @@ namespace Wuxia
         {
             if (state == null) return;
             int eloquence = state.Eloquence(out string envoy);
-            header.text = $"銀兩 {state.Silver}　聲望 {state.Reputation}　行動力 {state.ActionPoints}／{state.ApMax}　" +
-                $"本派聲威 {state.Prestige}　使者 {envoy}（口才 {eloquence}）";
+            header.text = $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　使者 {envoy}（口才 {eloquence}）\n" +
+                $"總聲望 {state.Reputation}　善 {state.GoodFame}　惡 {state.EvilFame}　中立 {state.NeutralFame}　{state.FameSpectrum}";
             MapUi.Select(factionsTab, !victoryView && !specialView);
             MapUi.Select(specialTab, !victoryView && specialView);
             MapUi.Select(victoryTab, victoryView);
@@ -269,13 +269,17 @@ namespace Wuxia
             MapUi.Text(detail, "態度", 136, 110, 70, 30, 20, MapUi.Ink);
             MapUi.Text(detail, known ? $"{Diplomacy.AttitudeLabel(attitude)}　{attitude:+0;-0;0}" : "？", 206, 110, 260, 30, 22,
                 known ? Diplomacy.AttitudeColor(attitude) : MapUi.Ink, TextAnchor.MiddleLeft, "Numbers");
-            if (known) Bar(detail, 136, 146, 494, 12, attitude);
+            if (known)
+            {
+                var fame = FactionFame.Of(faction);
+                int total = state.FactionFameTotal(faction);
+                MapUi.Text(detail, $"總聲望 {total}　善 {fame.good}　惡 {fame.evil}　中立 {total - fame.good - fame.evil}　{GameState.Spectrum(fame.good, fame.evil)}",
+                    136, 141, 494, 25, 18, MapUi.Ink);
+            }
 
             int strength = Diplomacy.Strength(faction), prestige = state.Prestige;
-            float ratio = Diplomacy.Data.weakRatio;
-            string weak = Diplomacy.Group(faction) == "court" ? "可遣使議約" :
-                prestige >= strength * ratio ? "衰弱門派，已可收為附庸" : prestige >= strength ? "可以聲望威懾" : "實力尚在本派之上";
-            MapUi.Text(detail, $"實力 {strength}　本派聲威 {prestige}　{weak}", 0, 170, 630, 28, 19, MapUi.Ink);
+            string fameEdge = known ? $"　聲望差 {state.FameGap(faction) * 100:+0;-0;0} 點" : "";
+            MapUi.Text(detail, $"實力 {strength}　本派聲威 {prestige}{fameEdge}", 0, 170, 630, 28, 19, MapUi.Ink);
             var tie = state.Tie(faction.id);
             string tribute = (ties & Diplomacy.Vassal) != 0
                 ? $"　朝貢每月 {Mathf.Clamp(faction.money / 600, 5, 30)} 兩・附庸 {state.MonthStamp - (tie?.since ?? state.MonthStamp)} 個月" : "";
@@ -297,7 +301,7 @@ namespace Wuxia
                 string cost = $"行動力{action.ap}" + (action.silver > 0 ? $"・銀兩{action.silver}" : "") +
                     (action.reputation > 0 ? $"・聲望{action.reputation}" : "");
                 MapUi.Text(detail, cost, x, y + 52, 202, 26, 18, MapUi.Paper, TextAnchor.MiddleCenter, "Numbers");
-                MapUi.Text(detail, block == null ? $"成功率 {state.DiploChance(action, faction):P0}" : block, x, y + 80, 202, 28, 18,
+                MapUi.Text(detail, block == null ? $"成功率 {state.DiploChance(action, faction):P0}" + (known && state.FameAffinity(action, faction) > 0 ? $"・善惡 +{state.FameAffinity(action, faction) * 100:0} 點" : "") : block, x, y + 80, 202, 28, 18,
                     block == null ? MapUi.Gold : new Color(.96f, .62f, .50f), TextAnchor.MiddleCenter);
             }
             string note = string.IsNullOrEmpty(result)

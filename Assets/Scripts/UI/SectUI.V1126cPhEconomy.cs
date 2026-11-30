@@ -21,6 +21,15 @@ namespace Wuxia
                 resourceCells[index] = cell;
             if (cell.TryGetComponent<Graphic>(out var graphic))
                 graphic.raycastTarget = true;
+            if (index == 3)
+            {
+                lines.InsertRange(0, new[]
+                {
+                    $"總聲望 {resourceState.Reputation}　{resourceState.FameSpectrum}",
+                    $"善名 {resourceState.GoodFame}　惡名 {resourceState.EvilFame}",
+                    $"中立名氣 {resourceState.NeutralFame}", ""
+                });
+            }
             if (index == 5 && cell.TryGetComponent<ApHud>(out var hud))
             {
                 hud.UseExternalBreakdown = true;

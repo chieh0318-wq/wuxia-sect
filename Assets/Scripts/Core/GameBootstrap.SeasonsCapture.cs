@@ -68,7 +68,18 @@ namespace Wuxia
                     yield return null;
                     Shot("map_" + suffix);
 
-                    foreach (var (faction, label) in new[] { (city, "city"), (sect, "sect") })
+                    var visits = new System.Collections.Generic.List<(MapFaction faction, string label, string texture)>
+                    {
+                        (city, "city", "town_" + suffix),
+                        (sect, "sect", season == SectSeason.Winter ? "songshan_winter" : "songshan")
+                    };
+                    if (season == SectSeason.Summer)
+                    {
+                        visits.Add((GameState.FindFaction("huayue"), "mountain", "high_mountain"));
+                        visits.Add((GameState.FindFaction("lingnan_dongzhai"), "forest", "forest"));
+                        visits.Add((GameState.FindFaction("chicheng"), "waterfall", "waterfall"));
+                    }
+                    foreach (var (faction, label, texture) in visits)
                     {
                         var visit = MapUi.Rect(mapCanvas.transform, "拜訪", 0, 0, 1600, 900);
                         state.SetFactionKnown(faction.id);
@@ -86,6 +97,9 @@ namespace Wuxia
                         // Pass the arrival narration to show the venue itself with the actual visitor and host.
                         visit.GetComponentsInChildren<Button>().First(button => button.name == "對話繼續").onClick.Invoke();
                         yield return null;
+                        var backdrop = visit.GetComponentsInChildren<RawImage>().Single(image => image.name == "拜訪布景");
+                        if (backdrop.texture?.name != texture)
+                            throw new InvalidOperationException($"Unexpected backdrop for {faction.id}: {backdrop.texture?.name} (expected {texture}).");
                         Shot($"visit_{label}_{suffix}");
                         visit.gameObject.SetActive(false);
                         Destroy(visit.gameObject);
@@ -111,7 +125,7 @@ namespace Wuxia
                 Destroy(target);
                 Destroy(pixels);
             }
-            Debug.Log("[S4] Captured all 20 seasonal screenshots.");
+            Debug.Log("[Seasons] Captured all 23 seasonal screenshots.");
             Application.Quit(0);
 
             void RouteCanvas(Canvas canvas)

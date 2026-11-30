@@ -230,8 +230,11 @@ namespace Wuxia
             overlay.gameObject.SetActive(true);
             overlay.SetAsLastSibling();
             var page = MapUi.Docket(overlay, stage, 26, 18, 1548, 864, false);
-            var backdrop = MapUi.Rect(page, "殿內", 18, 78, 1512, 766).gameObject.AddComponent<RawImage>();
-            var venue = Resources.Load<Texture2D>("DiplomacyVenues/" + Venue(abroad));
+            var backdrop = MapUi.Rect(page, "拜訪布景", 18, 78, 1512, 766).gameObject.AddComponent<RawImage>();
+            string scenery = Scenery(abroad);
+            var seasonal = Resources.Load<Texture2D>("DiplomacyVenues/" + scenery + "_" + SeasonArt.Suffix(state.Season));
+            var venue = seasonal ?? Resources.Load<Texture2D>("DiplomacyVenues/" + scenery)
+                ?? Resources.Load<Texture2D>("DiplomacyVenues/" + Venue(abroad));
             backdrop.texture = venue;
             if (venue != null)
             {
@@ -239,15 +242,16 @@ namespace Wuxia
                 backdrop.uvRect = crop <= 1 ? new Rect((1 - crop) / 2, 0, crop, 1)
                     : new Rect(0, (1 - 1 / crop) / 2, 1, 1 / crop);
             }
-            backdrop.color = state.Season switch
+            backdrop.color = seasonal != null ? Color.white : state.Season switch
             {
-                SectSeason.Spring => Courtyard.Tint("#E5DDCC"),
-                SectSeason.Summer => Courtyard.Tint("#C5D6C2"),
-                SectSeason.Autumn => Courtyard.Tint("#E7C4A1"),
-                _ => Courtyard.Tint("#D7E3EC")
+                SectSeason.Spring => Courtyard.Tint("#FAF5EC"),
+                SectSeason.Summer => Courtyard.Tint("#EBF4E9"),
+                SectSeason.Autumn => Courtyard.Tint("#FFF1DF"),
+                _ => Courtyard.Tint("#E8F1F8")
             };
             backdrop.raycastTarget = false;
-            SeasonArt.Layer(backdrop.rectTransform, state.Season, .63f);
+            if (seasonal == null)
+                SeasonArt.Layer(backdrop.rectTransform, state.Season, .28f);
             var head = MapUi.Kit(page, "刊首", 18, 10, 1512, 68, "Wood");
             MapUi.Text(head, (action?.name ?? incident.title) + "　・　" + stage, 24, 0, 770, 68, 36, MapUi.Paper);
             MapUi.Text(head, $"{state.SectLabel}　／　{target.Label}", 800, 0, 684, 68, 24, MapUi.Gold, TextAnchor.MiddleRight);
@@ -283,6 +287,25 @@ namespace Wuxia
                 MapUi.Text(plaque, name, 6, 4, 280, 40, 27, MapUi.Paper, TextAnchor.MiddleCenter, "Names");
                 MapUi.Text(plaque, subtitle, 6, 43, 280, 30, 18, MapUi.Gold, TextAnchor.MiddleCenter);
             }
+        }
+
+        private string Scenery(bool abroad)
+        {
+            if (!abroad) return "home";
+            return target.id switch
+            {
+                "sute" or "yeyu" => "town",
+                "shaolin" => "songshan",
+                "huayue" or "emei" or "zhurong" or "wulong" or "louguan" or "taishan_xiangma" => "high_mountain",
+                "funiu" or "qinling_shanfei" or "lingnan_dongzhai" => "forest",
+                "chicheng" => "waterfall",
+                "nongchao" or "yanbang" or "huainan_shuifei" or "nanzhao" => "riverfront",
+                "heisong" or "taihang" or "longyou_mazei" => "pass",
+                "hexi_jds" or "anxi_dhf" => "desert",
+                "tubo" => "snow_ridge",
+                "cuishi" => "estate",
+                _ => Venue(true)
+            };
         }
 
         private string Venue(bool abroad)

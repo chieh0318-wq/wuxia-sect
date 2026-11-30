@@ -130,10 +130,9 @@ namespace Wuxia
             viewport.gameObject.AddComponent<RectMask2D>();
             map = MapUi.Rect(viewport,"Projected map",0,0,MapWidth,MapHeight);
             map.pivot = new Vector2(.5f,.5f);
-            var image = map.gameObject.AddComponent<RawImage>();
-            image.texture = Resources.Load<Texture2D>("WorldMap/world_map_san10") ?? M2RuntimeAssets.Load()?.map;
-            image.color = image.texture == null ? MapUi.Paper : Color.white;
-            image.raycastTarget = false;
+            worldMapImage = map.gameObject.AddComponent<RawImage>();
+            worldMapImage.texture = Resources.Load<Texture2D>("WorldMap/world_map_san10") ?? M2RuntimeAssets.Load()?.map;
+            worldMapImage.raycastTarget = false;
             var regions = MapUi.Rect(map,"Region names",0,0,MapWidth,MapHeight);
             var roads = MapUi.Rect(map,"Post roads",0,0,MapWidth,MapHeight);
             routeLayer = MapUi.Rect(map,"Travel route",0,0,MapWidth,MapHeight);
@@ -377,9 +376,19 @@ namespace Wuxia
         }
 
         private readonly List<(MapNode node, RawImage image)> seasonalMarkers = new();
+        private RawImage worldMapImage;
 
         internal void RefreshSeason()
         {
+            if (worldMapImage != null)
+                worldMapImage.color = worldMapImage.texture == null ? MapUi.Paper : (host as GameState)?.Season switch
+                {
+                    SectSeason.Spring => Courtyard.Tint("#F4F2DF"),
+                    SectSeason.Summer => Courtyard.Tint("#DAF0E7"),
+                    SectSeason.Autumn => Courtyard.Tint("#FFE2B9"),
+                    SectSeason.Winter => Courtyard.Tint("#DDE4FD"),
+                    _ => Color.white
+                };
             foreach (var (node, image) in seasonalMarkers)
                 image.texture = IconFor(node);
         }

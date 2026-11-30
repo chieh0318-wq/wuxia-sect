@@ -110,7 +110,9 @@ namespace Wuxia
                 $"門派戰役　{state.WarNode(raid.target)}守備", foe, 0, () => state.RaidReady, won =>
                 {
                     if (won) foreach (string id in guards) AssignmentSystem.Credit(state, id, 2);
-                    ui.Message(state.FinishRaid(won));
+                    // v1129 S2ECON: the attacking house's commander fell at our gate — its 客卿 scatter.
+                    string scattered = won && foe != null ? state.KeqingEmployerFell(foe.id, "主將敗於山門") : null;
+                    ui.Message(state.FinishRaid(won) + (scattered != null ? "\n" + scattered : ""));
                     if (!capturing) state.Save();
                 }, ShowRaidDesk);
         }
@@ -148,11 +150,13 @@ namespace Wuxia
                     leadAsStandee = true,
                     commanderDuel = true,
                     difficulty = diff,
+                    keqingFoes = state.KeqingFoes(foe), // v1129 S2ECON: hired 客卿 defend their employer's gate
                     onComplete = won =>
                     {
                         int fameBefore = state.Reputation;
                         if (won)
                         {
+                            state.KeqingEmployerFell(foe.id, "總舵失守"); // v1129 S2ECON
                             state.Story.heldNodes = (state.Story.heldNodes ?? Array.Empty<string>()).Append(node.id).Distinct().ToArray();
                             state.ClaimStrongholdFromAI(node.id, foe.id);
                             state.StartConsolidation(); // v1129 S: 安撫 the new stronghold before the next 攻山

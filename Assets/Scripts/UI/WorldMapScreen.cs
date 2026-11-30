@@ -339,11 +339,16 @@ namespace Wuxia
                 string glyph = res.kind switch
                 {
                     "mine" => "礦",
-                    "logging" => "木",
+                    "logging" or "lumber" => "木",
                     "spring" => "泉",
-                    "herb" => "藥",
+                    "herb" or "herbs" => "藥",
                     "tea" => "茶",
                     "salt" => "鹽",
+                    "horse" => "馬",
+                    "silk" => "絲",
+                    "water" => "漕",
+                    "kiln" => "瓷",
+                    "market" => "市",
                     _ => "田"
                 };
                 bool mine = host is GameState gs && gs.PlayerOwnsResource(res.id);
@@ -355,9 +360,9 @@ namespace Wuxia
                 var capturedRes = res;
                 Hover(btn.gameObject, () =>
                 {
-                    bool owned = host is GameState g && g.PlayerOwnsResource(capturedRes.id);
-                    var fac = GameState.FindFaction(capturedRes.parentFaction);
-                    string owner = owned ? "本門掌控" : (fac?.Label ?? node.Label);
+                    // v1129 S2ECON: show the current holder (AI conquest / 無主 claims), not just the authored parent.
+                    string owner = host is GameState g ? g.ResourceHolderLabel(capturedRes)
+                        : GameState.FindFaction(capturedRes.parentFaction)?.Label ?? "無主";
                     return $"【資源點】{capturedRes.name}（{owner}）\n{capturedRes.desc}";
                 });
             }
@@ -805,7 +810,8 @@ namespace Wuxia
             }
             MapUi.Text(panel,"絕學　"+faction.Arts,20,276,386,54,19,MapUi.Ink,TextAnchor.UpperLeft);
             bool hasLines = faction.leaderLines?.Any(line => line != null) == true;
-            MapUi.Text(panel,faction.desc ?? "",20,337,386,hasLines ? 104 : 212,20,MapUi.Ink,TextAnchor.UpperLeft,"Narration");
+            string keqing = host is GameState econ ? econ.KeqingSummary(faction) : null; // v1129 S2ECON 客卿
+            MapUi.Text(panel,(faction.desc ?? "") + (keqing != null ? "\n" + keqing : ""),20,337,386,hasLines ? 104 : 212,20,MapUi.Ink,TextAnchor.UpperLeft,"Narration");
             if (hasLines)
             {
                 MapUi.Panel(panel,"Skill divider",20,444,386,1,new Color(.65f,.51f,.34f));

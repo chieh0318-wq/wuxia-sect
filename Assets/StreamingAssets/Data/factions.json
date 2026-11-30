@@ -540,6 +540,22 @@
       "known": false,
       "leader": "閣主　陸孤雲",
       "leaderId": "leader_chicheng",
+      "notables": [
+        {
+          "name": "霞散人",
+          "title": "劍閣首座",
+          "rank": "A+",
+          "cap": "S",
+          "desc": "代閣主下山行走，一劍分霞，二十年未逢敵手。"
+        },
+        {
+          "name": "葉觀潮",
+          "title": "止觀院長老",
+          "rank": "A",
+          "cap": "A+",
+          "desc": "精研天台止觀，內息綿長，鎮守越州分閣。"
+        }
+      ],
       "desc": "天台山赤城峰上的劍閣，閣中弟子劍法如霞光散落。閣主二十年不下山，江湖上的消息卻一件也不少知道。",
       "leaderRank": "S",
       "leaderCap": "S"
@@ -568,6 +584,22 @@
       "known": false,
       "leader": "門主　鍾離熾",
       "leaderId": "leader_zhurong",
+      "notables": [
+        {
+          "name": "赤炎婆婆",
+          "title": "火堂長老",
+          "rank": "A+",
+          "cap": "A+",
+          "desc": "祝融烈掌三代傳人，掌風過處草木焦黃，南嶽香客無人不識。"
+        },
+        {
+          "name": "雁回",
+          "title": "回雁劍首徒",
+          "rank": "A",
+          "cap": "S",
+          "desc": "七十二峰回雁劍練到第七式的年輕名宿，潭州一帶人稱小祝融。"
+        }
+      ],
       "desc": "南嶽衡山的掌門派，掌法剛烈如火。門主脾氣比掌法更烈。",
       "leaderRank": "A+",
       "leaderCap": "A+"
@@ -630,7 +662,7 @@
         "弄潮分水刺",
         "舟楫刀"
       ],
-      "money": 9000,
+      "money": 24000,
       "stance": "neutral",
       "known": true,
       "leader": "幫主　錢四娘",
@@ -867,7 +899,7 @@
       "name": "吐蕃",
       "type": "foreign",
       "aiPrimary": "trade",
-      "aiSecondary": "expansion",
+      "aiSecondary": "defense",
       "special": false,
       "color": "#8A3A2A",
       "seat": "luoxie",
@@ -904,7 +936,7 @@
       "name": "回紇",
       "type": "foreign",
       "aiPrimary": "trade",
-      "aiSecondary": "expansion",
+      "aiSecondary": "defense",
       "special": false,
       "color": "#6A7A4A",
       "seat": "huihe_ya",
@@ -940,7 +972,7 @@
       "name": "突騎施",
       "type": "foreign",
       "aiPrimary": "trade",
-      "aiSecondary": "expansion",
+      "aiSecondary": "defense",
       "special": false,
       "color": "#7A5A3A",
       "seat": "suiye",
@@ -968,7 +1000,7 @@
       "name": "南詔",
       "type": "foreign",
       "aiPrimary": "trade",
-      "aiSecondary": "expansion",
+      "aiSecondary": "defense",
       "special": false,
       "color": "#4A7A6A",
       "seat": "taihe",

@@ -88,7 +88,11 @@ namespace Wuxia
         }
         public string RelationWith(int shift) => RelationLabel(StanceWith(shift));
         private static string RelationLabel(string value) => value == "friendly" ? "友好" : value == "hostile" ? "敵對" : "中立";
-        public bool Court => special || type is "court" or "military" or "foreign";
+        /// <summary>v1129 S2ECON: 朝廷 = the five 中樞 offices plus the five 節度使 (all <c>special</c>). 黑山鐵騎 (military,
+        /// not special) and the four 外邦 (foreign) are ordinary 諸勢力 now — they no longer count as 朝廷.</summary>
+        public bool Court => LegacyCourt ? special || type is "court" or "military" or "foreign" : special || type == "court";
+        /// <summary>Editor A/B only (EconCheckV1129S2 WUXIA_S2ECON_LEGACY=1): the pre-S2ECON 15-member 朝廷.</summary>
+        internal static bool LegacyCourt;
         /// <summary>草莽勢力: bandit / outlaw holds, weakly garrisoned and open to 率眾攻討.</summary>
         public bool Outlaw => type == "bandit" || type == "outlaw";
         public string TypeName => type switch

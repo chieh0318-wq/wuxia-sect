@@ -1,0 +1,276 @@
+{
+  "_comment": "v1129 S2ECON: 經濟優勢勢力（商幫・世家）、客卿（具名受僱高手）、朝廷互市條款。見 C:/Dev/wuxia-ops/v1129_notes_S2ECON.md。",
+  "defaultSilverCap": 9000,
+  "aiMaterialsToSilverPct": 50,
+  "prestigeSectIncome": 12,
+  "houses": [
+    {
+      "id": "sute",
+      "silverCap": 200000,
+      "baseIncome": 480,
+      "tradeAccordSilver": 30,
+      "troopUpkeepDiv": 40,
+      "growthSilver": 90,
+      "maxKeqing": 4,
+      "reserveMonths": 18,
+      "musterSilver": 600,
+      "musterTroops": 40,
+      "musterFloor": 600
+    },
+    {
+      "id": "yanbang",
+      "silverCap": 200000,
+      "baseIncome": 440,
+      "tradeAccordSilver": 30,
+      "troopUpkeepDiv": 40,
+      "growthSilver": 90,
+      "maxKeqing": 4,
+      "reserveMonths": 18,
+      "musterSilver": 600,
+      "musterTroops": 40,
+      "musterFloor": 600
+    },
+    {
+      "id": "cuishi",
+      "silverCap": 160000,
+      "baseIncome": 380,
+      "tradeAccordSilver": 24,
+      "troopUpkeepDiv": 40,
+      "growthSilver": 80,
+      "maxKeqing": 3,
+      "reserveMonths": 18,
+      "musterSilver": 600,
+      "musterTroops": 30,
+      "musterFloor": 600
+    },
+    {
+      "id": "nongchao",
+      "silverCap": 120000,
+      "baseIncome": 300,
+      "tradeAccordSilver": 24,
+      "troopUpkeepDiv": 40,
+      "growthSilver": 70,
+      "maxKeqing": 3,
+      "reserveMonths": 18,
+      "musterSilver": 500,
+      "musterTroops": 30,
+      "musterFloor": 600
+    }
+  ],
+  "keqingRules": {
+    "hireFeeXun": 6,
+    "unpaidLeaveXun": 2,
+    "rehireCooldownXun": 12,
+    "employerFallCooldownXun": 18,
+    "aiPowerPerTier": 8
+  },
+  "keqing": [
+    {
+      "id": "kq_kangliu",
+      "name": "康六郎",
+      "title": "胡旋刀客",
+      "rank": "A",
+      "line": "blade",
+      "portrait": "npc_hu01",
+      "gender": "男",
+      "wage": 40,
+      "desc": "粟特胡兒，刀隨旋舞，商隊出沙州必重金請他押陣。"
+    },
+    {
+      "id": "kq_shimohe",
+      "name": "石摩訶",
+      "title": "拂菻劍客",
+      "rank": "A+",
+      "line": "sword",
+      "portrait": "npc_hu02",
+      "gender": "男",
+      "wage": 60,
+      "desc": "自西海而來的劍手，劍身細長如針，只認銀錢不認人。"
+    },
+    {
+      "id": "kq_mina",
+      "name": "米娜",
+      "title": "胡姬飛刀",
+      "rank": "A",
+      "line": "hidden",
+      "portrait": "npc_af01",
+      "gender": "女",
+      "wage": 40,
+      "desc": "酒肆胡姬出身，袖中十二柄柳葉刀，例無虛發。"
+    },
+    {
+      "id": "kq_caozhiji",
+      "name": "曹執戟",
+      "title": "退役陌刀手",
+      "rank": "A",
+      "line": "polearm",
+      "portrait": "npc_am03",
+      "gender": "男",
+      "wage": 40,
+      "desc": "安西退伍的陌刀老兵，一桿長戟守過三十六座烽燧。"
+    },
+    {
+      "id": "kq_shenqi",
+      "name": "沈七",
+      "title": "鐵手",
+      "rank": "A",
+      "line": "fist",
+      "portrait": "npc_am04",
+      "gender": "男",
+      "wage": 40,
+      "desc": "雙手刀槍不入，專接押鹽護漕的買賣。"
+    },
+    {
+      "id": "kq_jianglang",
+      "name": "江浪",
+      "title": "斷浪刀",
+      "rank": "A+",
+      "line": "blade",
+      "portrait": "npc_am05",
+      "gender": "男",
+      "wage": 60,
+      "desc": "錢塘江上討生活的刀客，自稱一刀能斬斷大潮。"
+    },
+    {
+      "id": "kq_liuqingmei",
+      "name": "柳青眉",
+      "title": "青眉劍",
+      "rank": "A",
+      "line": "sword",
+      "portrait": "npc_af02",
+      "gender": "女",
+      "wage": 40,
+      "desc": "江南劍客，接單只收金葉子，從不問僱主是非。"
+    },
+    {
+      "id": "kq_husandao",
+      "name": "胡三刀",
+      "title": "刀客",
+      "rank": "B",
+      "line": "blade",
+      "portrait": "npc_am06",
+      "gender": "男",
+      "wage": 25,
+      "desc": "三刀之內不分勝負就收錢走人，價錢公道。"
+    },
+    {
+      "id": "kq_baiyulang",
+      "name": "白玉郎",
+      "title": "浪蕩劍客",
+      "rank": "B",
+      "line": "sword",
+      "portrait": "npc_am07",
+      "gender": "男",
+      "wage": 25,
+      "desc": "世家棄子，劍法花俏，替人撐場面最是合適。"
+    },
+    {
+      "id": "kq_duguhan",
+      "name": "獨孤寒",
+      "title": "孤劍老人",
+      "rank": "S",
+      "line": "sword",
+      "portrait": "npc_em01",
+      "gender": "男",
+      "wage": 90,
+      "desc": "早年名動河北的劍客，晚年家道中落，只得替豪門看家護院。"
+    },
+    {
+      "id": "kq_shenmulan",
+      "name": "沈木蘭",
+      "title": "梨花槍",
+      "rank": "A",
+      "line": "polearm",
+      "portrait": "npc_af03",
+      "gender": "女",
+      "wage": 40,
+      "desc": "將門之後，一桿梨花槍挑翻過七名響馬。"
+    },
+    {
+      "id": "kq_wenrenxiao",
+      "name": "聞人笑",
+      "title": "笑面掌",
+      "rank": "A+",
+      "line": "fist",
+      "portrait": "npc_am08",
+      "gender": "男",
+      "wage": 60,
+      "desc": "出手時總在笑，挨了他一掌的人卻從沒笑出來過。"
+    },
+    {
+      "id": "kq_qiulaogui",
+      "name": "邱老鬼",
+      "title": "陰山老鬼",
+      "rank": "A+",
+      "line": "neigong",
+      "portrait": "npc_em02",
+      "gender": "男",
+      "wage": 60,
+      "desc": "來歷不明的老者，內力陰寒，世家常請他坐鎮庫房。"
+    },
+    {
+      "id": "kq_sangjie",
+      "name": "桑結",
+      "title": "吐蕃力士",
+      "rank": "A",
+      "line": "fist",
+      "portrait": "npc_hu04",
+      "gender": "男",
+      "wage": 40,
+      "desc": "從邏些流落中原的力士，徒手能扳倒奔牛。"
+    },
+    {
+      "id": "kq_leiying",
+      "name": "雷鷹",
+      "title": "鷹爪暗器",
+      "rank": "B",
+      "line": "hidden",
+      "portrait": "npc_am09",
+      "gender": "男",
+      "wage": 25,
+      "desc": "鷹爪飛撾與鐵蒺藜雙絕，專守商棧夜路。"
+    },
+    {
+      "id": "kq_xieyan",
+      "name": "謝硯",
+      "title": "書劍客",
+      "rank": "B",
+      "line": "sword",
+      "portrait": "npc_am10",
+      "gender": "男",
+      "wage": 25,
+      "desc": "落第書生改行賣劍，劍法規矩，見識比劍法好。"
+    }
+  ],
+  "courtExchange": [
+    {
+      "id": "court",
+      "label": "奉表入貢・朝廷互市",
+      "silver": 12,
+      "food": 6,
+      "materials": 6,
+      "techPct": 20,
+      "legitimacy": 8
+    },
+    {
+      "id": "military",
+      "label": "方鎮互市・軍需關牒",
+      "silver": 6,
+      "food": 12,
+      "materials": 10,
+      "techPct": 10,
+      "legitimacy": 5
+    }
+  ],
+  "frontier": {
+    "_comment": "邊防牽制：這些勢力的大軍多半壓在大唐邊境，打江湖勢力（AI 對 AI）時只出 marchPct% 兵。對玩家的通牒／來犯兵力公式不變。",
+    "factions": [
+      "heishan",
+      "tubo",
+      "huihe",
+      "tuqishi",
+      "nanzhao"
+    ],
+    "marchPct": 40
+  }
+}

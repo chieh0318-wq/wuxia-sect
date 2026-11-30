@@ -64,6 +64,8 @@ namespace Wuxia
         /// is built from <see cref="sparOpponents"/> with the same stat derivation — no bandits involved.
         /// </summary>
         public string[] sparParty, sparOpponents, expeditionParty;
+        /// <summary>v1129 S2ECON: named 客卿 fighting for the defender; they take the escort slots (max four enemies on the field).</summary>
+        public KeqingFoe[] keqingFoes;
         public bool IsSparring => sparParty is { Length: > 0 } && sparOpponents is { Length: > 0 };
         public bool IsBoss => encounter == BattleEncounter.Boss;
         public string MusicCue => IsBoss ? "boss" : "battle";
@@ -166,12 +168,47 @@ namespace Wuxia
                 });
             }
 
+            AddKeqing(enemies, req, stats, partyHp, diff);
             foreach (var enemy in enemies) enemy.element = catalog.Enemies[enemy.enemyProfile].element;
             var leader = WorldMapData.Load().Factions.FirstOrDefault(faction => faction.PortraitId == req.enemyLeadPortrait);
             var known = (leader?.martialArts ?? Array.Empty<string>()).Select(MartialArts.Find).Where(art => art != null);
             enemies[0].knownMoves = MartialArts.KnownMoves(known, null, catalog.Skills.ContainsKey);
             enemies[0].personalArts = req.commanderDuel && enemies[0].knownMoves.Length > 0;
             return (players, enemies);
+        }
+
+        /// <summary>
+        /// v1129 S2ECON: 客卿 replace the generic escorts (and fill empty slots up to four enemies). Each tier above A adds 8%
+        /// to an escort's 氣血 / 攻擊 baseline, and they start from a sturdier base (.72 / .60 instead of .58 / .52).
+        /// </summary>
+        private static void AddKeqing(List<BattleCombatant> enemies, BattleRequest req, DerivedStats stats, float partyHp, float diff)
+        {
+            if (req.keqingFoes is not { Length: > 0 }) return;
+            for (int k = 0; k < req.keqingFoes.Length && k < 3; k++)
+            {
+                var foe = req.keqingFoes[k];
+                float tier = 1f + .08f * (foe.tier - RankSystem.Index("A"));
+                int hp = Mathf.RoundToInt(stats.MaxHp * .72f * tier * diff);
+                string profile = foe.line is "blade" or "polearm" or "fist" ? "axe" : foe.line == "hidden" ? "assassin" : "scout";
+                var unit = new BattleCombatant
+                {
+                    name = foe.name,
+                    spriteId = "enemy_" + profile,
+                    portraitId = foe.portrait,
+                    gender = foe.gender ?? "男",
+                    isPlayer = false,
+                    level = 9 + Mathf.RoundToInt(diff * 4) + foe.tier,
+                    hp = hp, maxHp = hp, qi = 70, maxQi = 70,
+                    attack = Mathf.RoundToInt((req.IsBoss ? partyHp * .07f : Offense(stats) * .6f) * tier * diff),
+                    speed = Math.Max(10, stats.Speed - 2 + k),
+                    defense = Math.Max(5, Offense(stats) / 4),
+                    enemyProfile = profile,
+                    dodge = .07f
+                };
+                int slot = 1 + k;
+                if (slot < enemies.Count) enemies[slot] = unit;
+                else if (enemies.Count < 4) enemies.Add(unit);
+            }
         }
 
         /// <summary>v1124 C17: a bout between fellow disciples — both sides use their own derived stats and arts.</summary>

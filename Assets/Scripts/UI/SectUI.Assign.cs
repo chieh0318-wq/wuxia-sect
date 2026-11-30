@@ -9,7 +9,7 @@ namespace Wuxia
     {
         internal void ChooseAssignment(GameState state, string title, string actionId, int limit,
             Action<string[]> onConfirm, Action onBack = null, Func<string, float> chance = null, Func<string, string> preview = null,
-            Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null, int apCost = 0)
+            Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null, int apCost = 0, bool townTravel = false)
         {
             var picked = new List<string>();
             var sort = new PickerSort();
@@ -35,7 +35,7 @@ namespace Wuxia
                 var previewLines = preview?.Invoke(lead)?.Split('\n') ?? Array.Empty<string>();
                 ShowCreation(title, new[] { prompt }.Concat(previewLines), buttons, null,
                     keepLinesWhole: actionId == "campaign" && previewLines.Length > 1);
-                var ids = new[] { GameState.HeroId }.Concat(state.Disciples.Where(member => member != null).Select(member => member.id)).ToArray();
+                var ids = AssignmentMembers(state, townTravel);
                 float width = PickerWidth();
                 AssignmentOutcomeTable(state, actionId, lead, outcomes?.Invoke(lead));
                 PickerHeader(CreationRow("門人欄目", 42), width, sort, Draw, false);
@@ -60,6 +60,11 @@ namespace Wuxia
             AssignmentBack = Back;
         }
 
+        internal static IEnumerable<string> AssignmentMembers(GameState state, bool townTravel) =>
+            new[] { GameState.HeroId }.Concat(state.Disciples
+                .Where(member => member != null && (!townTravel || AssignmentSystem.Grade(state, member.id) > 0))
+                .Select(member => member.id));
+
         internal void ChooseDiplomaticAssignment(GameState state, DiploAction action, MapFaction faction, Action<string> selected)
         {
             ChooseAboveMap(state, action.name, "diplomacy", 1,
@@ -81,19 +86,20 @@ namespace Wuxia
         {
             bool assaultOrMarch = !string.IsNullOrEmpty(title) &&
                 (title.Contains("攻") || title.Contains("討") || title.Contains("征") || title.Contains("舉派") || title.Contains("前往") || title.Contains("行軍"));
-            ChooseAboveMap(state, title, assaultOrMarch ? "campaign" : "secret_realm", assaultOrMarch ? 20 : 4, selected, preview: opposition);
+            ChooseAboveMap(state, title, assaultOrMarch ? "campaign" : "secret_realm", assaultOrMarch ? 20 : 4, selected,
+                preview: opposition, townTravel: title?.StartsWith("行軍前往・", StringComparison.Ordinal) == true);
         }
 
         private void ChooseAboveMap(GameState state, string title, string actionId, int limit,
             Action<string[]> selected, Func<string, float> chance = null,
-            Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null, string preview = null)
+            Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null, string preview = null, bool townTravel = false)
         {
             var layer = canvas.GetComponent<Canvas>();
             int order = layer.sortingOrder;
             layer.sortingOrder = 60;
             void Restore() => layer.sortingOrder = order;
             ChooseAssignment(state, title, actionId, limit,
-                party => { Restore(); selected(party); }, Restore, chance, preview: _ => preview, outcomes: outcomes);
+                party => { Restore(); selected(party); }, Restore, chance, preview: _ => preview, outcomes: outcomes, townTravel: townTravel);
         }
 
         private Action AssignmentBack

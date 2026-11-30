@@ -158,6 +158,7 @@ namespace Wuxia
             iconLayer = MapUi.Rect(map,"Stronghold icons",0,0,MapWidth,MapHeight);
             plateLayer = MapUi.Rect(map,"Nameplates",0,0,MapWidth,MapHeight);
             foreach (var node in data.Nodes.Values.OrderBy(node => Position(node).y)) AddNode(node);
+            AddResourceMarkers();
             foreach (var group in data.Factions.GroupBy(f => f.seat))
             {
                 if (!data.Nodes.TryGetValue(group.Key ?? "",out var node)) continue;
@@ -312,6 +313,53 @@ namespace Wuxia
                 var segment = MapUi.Panel(root,"Road",p.x,p.y,Mathf.Min(dashed ? 5 : distance,distance-offset),width,color);
                 segment.localRotation = Quaternion.Euler(0,0,-Mathf.Atan2(direction.y,direction.x)*Mathf.Rad2Deg);
                 segment.GetComponent<Image>().raycastTarget = false;
+            }
+        }
+
+        internal void FocusNode(string nodeId)
+        {
+            if (string.IsNullOrEmpty(nodeId) || data == null || !data.Nodes.TryGetValue(nodeId, out var node)) return;
+            CenterOn(nodeId);
+            targetZoom = Mathf.Max(targetZoom, 1.85f);
+            ShowNode(node);
+        }
+
+        private void AddResourceMarkers()
+        {
+            var resList = GameState.RegionalResources;
+            if (resList == null || resList.Length == 0) return;
+            var perNodeCount = new Dictionary<string, int>();
+            foreach (var res in resList)
+            {
+                if (res == null || string.IsNullOrEmpty(res.parentNode) || !data.Nodes.TryGetValue(res.parentNode, out var node))
+                    continue;
+                int idx = perNodeCount.TryGetValue(res.parentNode, out int c) ? c : 0;
+                perNodeCount[res.parentNode] = idx + 1;
+                Vector2 p = Position(node) + new Vector2(28 + idx * 24, 16);
+                string glyph = res.kind switch
+                {
+                    "mine" => "礦",
+                    "logging" => "木",
+                    "spring" => "泉",
+                    "herb" => "藥",
+                    "tea" => "茶",
+                    "salt" => "鹽",
+                    _ => "田"
+                };
+                bool mine = host is GameState gs && gs.PlayerOwnsResource(res.id);
+                Color bgCol = mine ? new Color(0.14f, 0.45f, 0.30f, 0.96f) : new Color(0.55f, 0.36f, 0.12f, 0.96f);
+                var btn = MapUi.Button(iconLayer, glyph, p.x - 13, p.y - 13, 26, 26, () => ShowNode(node), bgCol, 15);
+                var rect = (RectTransform)btn.transform;
+                rect.pivot = new Vector2(.5f, .5f);
+                nodeMarkers.Add((rect, 26));
+                var capturedRes = res;
+                Hover(btn.gameObject, () =>
+                {
+                    bool owned = host is GameState g && g.PlayerOwnsResource(capturedRes.id);
+                    var fac = GameState.FindFaction(capturedRes.parentFaction);
+                    string owner = owned ? "本門掌控" : (fac?.Label ?? node.Label);
+                    return $"【資源點】{capturedRes.name}（{owner}）\n{capturedRes.desc}";
+                });
             }
         }
 

@@ -152,6 +152,45 @@ namespace Wuxia
         internal void SetResourceOwnerPlayer(string resId, bool owned) =>
             SetValue(ref Story.playerResourceNodes, resId, owned ? 1 : 0, false);
 
+        /// <summary>Shortest BFS hop count from current PartyNode or any owned stronghold to this resource's parentNode.</summary>
+        internal int ResourceHopDistance(RegionalResourceNode res)
+        {
+            if (res == null || string.IsNullOrEmpty(res.parentNode)) return 99;
+            var map = WorldMapData.Load();
+            var origins = new HashSet<string>(OwnedStrongholds());
+            if (!string.IsNullOrEmpty(PartyNode)) origins.Add(PartyNode);
+            if (origins.Contains(res.parentNode)) return 0;
+
+            var visited = new Dictionary<string, int>();
+            var q = new Queue<string>();
+            foreach (string o in origins)
+            {
+                if (string.IsNullOrEmpty(o) || visited.ContainsKey(o)) continue;
+                visited[o] = 0;
+                q.Enqueue(o);
+            }
+            while (q.Count > 0)
+            {
+                string cur = q.Dequeue();
+                int d = visited[cur];
+                foreach (var r in map.Roads)
+                {
+                    string next = r.a == cur ? r.b : r.b == cur ? r.a : null;
+                    if (next == null || visited.ContainsKey(next)) continue;
+                    if (next == res.parentNode) return d + 1;
+                    visited[next] = d + 1;
+                    q.Enqueue(next);
+                }
+            }
+            return 99;
+        }
+
+        internal bool CanRaidResource(RegionalResourceNode res, out int hops)
+        {
+            hops = ResourceHopDistance(res);
+            return hops <= 1;
+        }
+
         internal int ResourceNodesLostByFaction(string factionId) =>
             RegionalResources.Count(r => r.parentFaction == factionId && PlayerOwnsResource(r.id));
 

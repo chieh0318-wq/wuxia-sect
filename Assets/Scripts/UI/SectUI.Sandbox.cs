@@ -14,13 +14,14 @@ namespace Wuxia
         /// - View &amp; raid regional resource nodes tethered to sects (#14)
         /// </summary>
         internal void ShowStrongholdsAndResources(GameState state, Action<string> onSwitchStronghold,
-            Action<string> onRelocateHero, Action<RegionalResourceNode> onRaidResource, Action close)
+            Action<string> onRelocateHero, Action<RegionalResourceNode> onRaidResource, Action<string> onViewOnMap, Action close)
         {
             var mapData = WorldMapData.Load();
             string activeLabel = mapData.NodeLabel(state.ActiveStrongholdId);
             string heroLabel = mapData.NodeLabel(state.HeroStationId);
+            string partyLabel = mapData.NodeLabel(state.PartyNode);
             ShowCreation("據點分舵與資源點",
-                new[] { $"目前檢視庭院：{activeLabel}　｜　掌門駐守：{heroLabel}　｜　奪取敵派外圍資源點可直接削弱其勢力實力，且免派人駐守。" },
+                new[] { $"目前庭院：{activeLabel}　｜　掌門駐守：{heroLabel}　｜　遠征隊位置：{partyLabel}（隊伍或轄下據點於鄰近 1 站內方可奇襲資源點）" },
                 new[] { ("關閉", close) }, null);
 
             // ── Section 1: Owned Strongholds (Switch Courtyard & Relocate Hero) ──
@@ -63,13 +64,15 @@ namespace Wuxia
                 }
             }
 
-            // ── Section 2: Regional Resource Nodes (#14) ──
-            SectionHeader("◆ 江湖資源點（從屬最近據點、免派人駐守；奪取敵派資源點可削弱對方實力 −12）");
-            foreach (var res in GameState.RegionalResources)
+            // ── Section 2: Regional Resource Nodes (#14 + proximity check + map jump) ──
+            SectionHeader("◆ 江湖資源點（須率隊或據點鄰近 1 站內方可奇襲奪取；點「地圖查看」可定位位置）");
+            foreach (var res in GameState.RegionalResources.OrderBy(r => state.PlayerOwnsResource(r.id) ? 0 : 1).ThenBy(r => state.ResourceHopDistance(r)))
             {
                 bool mine = state.PlayerOwnsResource(res.id);
+                bool inRange = state.CanRaidResource(res, out int hops);
                 var parentFac = GameState.FindFaction(res.parentFaction);
                 string ownerName = mine ? "本門掌控" : (parentFac?.Label ?? mapData.NodeLabel(res.parentNode));
+                string distTag = mine ? "已掌控" : (inRange ? (hops == 0 ? "同站・可奇襲" : "鄰近 1 站・可奇襲") : $"距 {hops} 站・須靠近");
                 string yieldText = string.Join("・", new[]
                 {
                     res.silverPerXun > 0 ? $"銀 +{res.silverPerXun}/旬" : null,
@@ -79,29 +82,36 @@ namespace Wuxia
                     res.neigongPct > 0 ? $"內功修習 +{res.neigongPct}%" : null
                 }.Where(s => s != null));
 
-                var row = CreationRow("資源點_" + res.id, 96);
+                var row = CreationRow("資源點_" + res.id, 98);
                 var bg = row.gameObject.AddComponent<Image>();
                 bg.color = mine ? new Color(0.10f, 0.17f, 0.16f, 0.94f) : KoeiUiKit.IndigoButton;
-                KoeiUiKit.AddKoeiCorners(row, 10, 1.5f, mine ? KoeiUiKit.Emerald : KoeiUiKit.GoldLine);
+                KoeiUiKit.AddKoeiCorners(row, 10, 1.5f, mine ? KoeiUiKit.Emerald : (inRange ? KoeiUiKit.GoldBright : KoeiUiKit.GoldLine));
                 if (mine) UiKit.AccentStripe(row, KoeiUiKit.Emerald, 5);
+                else if (inRange) UiKit.AccentStripe(row, KoeiUiKit.GoldBright, 4);
 
-                var tLbl = Label(row, $"{res.name}　【{ownerName}】　（從屬：{mapData.NodeLabel(res.parentNode)}）", 20, TextAnchor.MiddleLeft);
+                var tLbl = Label(row, $"{res.name}　【{ownerName}】　（從屬：{mapData.NodeLabel(res.parentNode)}・{distTag}）", 19, TextAnchor.MiddleLeft);
                 tLbl.font = UiKit.Font("Names", font);
-                tLbl.color = mine ? KoeiUiKit.Emerald : KoeiUiKit.GoldBright;
-                Anchor(tLbl.rectTransform, new(0, 1), new(1, 1), new(18, -36), new(-190, -6));
+                tLbl.color = mine ? KoeiUiKit.Emerald : (inRange ? KoeiUiKit.GoldBright : KoeiUiKit.Ivory);
+                Anchor(tLbl.rectTransform, new(0, 1), new(1, 1), new(18, -36), new(-320, -6));
 
                 var dLbl = Label(row, $"每旬效用：{yieldText}\n{res.desc}", 16, TextAnchor.UpperLeft);
                 dLbl.color = KoeiUiKit.IvoryMuted;
                 dLbl.resizeTextForBestFit = false;
-                Anchor(dLbl.rectTransform, Vector2.zero, Vector2.one, new(18, 6), new(-190, -36));
+                Anchor(dLbl.rectTransform, Vector2.zero, Vector2.one, new(18, 6), new(-320, -36));
+
+                string capturedNode = res.parentNode;
+                var mapBtn = Button(row, "地圖查看 ›", () => onViewOnMap?.Invoke(capturedNode));
+                StyleKoeiButton(mapBtn, false);
+                Anchor(mapBtn, new(1, 0.5f), new(1, 0.5f), new(-304, -22), new(-184, 22));
 
                 if (!mine)
                 {
                     var capturedRes = res;
-                    bool canRaid = state.ActionPoints >= 1;
-                    var raidBtn = Button(row, canRaid ? "奇襲奪取（行1）" : "行動力不足", canRaid ? () => onRaidResource?.Invoke(capturedRes) : null);
+                    bool canRaid = inRange && state.ActionPoints >= 1;
+                    string btnText = !inRange ? $"距{hops}站未達" : (state.ActionPoints < 1 ? "行動力不足" : "奇襲奪取(行1)");
+                    var raidBtn = Button(row, btnText, canRaid ? () => onRaidResource?.Invoke(capturedRes) : null);
                     StyleKoeiButton(raidBtn, canRaid);
-                    Anchor(raidBtn, new(1, 0.5f), new(1, 0.5f), new(-176, -24), new(-14, 24));
+                    Anchor(raidBtn, new(1, 0.5f), new(1, 0.5f), new(-174, -22), new(-14, 22));
                 }
             }
 

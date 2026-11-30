@@ -71,7 +71,7 @@ namespace Wuxia
     {
         internal static readonly string[] RouteIds = { "diplomacy", "conquest", "wealth", "champion" };
 
-        private int RouteFlag(string id) => ValueOf(Story.flags ?? Array.Empty<StoryValue>(), id);
+        internal int RouteFlag(string id) => ValueOf(Story.flags ?? Array.Empty<StoryValue>(), id);
         private void SetRouteFlag(string id, int value) => SetValue(ref Story.flags, id, value, false);
 
         // ── 富甲天下 ──

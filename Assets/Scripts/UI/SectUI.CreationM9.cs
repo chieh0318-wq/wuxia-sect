@@ -37,6 +37,42 @@ namespace Wuxia
             Anchor(female, Vector2.right, Vector2.one, new(-110, 4), new(0, -4));
         }
 
+        /// <summary>Custom sect name input + random button + quick-pick chips (exile founding &amp; in-game rename).</summary>
+        internal void CreationSectNameInput(string sectNameValue, Action<string> changed, Func<string> suggest, string[] quickPicks = null)
+        {
+            var row = CreationRow("門派名稱", 54);
+            var tag = Label(row, "暫定門號", 20, TextAnchor.MiddleLeft);
+            tag.color = KoeiUiKit.GoldBright;
+            Anchor(tag.rectTransform, Vector2.zero, new(0, 1), new(6, 4), new(102, -4));
+
+            var entry = Panel("門號輸入", row, Vector2.zero, Vector2.one, new(106, 4), new(-160, -4));
+            var text = Label(entry, "", 22, TextAnchor.MiddleLeft);
+            Fill(text.rectTransform, 8);
+            var input = entry.gameObject.AddComponent<InputField>();
+            input.textComponent = text;
+            input.characterLimit = 10;
+            input.text = sectNameValue;
+            input.onEndEdit.AddListener(v => changed(v));
+
+            var rand = Button(row, "隨機門號", () => { input.text = suggest(); changed(input.text); });
+            Anchor(rand, Vector2.right, Vector2.one, new(-150, 4), new(0, -4));
+
+            if (quickPicks is { Length: > 0 })
+            {
+                var chipRow = CreationRow("推薦門號", 40);
+                var hg = chipRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+                hg.spacing = 8;
+                hg.childControlWidth = hg.childControlHeight = true;
+                hg.childForceExpandWidth = hg.childForceExpandHeight = true;
+                foreach (string pick in quickPicks)
+                {
+                    string captured = pick;
+                    var btn = Button(chipRow, captured, () => { input.text = captured; changed(captured); });
+                    StyleKoeiButton(btn, captured == sectNameValue);
+                }
+            }
+        }
+
         /// <summary>
         /// Compact 6×2 portrait grid (purely visual: portrait + bound courtyard/battle 3D standee).
         /// Stats and gameplay bonuses live cleanly in the 出身 section underneath.

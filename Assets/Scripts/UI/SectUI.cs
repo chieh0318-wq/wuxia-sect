@@ -328,7 +328,7 @@ namespace Wuxia
         {
             date.text = state.DateWithDay;
             if (sectTitleLabel != null)
-                sectTitleLabel.text = string.IsNullOrEmpty(state.Data?.Start?.sectName) ? "崤山劍門" : state.Data.Start.sectName;
+                sectTitleLabel.text = state.SectName;
             if (sectScaleBadge != null)
                 sectScaleBadge.text = GameState.Scales[state.SectScale].name;
             if (heroCrestPortrait != null && state.Protagonist != null)

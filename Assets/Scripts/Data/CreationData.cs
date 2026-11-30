@@ -168,7 +168,7 @@ namespace Wuxia
         public FieldDispatch[] fieldDispatches = Array.Empty<FieldDispatch>();
         public int raidResolvedMonth;
         public string patronFaction;
-        public string disasterId, responseId, locationId, mapNode, delegateId, partyNode;
+        public string disasterId, responseId, locationId, mapNode, delegateId, partyNode, customSectName;
         public string[] arrivedMapParty = Array.Empty<string>();
         public int day = 1;
         public int sectScale, materials;

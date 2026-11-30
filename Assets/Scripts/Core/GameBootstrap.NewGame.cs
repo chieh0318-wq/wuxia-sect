@@ -233,10 +233,15 @@ namespace Wuxia
             var bgOptions = characters.backgrounds ?? Array.Empty<CreationOption>();
             background ??= bgOptions.FirstOrDefault();
 
+            if (string.IsNullOrWhiteSpace(state.Story.customSectName))
+                state.Story.customSectName = GameState.RandomSectName();
             ui.ShowCreation("形貌與出身", Array.Empty<string>(), Back(Begin), StartTalents, StartTalents);
             ui.CreationSummary(Sheet(ChosenTalents, ChosenSkills, "出身"));
             ui.CreationNameAndGender(hero.name, value => hero.name = string.IsNullOrWhiteSpace(value) ? SuggestedName() : value.Trim(),
                 SuggestedName, hero.gender, gender => { if (gender != hero.gender) ChooseGender(gender); });
+            ui.CreationSectNameInput(state.Story.customSectName,
+                value => state.Story.customSectName = string.IsNullOrWhiteSpace(value) ? GameState.RandomSectName() : value.Trim(),
+                GameState.RandomSectName, GameState.SuggestedSectNames.Take(5).ToArray());
             ui.CreationPortraitStrip(looks, look, background?.id, hero.title, candidate =>
             {
                 look = candidate;

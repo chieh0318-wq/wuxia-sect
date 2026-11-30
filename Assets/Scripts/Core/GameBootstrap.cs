@@ -479,6 +479,7 @@ namespace Wuxia
                     ("門派政務　›", $"收支、弟子與建築，可直接派人辦事　{HousingInfo()}", (System.Action)ShowSect, false),
                     ("外派名單・飛鴿傳書 ›", "查閱外派進度，或緊急召回隊伍", (System.Action)ShowFieldDispatches, state.Story.fieldDispatches.Length > 0),
                     ("門中位階 ›", "查閱貢獻並升階", (System.Action)(() => ui.ShowRankLadder(state, null)), false),
+                    ("更改門號 ›", $"現用門號：{state.SectName}（可自由輸入或隨機取名）", (System.Action)OpenRenameSectModal, false),
                     ("主角　›", $"{state.Protagonist.name}：換裝備、調主修、修練、用秘笈", (System.Action)ShowProtagonist, false)
                 }).ToArray()),
                 ("探險", "走訪山道，探尋秘境", Matching(action => action.id is "explore" or "secret_realm")),
@@ -1140,6 +1141,30 @@ namespace Wuxia
 
         // ── v1129 #9 & #14: Multi-Stronghold Courtyards, Hero Relocation, and Regional Resource Raids ──
 
+        private void OpenRenameSectModal()
+        {
+            string draft = state.SectName;
+            ui.ShowCreation("更改門派名號",
+                new[] { $"現用門號：{state.SectName}（流亡立幟可自訂門號，日後光復崤山亦可選擇重舉【崤山劍門】大旗）" },
+                new (string, Action)[]
+                {
+                    ("取消", () => ui.CloseModal(force: true)),
+                    ("確定更名", () =>
+                    {
+                        if (!string.IsNullOrWhiteSpace(draft))
+                        {
+                            state.Story.customSectName = draft.Trim();
+                            ui.Refresh(state);
+                            ShowCommands();
+                            ui.Message($"門派名號已更定為【{state.SectName}】！");
+                        }
+                        ui.CloseModal(force: true);
+                    })
+                }, null);
+            ui.CreationSectNameInput(draft, v => { if (!string.IsNullOrWhiteSpace(v)) draft = v.Trim(); },
+                GameState.RandomSectName, GameState.SuggestedSectNames.Take(5).ToArray());
+        }
+
         private void OpenStrongholdsAndResources()
         {
             var mapData = WorldMapData.Load();
@@ -1164,12 +1189,23 @@ namespace Wuxia
                     ui.Message($"掌門已移駐「{mapData.NodeLabel(nodeId)}」。");
                 },
                 res => RaidResourceNode(res),
+                nodeId =>
+                {
+                    ui.CloseModal(force: true);
+                    if (map == null || !map.IsOpen) ToggleWorldMap();
+                    map?.FocusNode(nodeId);
+                },
                 () => ui.CloseModal(force: true));
         }
 
         private void RaidResourceNode(RegionalResourceNode res)
         {
             if (res == null) return;
+            if (!state.CanRaidResource(res, out int hops))
+            {
+                ui.Message($"距離過遠（距 {hops} 站），須先率隊或佔領鄰近 1 站內據點方可奇襲「{res.name}」。");
+                return;
+            }
             if (state.ActionPoints < 1)
             {
                 ui.Message("行動力不足，須至少 1 點行動力方能奇襲資源點。");

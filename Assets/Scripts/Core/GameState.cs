@@ -82,6 +82,19 @@ namespace Wuxia
         /// <summary>v1126b 決定 1: qi-yu (adventure) odds multiplier from 幸運, ×1.04 per point.</summary>
         internal float AdventureFactor => AttributeSystem.FortuneFactor(AttributeValue("luk"));
 
+        internal static readonly string[] SuggestedSectNames =
+        {
+            "歸雲劍廬", "聽松劍社", "清溪劍閣", "藏鋒劍館", "青冥劍齋",
+            "落梅劍舍", "斷嶽劍坊", "流雲山莊", "望月劍門", "寒梅劍堂"
+        };
+
+        internal string SectName => !string.IsNullOrWhiteSpace(Story?.customSectName)
+            ? Story.customSectName
+            : (string.IsNullOrEmpty(Data?.Start?.sectName) ? "崤山劍門" : Data.Start.sectName);
+
+        internal static string RandomSectName() =>
+            SuggestedSectNames[UnityEngine.Random.Range(0, SuggestedSectNames.Length)];
+
         internal int BuildingLevel(string id) => Buildings != null && Buildings.Any(building => building?.id == id)
             ? (Story.buildingLevels.FirstOrDefault(entry => entry.id == id)?.value ?? 1) : 0;
 

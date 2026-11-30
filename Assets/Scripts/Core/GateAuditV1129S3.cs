@@ -113,7 +113,16 @@ namespace Wuxia
             merchant.strainedMonth = state.MonthStamp - 1;
             var report = new MonthlyReport();
             state.UpdatePrisonerLoyalty(report, () => 0);
-            Check(!state.Disciples.Contains(member) && report.Lines.Count == 1, "低忠誠、受差遣後出走");
+            Check(!state.Disciples.Contains(member) && merchant.disposition == "released"
+                && report.Lines.Count == 1, "低忠誠受差遣，舊門接回");
+            var deserter = Make(merchant.faction, merchant.name);
+            state.TakeGatePrisoners(new[] { deserter });
+            var (_, second) = state.ResolvePrisoner(deserter, PrisonerOrder.Persuade, false, 0);
+            Check(second?.loyalty == 34, "未關押直接勸入的忠誠");
+            deserter.strainedMonth = state.MonthStamp - 1;
+            state.UpdatePrisonerLoyalty(report, () => .13f);
+            Check(!state.Disciples.Contains(second) && deserter.disposition == "departed"
+                && report.Lines.Count == 2, "低忠誠受差遣，單獨夜遁");
             string path = @"C:\Dev\wuxia-ops\v1129_s3_save_audit.json";
             Check(state.Save(path), "新存檔可寫");
             Check(GameState.LoadSave(data, path)?.GatePrisoners.Length == 3, "新存檔可讀俘虜記錄");

@@ -333,7 +333,7 @@ namespace Wuxia
             bool house = IsEconomyHouse(faction.id);
             if (!house && list.Length == 0) return null;
             string roster = list.Length == 0 ? "暫無" : string.Join("、", list.Select(k => KeqingProfileOf(k.id))
-                .Where(p => p != null).Select(p => $"{p.name}（{p.rank} {p.LineName}）"));
+                .Where(p => p != null).Select(p => $"{p.name}（{FighterRank(FactionFighter(null, "客卿・" + p.name, p.portrait, p.gender, p.rank, p.line))} {p.LineName}）"));
             var realm = Realm(faction.id);
             return $"客卿　{roster}" + (house && realm != null ? $"　銀庫 {realm.silver}" : "");
         }

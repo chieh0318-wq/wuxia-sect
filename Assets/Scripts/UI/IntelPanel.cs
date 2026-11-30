@@ -159,11 +159,18 @@ namespace Wuxia
         {
             var (person, faction) = entry;
             var card = Card(person.name, i, faction?.Tint ?? MapUi.Jade);
-            MapUi.Portrait(card, PortraitService.Resolve(PortraitService.IdOrDefault(person.portrait, person.id), person.gender),
+            var world = host as GameState;
+            bool known = faction == null || host.IsFactionKnown(faction.id);
+            var fighter = known && world != null && faction != null &&
+                (person.name == faction.leader || faction.notables?.Any(n => n?.name == person.name) == true)
+                ? world.FactionFighter(faction, person.name) : null;
+            MapUi.Portrait(card, PortraitService.Resolve(fighter?.portrait ?? PortraitService.IdOrDefault(person.portrait, person.id), person.gender),
                 15, 13, 116, 154);
             MapUi.Text(card, person.name, 148, 11, 380, 39, 29, MapUi.Ink);
-            MapUi.Text(card, RankSystem.FormatKnown(person.rank, person.cap), 554, 14, 158, 35, 20,
-                MapUi.Red, TextAnchor.MiddleRight);
+            string grade = fighter == null ? person.rank : world.FighterRank(fighter);
+            string cap = fighter == null ? person.cap : GameState.FighterCap(fighter);
+            MapUi.Text(card, known && RankSystem.Order(grade) >= 0 ? RankSystem.FormatKnown(grade, cap) : "尚待探明",
+                554, 14, 158, 35, 20, MapUi.Red, TextAnchor.MiddleRight);
             string affiliation = faction?.Label ?? person.faction;
             if (string.IsNullOrWhiteSpace(affiliation))
                 affiliation = person.id switch

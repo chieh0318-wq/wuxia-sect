@@ -526,7 +526,7 @@ namespace Wuxia
                     label.transform.parent.gameObject.SetActive(i < remaining.Length);
                     if (i >= remaining.Length) continue;
                     var unit = remaining[i];
-                    label.text = $"{(i == 0 ? "當前 " : "")}{(unit.isPlayer ? "我" : "敵")}・{unit.name}";
+                    label.text = $"{(i == 0 ? "當前 " : "")}{(unit.isPlayer ? "我" : "敵")}・{unit.name}{unit.RankLabel}";
                     label.color = i == 0 ? UiKit.HeaderGold : Color.white;
                     label.transform.parent.GetComponent<Image>().color = unit.isPlayer
                         ? new Color(.13f, .35f, .28f) : new Color(.43f, .23f, .20f);
@@ -736,7 +736,7 @@ namespace Wuxia
 
             int xL = right ? 16 : 92;
             int xR = right ? -92 : -16;
-            var nm = Label(box, $"{(boss ? "強敵・" : "")}{unit.name}　Lv.{unit.level}", 21, right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
+            var nm = Label(box, $"{(boss ? "強敵・" : "")}{unit.name}{unit.RankLabel}", 21, right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
             nm.color = UiKit.HeaderGold;
             nm.fontStyle = FontStyle.Bold;
             Anchor(nm.rectTransform, Vector2.up, Vector2.one, new(xL, -34), new(xR, -6));

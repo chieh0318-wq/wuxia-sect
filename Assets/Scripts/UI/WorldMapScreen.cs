@@ -819,7 +819,11 @@ namespace Wuxia
             MapUi.Text(panel,$"首領　{faction.leader ?? "—"}",133,149,GameState.IsMaster(faction) ? 166 : 274,32,22,MapUi.Ink);
             MasterChallengeButton(panel, faction); // v1126b 決定 3: 天下第一
             MapUi.Button(panel,"掌門",303,105,103,34,() => LeaderSelected?.Invoke(faction),MapUi.Red);
-            MapUi.Text(panel,RankSystem.FormatKnown(faction.leaderRank,faction.leaderCap),133,183,270,30,22,RankSystem.Color(faction.leaderRank));
+            var world = host as GameState;
+            var leader = world != null && !string.IsNullOrEmpty(faction.leader) ? world.FactionFighter(faction, faction.leader) : null;
+            string rank = leader == null ? faction.leaderRank : world.FighterRank(leader);
+            string cap = leader == null ? faction.leaderCap : GameState.FighterCap(leader);
+            MapUi.Text(panel, RankSystem.FormatKnown(rank, cap), 133, 183, 270, 30, 22, RankSystem.Color(rank));
             if (!string.IsNullOrEmpty(faction.leaderWeapon))
                 MapUi.Text(panel,"神兵　"+faction.WeaponLabel,133,213,270,24,18,MapUi.Red);
             var stats = new[]
@@ -841,8 +845,8 @@ namespace Wuxia
             if (hasLines)
             {
                 MapUi.Panel(panel,"Skill divider",20,444,386,1,new Color(.65f,.51f,.34f));
-                DrawFamily(panel,faction,"戰鬥技能",MapSkillLine.Combat,20);
-                DrawFamily(panel,faction,"生產技能",MapSkillLine.Production,222);
+                DrawFamily(panel,leader?.lines ?? faction.leaderLines?.Where(l => l != null).Select(l => new SkillLine { id = l.id, rank = l.rank, cap = l.cap }).ToArray(),"戰鬥技能",MapSkillLine.Combat,20);
+                DrawFamily(panel,leader?.lines ?? faction.leaderLines?.Where(l => l != null).Select(l => new SkillLine { id = l.id, rank = l.rank, cap = l.cap }).ToArray(),"生產技能",MapSkillLine.Production,222);
             }
             MapUi.Panel(panel,"Notables divider",20,553,386,1,new Color(.65f,.51f,.34f));
             int row = 0;
@@ -850,17 +854,20 @@ namespace Wuxia
             {
                 int y = 562 + row++*51;
                 MapUi.Text(panel,$"{notable.name}　{notable.title}",20,y,250,29,19,MapUi.Ink);
-                MapUi.Text(panel,RankSystem.FormatKnown(notable.rank,notable.cap),273,y,135,29,19,RankSystem.Color(notable.rank));
+                var fighter = world?.FactionFighter(faction, notable.name);
+                string grade = fighter == null ? notable.rank : world.FighterRank(fighter);
+                MapUi.Text(panel, RankSystem.FormatKnown(grade, fighter == null ? notable.cap : GameState.FighterCap(fighter)),
+                    273, y, 135, 29, 19, RankSystem.Color(grade));
                 MapUi.Text(panel,notable.desc ?? "",20,y+26,386,25,18,MapUi.Ink);
             }
         }
 
-        private static void DrawFamily(Transform panel,MapFaction faction,string title,
+        private static void DrawFamily(Transform panel,SkillLine[] training,string title,
             IReadOnlyDictionary<string,string> names,int x)
         {
             MapUi.Text(panel,title,x,450,184,29,18,MapUi.Red);
             int row = 0;
-            var lines = (faction.leaderLines ?? Array.Empty<MapSkillLine>())
+            var lines = (training ?? Array.Empty<SkillLine>())
                 .Where(line => line != null && names.ContainsKey(line.id ?? ""))
                 .OrderByDescending(line => RankSystem.Order(line.rank)).Take(2);
             foreach (var line in lines)

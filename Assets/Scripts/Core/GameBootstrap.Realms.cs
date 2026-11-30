@@ -240,8 +240,12 @@ namespace Wuxia
 
         // ---- 秘境探尋 (C15): the three-floor random realms as scenes --------------------------------------
 
+        private string RealmRanks(RealmBattle boss) => boss == null ? null
+            : state.SandboxOpposition(RealmContent.Battle(boss, BattleGround.MountainGate));
+
         private void EnterSecretRealm(string source)
         {
+            var realm = SecretRealms.Pick();
             if (expeditionParty == null && !capturing)
             {
                 ui.ChooseAssignment(state, "秘境探尋", "secret_realm", 3, party =>
@@ -250,22 +254,22 @@ namespace Wuxia
                     state.RecordTalentActivity(party, "secret_realm"); // v1129 T
                     expeditionParty = party;
                     foreach (string id in party) AssignmentSystem.Credit(state, id, 1);
-                    StartSecretRealm(source);
-                });
+                    StartSecretRealm(source, realm);
+                }, preview: _ => RealmRanks(realm.boss));
                 return;
             }
-            StartSecretRealm(source);
+            StartSecretRealm(source, realm);
         }
 
-        private void StartSecretRealm(string source)
+        private void StartSecretRealm(string source, RealmData realm)
         {
             LeaveCourtyardForScene();
             ui.CloseModal(force: true);
-            realmRun = new RealmRun { realm = SecretRealms.Pick() };
+            realmRun = new RealmRun { realm = realm };
             realmRun.log.Clear();
             ui.Scene.Begin(realmRun.realm.name, "江湖秘境", realmRun.realm.scene, ExpeditionFigure(), null);
             AudioManager.Play("page");
-            ui.Scene.Say(new[] { Narration($"{source}，你來到{realmRun.realm.name}。{realmRun.realm.intro}") }, () => ShowRealmStage());
+            ui.Scene.Say(new[] { Narration($"{source}，你來到{realmRun.realm.name}。{realmRun.realm.intro}\n{RealmRanks(realm.boss)}") }, () => ShowRealmStage());
         }
 
         private void ShowRealmStage(string source = null)
@@ -286,7 +290,7 @@ namespace Wuxia
             if (boss != null)
                 cards.Add(new SceneChoice
                 {
-                    label = $"拔劍一戰：{boss.lead}", desc = "不取巧，正面擊敗守護者。", tags = "回合實戰", icon = "act_attack",
+                    label = $"拔劍一戰：{boss.lead}", desc = RealmRanks(boss), tags = "回合實戰", icon = "act_attack",
                     impact = $"得勝　闖關成績 +2／落敗　{state.SparName(ExpeditionLeader)}傷勢 +1",
                     run = () => SceneBattle(RealmContent.Battle(boss, BattleGround.MountainGate), won =>
                     {
@@ -358,13 +362,14 @@ namespace Wuxia
         /// <summary>Entered from the world map card: closes the map, spends 1 AP and plays the site.</summary>
         private void EnterTreasure(TreasureSite site)
         {
+            string opposition = site.Guarded ? state.SandboxOpposition(RealmContent.Battle(site.guardian)) : null;
             if (capturing) { StartTreasure(site, new[] { GameState.HeroId }); return; }
             if (map != null && map.IsOpen)
             {
-                ui.ChooseMapAssignment(state, site.name, party => StartTreasure(site, party));
+                ui.ChooseMapAssignment(state, site.name, party => StartTreasure(site, party), opposition);
                 return;
             }
-            ui.ChooseAssignment(state, site.name, "secret_realm", 3, party => StartTreasure(site, party));
+            ui.ChooseAssignment(state, site.name, "secret_realm", 3, party => StartTreasure(site, party), preview: _ => opposition);
         }
 
         private void StartTreasure(TreasureSite site, string[] party)
@@ -402,7 +407,7 @@ namespace Wuxia
             ui.Scene.Begin(site.name, $"寶物秘境・{WorldMapData.Load().NodeLabel(site.node)}　{site.KindLabel}　{site.TypeLabel}：{site.treasure}",
                 site.scene, ExpeditionFigure(), null);
             AudioManager.Play("page");
-            ui.Scene.Say(new[] { Narration(site.intro) }, () => TreasureStage(guardian));
+            ui.Scene.Say(new[] { Narration(site.Guarded ? site.intro + "\n" + state.SandboxOpposition(RealmContent.Battle(site.guardian)) : site.intro) }, () => TreasureStage(guardian));
         }
 
         private SceneLine GuardianFigure(TreasureGuardian guardian) =>
@@ -452,7 +457,7 @@ namespace Wuxia
                 {
                     new SceneChoice
                     {
-                        label = $"迎戰{keeper.name}", desc = "回合實戰，勝者取寶。", tags = keeper.boss ? "首領戰" : "實戰", icon = "act_attack",
+                        label = $"迎戰{keeper.name}", desc = state.SandboxOpposition(RealmContent.Battle(keeper)), tags = keeper.boss ? "首領戰" : "實戰", icon = "act_attack",
                         impact = $"勝：{rewards}　敗：主角傷勢 +1，可改日再來",
                         run = () => SceneBattle(RealmContent.Battle(keeper), won =>
                         {

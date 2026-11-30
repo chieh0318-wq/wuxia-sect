@@ -692,7 +692,7 @@ namespace Wuxia
 
         private void BeginBuild(ActionData action)
         {
-            if (!state.Buildings.Where((_, index) => state.PlotUnlocked(index)).Any(building => building == null))
+            if (state.LandUsed >= state.LandCapacity) // v1129 L: covered cells count as used, not only anchors
             {
                 ui.Message("院中已無空地。");
                 return;
@@ -741,8 +741,7 @@ namespace Wuxia
                 bool canAfford = state.CanPay(total);
                 bool selectable = available && canAfford;
                 string reason = !available
-                    ? (building.scale > state.SectScale ? $"　【須{GameState.Scales[building.scale].name}】"
-                        : state.BuildingCount(building) >= state.BuildingLimit(building) ? "　【已達棟數上限】" : "　【用地不足】")
+                    ? (state.BuildBlockReason(building) ?? "　【目前無法興建】") // v1129 L: says what fits / how expansion adds land
                     : !canAfford
                         ? (state.Silver < total.silver ? $"　【銀不足（缺 {total.silver - state.Silver}）】"
                             : state.Materials < total.materials ? $"　【材不足（缺 {total.materials - state.Materials}）】"

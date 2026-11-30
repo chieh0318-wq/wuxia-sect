@@ -502,7 +502,7 @@ namespace Wuxia
                     ("開啟江湖外交　›", "查看勢力關係，派使後依所選交涉扣除行動力",
                         (System.Action)(() => { ToggleWorldMap(); if (map != null && map.IsOpen) map.OpenDiplomacy(null); }), false)
                 }),
-                ("征伐", "前往江湖地圖調兵行軍", new[]
+                ("征伐", "前往江湖地圖派人出征", new[]
                 {
                     ("開啟江湖地圖　›", "點選據點查看路線與出兵條件", (System.Action)ToggleWorldMap, false),
                     ("據點分舵與資源點 ›", "檢視轄下據點、移駐掌門，或奇襲削弱敵派資源點", (System.Action)OpenStrongholdsAndResources, false)

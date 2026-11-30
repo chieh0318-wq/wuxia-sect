@@ -193,7 +193,7 @@ namespace Wuxia
             string Grade(DiscipleData person) => person.name + BattleCombatant.FormatRank(FighterRank(person), request.BeastParty);
             if (request.gateFaction == null)
                 return string.Join("、", people.Select(Grade).Distinct());
-            return "守方　" + string.Join("、", people.Select(Grade));
+            return "守方名冊\n" + RosterRows(people.Select(p => RosterName(p) + BattleCombatant.FormatRank(FighterRank(p), false)));
         }
 
         private static string GuardRank(MapFaction faction, int slot)
@@ -264,9 +264,16 @@ namespace Wuxia
             return roster.Length > 0 ? roster : available;
         }
 
-        internal string RaidRosterText(SectRaid raid) => string.Join("、", RaidRoster(raid)
+        internal string RaidRosterText(SectRaid raid) => RosterRows(RaidRoster(raid)
             .Concat((raid.foeHelpers ?? Array.Empty<WarHelper>()).Select(HelperFighter))
-            .Select(person => $"{person.name}【{FighterRank(person)}】"));
+            .Select(person => $"{RosterName(person)}【{FighterRank(person)}】"));
+
+        private static string RosterName(DiscipleData person) => IsRosterGuard(person)
+            ? $"{GuardRole(person)} {person.name.Split('・').Last()}" : person.name;
+
+        private static string RosterRows(IEnumerable<string> labels) => string.Join("\n", labels
+            .Select((label, index) => (label, index)).GroupBy(entry => entry.index / 2)
+            .Select(row => string.Join("　", row.Select(entry => entry.label))));
 
         internal DiscipleData HelperFighter(WarHelper helper) =>
             FactionFighter(FindFaction(helper.faction), helper.name, fallbackRank: helper.rank);

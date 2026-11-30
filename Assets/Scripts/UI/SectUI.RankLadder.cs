@@ -13,11 +13,20 @@ namespace Wuxia
                 CloseModal(force: true);
                 back?.Invoke();
             }
-            ShowCreation("門中位階", new[] { "派遣、生產與戰鬥可累積貢獻。升階由玩家決定，貢獻保留。" },
-                new[] { ("返回", (Action)Close) }, null);
-            foreach (var rank in AssignmentSystem.Ladder)
-                CreationChoice(rank.Name, $"累積貢獻 {rank.Contribution}　能力 +{rank.Ability}", null, null);
-            CreationChoice(AssignmentSystem.Head.Name, "每人每旬行動與建設各 1 次，兼程者各 2 次。", null, null);
+            string Seats(int grade)
+            {
+                int used = state.Disciples.Count(d => AssignmentSystem.Grade(state, d.id) == grade);
+                return $"{AssignmentSystem.Ladder[grade].Name} {used}／{AssignmentSystem.SeatLimit(state, grade)}";
+            }
+
+            ShowCreation("門中位階", new[]
+            {
+                "各位階每人每旬行動與建設各 1 次。兼程者各 2 次。",
+                "晉升所需累積貢獻　" + string.Join("　", AssignmentSystem.Ladder.Select(r => $"{r.Name} {r.Contribution}")),
+                "位階能力加成　內門 +1、親傳 +2、長老 +3。升階後保留貢獻。",
+                "現有名額　" + string.Join("　", Enumerable.Range(1, 4).Select(Seats)) + "　雜役不限",
+                $"外門以上床位 {AssignmentSystem.RankedCount(state)}／{state.Beds}"
+            }, new[] { ("返回", (Action)Close) }, null);
             foreach (var member in state.Disciples.OrderByDescending(d => AssignmentSystem.Contribution(state, d.id)))
             {
                 string id = member.id;

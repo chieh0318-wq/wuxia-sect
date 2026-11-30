@@ -46,6 +46,20 @@ namespace Wuxia
             state.Protagonist.talents = new[] { "double_duty" };
             Check(AssignmentSystem.Limit(state, hero) == 2, "兼程 applies to the hero");
 
+            AssignmentSystem.Credit(state, novice.id, 12);
+            Check(AssignmentSystem.PromotionBlock(state, novice.id) == "外門以上床位已滿",
+                "first ranked promotion requires an outer-or-higher bed");
+            var random = UnityEngine.Random.state;
+            try
+            {
+                UnityEngine.Random.InitState(1136);
+                var recruitMethod = M2Data.Load<RecruitCatalog>("recruit").methods.First();
+                var initialRanks = Enumerable.Range(0, 64)
+                    .Select(_ => RankSystem.Index(GameBootstrap.RollTier(recruitMethod.rankWeights, "C"))).ToArray();
+                Check(initialRanks.Average() < RankSystem.Index("A"), "ordinary recruits keep the original low-rank pool");
+            }
+            finally { UnityEngine.Random.state = random; }
+
             int outer = AssignmentSystem.SeatLimit(state, 1);
             for (int i = 0; i < outer; i++)
             {
@@ -55,7 +69,6 @@ namespace Wuxia
                 AssignmentSystem.StartAsNovice(state, id);
                 state.Story.assignments.Single(r => r.id == id).rank = 1;
             }
-            AssignmentSystem.Credit(state, novice.id, 12);
             Check(AssignmentSystem.PromotionBlock(state, novice.id) == "外門名額已滿", "outer rank enforces real vacancies");
             AssignmentSystem.Promote(state, novice.id);
             Check(AssignmentSystem.Grade(state, novice.id) == 0, "promotion cannot exceed its quota");
@@ -67,6 +80,9 @@ namespace Wuxia
                 int aroundA = roster.Count(u => u.rank is "A" or "A+" or "S");
                 Check(roster.Count == req.enemyCount && aroundA > roster.Count / 2,
                     $"{id} {aroundA}/{roster.Count} at A/A+/S");
+                var generated = state.SandboxEncounterRoster(req).Where(GameState.IsRosterGuard);
+                Check(generated.All(p => RankSystem.Index(GameState.FighterCap(p)) <= RankSystem.Index("S")),
+                    $"{id} generated guards have bounded personal caps");
             }
             Check(Roster("heisong").Any(p => p.name.Contains("門人") && state.FighterRank(p) == "S") &&
                 !Roster("taishan_xiangma").Any(p => RankSystem.Index(state.FighterRank(p)) >= RankSystem.Index("S")),

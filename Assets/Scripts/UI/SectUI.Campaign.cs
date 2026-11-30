@@ -121,7 +121,7 @@ namespace Wuxia
                         var label = MapUi.Text(tile, unit.Name, 30, 0, 124, 31, 16, Color.white, TextAnchor.MiddleCenter);
                         label.resizeTextForBestFit = true;
                         label.resizeTextMinSize = 12;
-                        string position = !fighting ? (page * pageSize + i < 4 ? "先發" : "後備")
+                        string position = !fighting ? (onField.Contains(unit) ? "先發" : "後備")
                             : !unit.Alive ? "退場" : onField.Contains(unit) ? "場上" : "後備";
                         MapUi.Text(tile, $"{unit.Rank}　{(unit.Guest ? "外援・" : "")}{position}",
                             4, 31, 150, 27, 16, Color.white, TextAnchor.MiddleCenter);

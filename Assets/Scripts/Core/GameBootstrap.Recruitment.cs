@@ -411,7 +411,7 @@ namespace Wuxia
         private static T Pick<T>(T[] values) where T : class =>
             values?.Length > 0 ? values[Random.Range(0, values.Length)] : null;
 
-        private static string RollTier(float[] weights, string fallback)
+        internal static string RollTier(float[] weights, string fallback)
         {
             if (weights?.Length != 7 || weights.Sum() <= 0)
                 return fallback;
@@ -452,7 +452,7 @@ namespace Wuxia
                     FillCandidates();
                 }));
             ui.ShowCreation(activeMethod.name,
-                new[] { $"銀兩 {state.Silver}　已收徒 {accepted}／{Recruitment.maxAcceptPerVisit}　新收雜役不限床位。點姓名可查候選人詳情。" }, buttons, null);
+                new[] { $"銀兩 {state.Silver}　已收徒 {accepted}／{Recruitment.maxAcceptPerVisit}　新收雜役不限床位。", $"外門以上床位 {AssignmentSystem.RankedCount(state)}／{state.Beds}　點姓名可查候選人詳情。" }, buttons, null);
             ui.RecruitPicker(candidates, recruitSort, RecruitPrice, RecruitRestriction, ShowCandidates, ReviewCandidate);
         }
 
@@ -496,7 +496,7 @@ namespace Wuxia
             if (doneVisit) candidates = null;
             ui.Refresh(state);
             ShowCommands();
-            ShowActionResult("招收弟子", before, $"{candidate.name}拜入山門，入門忠誠 {candidate.loyalty}／100。",
+            ShowActionResult("招收弟子", before, $"{candidate.name}以雜役身分入門，入門忠誠 {candidate.loyalty}／100。",
                 doneVisit ? (Action)null : ShowCandidates,
                 speakerId: candidate.id,
                 spokenLine: candidate.story?.acceptText ?? $"弟子{candidate.name}拜見掌門！往後必勤勉修習，不負山門栽培。");

@@ -58,7 +58,7 @@ namespace Wuxia
                     int month = (raid.due - 1) % 12 + 1;
                     lines.Add($"{foe.Label}從{state.WarNode(foe.seat)}派人來犯，預計{month}月抵達{state.WarNode(raid.target)}。");
                     lines.Add($"守備加成 {raid.preparation}（城牆哨塔 +{state.GateWorks(raid)}）　{(raid.counter == "disrupted" ? "敵方斥候失聯" : "")}");
-                    lines.Add("來犯名冊　" + state.RaidRosterText(raid));
+                    lines.Add("來犯名冊\n" + state.RaidRosterText(raid));
                     var lent = state.RaidAidUnits(raid);
                     lines.Add(lent.Length == 0 ? "助陣　無" : $"助陣　{string.Join("、", lent.Select(u => u.Name))}");
                     if (raid.foeHelpers is { Length: > 0 })

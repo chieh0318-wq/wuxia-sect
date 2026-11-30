@@ -64,7 +64,7 @@ namespace Wuxia
                     AssignmentSystem.StartAsNovice(state, member.id);
                     state.Story.assignments.Single(a => a.id == member.id).rank = 1;
                 }
-                if (state.Disciples.Count < state.Beds)
+                if (AssignmentSystem.RankedCount(state) < state.Beds)
                     throw new InvalidOperationException("S7 capture did not fill the bed capacity.");
                 UnityEngine.Random.InitState(1136);
                 FillCandidates();
@@ -78,6 +78,8 @@ namespace Wuxia
                 yield return null;
                 Shot("04b_recruit_novice");
                 AssignmentSystem.Credit(state, candidate.id, 12);
+                if (AssignmentSystem.PromotionBlock(state, candidate.id) != "外門名額已滿")
+                    throw new InvalidOperationException("S7 capture could not exercise a full promotion quota.");
                 ui.ShowRankLadder(state, () => ui.CloseModal(force: true));
                 yield return null;
                 Shot("04c_promotion_full");

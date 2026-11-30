@@ -80,7 +80,9 @@ namespace Wuxia
                 int aroundA = roster.Count(u => u.rank is "A" or "A+" or "S");
                 Check(roster.Count == req.enemyCount && aroundA > roster.Count / 2,
                     $"{id} {aroundA}/{roster.Count} at A/A+/S");
-                var generated = state.SandboxEncounterRoster(req).Where(GameState.IsRosterGuard);
+                var generated = state.SandboxEncounterRoster(req).Where(GameState.IsRosterGuard).ToArray();
+                Check(new[] { "長老", "護法", "親傳", "內門" }.All(role => generated.Any(p => GameState.GuardRole(p) == role)),
+                    $"{id} fields all four roster roles beside authored notables");
                 Check(generated.All(p => RankSystem.Index(GameState.FighterCap(p)) <= RankSystem.Index("S")),
                     $"{id} generated guards have bounded personal caps");
             }

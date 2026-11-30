@@ -23,7 +23,7 @@ namespace Wuxia
             {
                 "各位階每人每旬行動與建設各 1 次。兼程者各 2 次。",
                 "晉升所需累積貢獻　" + string.Join("　", AssignmentSystem.Ladder.Select(r => $"{r.Name} {r.Contribution}")),
-                "位階能力加成　內門 +1、親傳 +2、長老 +3。升階後保留貢獻。",
+                "位階能力加成　" + string.Join("　", AssignmentSystem.Ladder.Where(r => r.Ability > 0).Select(r => $"{r.Name} +{r.Ability}")) + "。升階後保留貢獻。",
                 "現有名額　" + string.Join("　", Enumerable.Range(1, 4).Select(Seats)) + "　雜役不限",
                 $"外門以上床位 {AssignmentSystem.RankedCount(state)}／{state.Beds}"
             }, new[] { ("返回", (Action)Close) }, null);

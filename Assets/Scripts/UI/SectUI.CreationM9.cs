@@ -57,7 +57,6 @@ namespace Wuxia
 
             var rand = Button(row, "隨機門號", () => { input.text = suggest(); changed(input.text); });
             Anchor(rand, Vector2.right, Vector2.one, new(-150, 4), new(0, -4));
-
         }
 
         /// <summary>

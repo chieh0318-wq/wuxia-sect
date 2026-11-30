@@ -36,6 +36,8 @@ namespace Wuxia
         private string AssignedPreview(ActionData action, string worker)
         {
             var parts = new List<string> { ExpectedChanges(action, AssignmentSystem.Predict(state, action.id, worker).Quality) };
+            if (action.id == "council")
+                parts.Insert(0, $"花費 {TutorialAdvice.Cost(action)}　{action.summary}");
             if (action.id == "train")
             {
                 var line = state.CurrentStudyLine(GameState.HeroId);

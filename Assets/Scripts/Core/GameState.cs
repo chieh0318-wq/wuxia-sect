@@ -100,15 +100,20 @@ namespace Wuxia
         internal static bool IsUpgradeableBuilding(string id) => id is "council" or "quarters" or "library" or "infirmary"
             or "teahouse" or "workshop" or "smithy" or "field" or "mine" or "logging" or "kitchen" or "hall";
 
-        internal (int Ap, Cost Resources) BuildingUpgradeCost(string id, float quality = 1f)
+        internal (int Ap, int Silver, int Materials) BuildingUpgradePrice(string id)
         {
             bool toLevelThree = BuildingLevel(id) == 2;
-            var (ap, silver, materials) = id switch
+            return id switch
             {
                 "council" => toLevelThree ? (3, 90, 28) : (2, 30, 10),
                 "field" or "logging" or "mine" or "workshop" => toLevelThree ? (1, 28, 12) : (1, 14, 6),
                 _ => toLevelThree ? (2, 48, 16) : (1, 18, 8)
             };
+        }
+
+        internal (int Ap, Cost Resources) BuildingUpgradeCost(string id, float quality)
+        {
+            var (ap, silver, materials) = BuildingUpgradePrice(id);
             return (ap, new Cost
             {
                 silver = UnityEngine.Mathf.CeilToInt(BuildSilver(silver) / System.Math.Max(1f, quality)),

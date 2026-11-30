@@ -577,9 +577,9 @@ namespace Wuxia
                 var action = state.Data.Actions.FirstOrDefault(entry => entry.id == id);
                 if (action != null)
                 {
-                    action = state.WithCouncilCost(action);
-                    bool runnable = CanUseAp(action) && state.CanPay(action.cost);
-                    actions.Add(($"【臨時加派】{ActionLabel(action)}", ActionPreview(action), runnable ? () => RunAction(action) : null));
+                    var terms = state.WithCouncilCost(action);
+                    bool runnable = CanUseAp(terms) && state.CanPay(terms.cost);
+                    actions.Add(($"【臨時加派】{ActionLabel(terms)}", ActionPreview(terms), runnable ? () => RunAction(action) : null));
                 }
             }
             if (building.id == "library")
@@ -587,14 +587,16 @@ namespace Wuxia
             int level = state.BuildingLevel(building.id);
             if (GameState.IsUpgradeableBuilding(building.id) && level > 0 && level < 3)
             {
-                var (ap, upCost) = state.BuildingUpgradeCost(building.id);
-                bool mayUpgrade = state.ActionPoints >= ap && state.Materials >= upCost.materials &&
+                var (ap, silver, materials) = state.BuildingUpgradePrice(building.id);
+                Cost CostFor(string id) =>
+                    state.BuildingUpgradeCost(building.id, AssignmentSystem.Predict(state, "build", id).Quality).Resources;
+                bool mayUpgrade = state.ActionPoints >= ap && state.Materials >= materials &&
                     SectUI.AssignmentMembers(state, false).Any(id => AssignmentSystem.Block(state, id, "build", ap) == null &&
-                        state.CanPay(state.BuildingUpgradeCost(building.id, AssignmentSystem.Predict(state, "build", id).Quality).Resources));
+                        state.CanPay(CostFor(id)));
                 string lack = state.ActionPoints < ap ? "（行動力不足）"
-                    : state.Materials < upCost.materials ? "（材料不足）"
+                    : state.Materials < materials ? "（材料不足）"
                     : !mayUpgrade ? "（無可負擔費用的可用人手）" : "";
-                actions.Add(($"升級至 {level + 1} 級　行動力 {ap}／銀 {upCost.silver}／材 {upCost.materials}{lack}",
+                actions.Add(($"升級至 {level + 1} 級　標價 行動力 {ap}／銀 {silver}／材 {materials}{lack}",
                     GameState.BuildingUpgradeSummary(building.id, level + 1), mayUpgrade ? () =>
                 {
                     ui.ChooseAssignment(state, $"升級{building.name}", "build", 1, party =>
@@ -606,11 +608,9 @@ namespace Wuxia
                         ShowBuilding(building, capturedSlotForDemolish);
                     }, preview: id =>
                     {
-                        var (_, cost) = state.BuildingUpgradeCost(building.id, AssignmentSystem.Predict(state, "build", id).Quality);
+                        var cost = CostFor(id);
                         return $"行動力 {ap}／銀 {cost.silver}／材 {cost.materials}";
-                    }, apCost: ap, extraBlock: id =>
-                        state.CanPay(state.BuildingUpgradeCost(building.id, AssignmentSystem.Predict(state, "build", id).Quality).Resources)
-                            ? null : "銀兩或材料不足");
+                    }, apCost: ap, extraBlock: id => state.CanPay(CostFor(id)) ? null : "銀兩或材料不足");
                 } : null));
             }
             AddDemolishOption();
@@ -619,8 +619,8 @@ namespace Wuxia
 
         private void RunAction(ActionData action)
         {
-            action = state.WithCouncilCost(action);
-            if (!CanUseAp(action))
+            var terms = state.WithCouncilCost(action);
+            if (!CanUseAp(terms))
                 return;
             if (action.type == "build")
             {
@@ -635,9 +635,9 @@ namespace Wuxia
                 return;
             }
 
-            if (!state.CanPay(action.cost))
+            if (!state.CanPay(terms.cost))
             {
-                ui.Message("銀兩或糧食不足。");
+                ui.Message(action.id == "council" ? "議事所需資源不足。" : "銀兩或糧食不足。");
                 return;
             }
 
@@ -648,7 +648,7 @@ namespace Wuxia
             }
             bool expedition = action.id is "explore" or "secret_realm";
             ui.ChooseAssignment(state, action.name, action.id, expedition ? 3 : 1,
-                party => ExecuteAssignedAction(action, party), preview: id => AssignedPreview(action, id), apCost: action.apCost);
+                party => ExecuteAssignedAction(action, party), preview: id => AssignedPreview(terms, id), apCost: terms.apCost);
         }
 
         private void ExecuteAssignedAction(ActionData action, string[] party, string manual = null, bool personalPractice = false)
@@ -1105,10 +1105,10 @@ namespace Wuxia
             return tutorial?.CanFund(trigger) == true && (trigger == "build_any" || trigger == "recruit");
         }
 
-        // Recruitment opens a menu. Each paid method checks its own cost, and elevation costs no AP.
         private bool CouncilLocked(ActionData action) =>
             action.id == "council" && state.BuildingLevel("council") < 2;
 
+        // Recruitment opens a menu. Each paid method checks its own cost, and elevation costs no AP.
         private bool CanUseAp(ActionData action) => !CouncilLocked(action) && (action.type == "recruit" ||
             state.ActionPoints >= action.apCost || TutorialApGrant(action));
 
@@ -1127,7 +1127,8 @@ namespace Wuxia
                 return $"{action.name}　›";
             int silver = action.cost.silver;
             string resources = silver == 0 && action.cost.food == 0 && action.cost.materials == 0 ? "" : $"\n{CostText(silver, action.cost.food, action.cost.materials)}";
-            string reason = CouncilLocked(action) ? "（議事堂二級後才能整理）" : !CanUseAp(action) ? "（行動力不足）" : (!state.CanPay(action.cost) ? "（資源不足）" : "");
+            string reason = CouncilLocked(action) ? "（議事堂二級後才能整理）"
+                : !CanUseAp(action) ? "（行動力不足）" : !state.CanPay(action.cost) ? "（資源不足）" : "";
             string ap = action.apCost > 0 ? $"　行動力 {action.apCost}" : "";
             return $"{action.name}{(opensPage ? "　›" : ap)}{reason}{resources}";
         }

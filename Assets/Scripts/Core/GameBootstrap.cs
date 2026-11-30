@@ -1094,8 +1094,9 @@ namespace Wuxia
             return tutorial?.CanFund(trigger) == true && (trigger == "build_any" || trigger == "recruit");
         }
 
-        private bool CanUseAp(ActionData action) => state.ActionPoints >= action.apCost ||
-            (action.type == "recruit" && candidates != null) || TutorialApGrant(action);
+        // Recruitment opens a menu. Each paid method checks its own cost, and elevation costs no AP.
+        private bool CanUseAp(ActionData action) => action.type == "recruit" ||
+            state.ActionPoints >= action.apCost || TutorialApGrant(action);
 
         private bool SpendActionAp(ActionData action)
         {
@@ -1109,7 +1110,7 @@ namespace Wuxia
             // v1125 #8: only actions that really spend action points show them; menus that open a page get 「›」.
             bool opensPage = action.type is "build" or "recruit";
             if (action.type == "recruit")
-                return CanUseAp(action) ? $"{action.name}　›" : $"{action.name}　行動力不足";
+                return $"{action.name}　›";
             int silver = action.cost.silver;
             string resources = silver == 0 && action.cost.food == 0 && action.cost.materials == 0 ? "" : $"\n{CostText(silver, action.cost.food, action.cost.materials)}";
             string reason = !CanUseAp(action) ? "（行動力不足）" : (!state.CanPay(action.cost) ? "（資源不足）" : "");

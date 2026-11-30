@@ -29,6 +29,8 @@ namespace Wuxia
                 sample.Story.mapNode = site.node;
                 if (registeredDisciples)
                 {
+                    // Keep the complete test party visible without scrolling in each picker.
+                    sample.Disciples.RemoveRange(2, sample.Disciples.Count - 2);
                     AddS7BDisciple(sample, "s7b_elite", "許映川", "B", "A");
                     AddS7BDisciple(sample, "s7b_ordinary", "林小滿", "D", "C");
                 }
@@ -168,12 +170,22 @@ namespace Wuxia
             ui.CloseModal(force: true);
             ui.Canvas.sortingOrder = canvasOrder;
 
-            OpenRecruitment(data.Actions.First(action => action.type == "recruit"));
+            var recruitmentAction = data.Actions.First(action => action.type == "recruit");
+            RunAction(recruitmentAction);
             yield return null;
             shot("03a_recruitment");
+            ui.CloseModal(force: true);
+            if (!state.TrySpendAp(state.ActionPoints, "s7b_capture") || state.ActionPoints != 0)
+                throw new InvalidOperationException("S7B capture could not exhaust action points.");
+            RunAction(recruitmentAction);
+            if (!ui.ModalOpen)
+                throw new InvalidOperationException("S7B recruitment menu did not open with zero action points.");
+            yield return null;
+            shot("03b_recruitment_zero_ap");
+            state.RefillAp();
             ShowElevation(method);
             yield return null;
-            shot("03b_candidates");
+            shot("03c_candidates");
 
             ResolveElevation(method, elite);
             if (AssignmentSystem.Grade(state, elite) != 1)
@@ -190,7 +202,8 @@ namespace Wuxia
             yield return null;
             shot("05a_rank_ladder");
             ui.CloseModal(force: true);
-            ShowSectRoster();
+            sectRosterMode = true;
+            ShowCharacterDirectory(2, "s7b_ordinary");
             yield return null;
             shot("05b_roster");
             ui.CloseModal(force: true);
@@ -206,6 +219,17 @@ namespace Wuxia
             ShowElevation(method);
             yield return null;
             shot("06_outer_full");
+
+            state.Disciples.RemoveAll(d => d.id == "s7b_outer_0");
+            int bedsNeeded = state.Beds - AssignmentSystem.RankedCount(state);
+            for (int i = 0; i < bedsNeeded; i++)
+            {
+                var filler = AddS7BDisciple(state, "s7b_inner_" + i, "內門弟子・" + (i + 1), "D", "C");
+                state.Story.assignments.Single(a => a.id == filler.id).rank = 2;
+            }
+            ShowElevation(method);
+            yield return null;
+            shot("07_beds_full");
         }
     }
 }

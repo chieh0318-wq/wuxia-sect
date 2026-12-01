@@ -154,6 +154,7 @@ namespace Wuxia
             bool autoMode = false;
             string selectedAction = "attack";
             string inspectedAction = selectedAction;
+            const int MovesPerPage = 5;
             int activeTab = 0, movePage = 0;
             var sideBar = Panel("SideTools", battleScreen, new(0, .5f), new(0, .5f), new(20, -135), new(106, 135), false);
             UiKit.Skin(sideBar.GetComponent<Image>(), "Lacquer");
@@ -192,8 +193,9 @@ namespace Wuxia
             actorLabel.color = UiKit.HeaderGold;
 
             var description = BattleLabel(commandPanel, "", 22, TextAnchor.MiddleLeft,
-                new(785, 20), new(1349, 220));
+                new(932, 20), new(1349, 220));
             description.color = CardText;
+            description.verticalOverflow = VerticalWrapMode.Truncate;
 
             var tabNames = new[] { "攻擊", "招式", "防禦", "道具", "逃跑" };
             var tabs = new RectTransform[tabNames.Length];
@@ -205,20 +207,23 @@ namespace Wuxia
                 Anchor(tabs[i], Vector2.zero, Vector2.zero, new(18, y), new(166, y + 38));
             }
 
-            var actionDefs = new (string id, int tab, int slot, string seal)[]
+            var moveSlots = new[] { "skill", "ultimate", "moveSlot3", "moveSlot4", "moveSlot5" };
+            var actionDefs = new (string id, int tab, int slot)[]
             {
-                ("attack", 0, 0, "普"), ("skill", 1, 0, "藝"),
-                ("ultimate", 1, 1, "藝"), ("interrupt", 1, 2, "拆"),
-                ("item", 3, 0, "藥"), ("focus", 2, 2, "氣"),
-                ("defend", 2, 0, "護"), ("dodge", 2, 1, "避")
+                ("attack", 0, 0), ("skill", 1, 0), ("ultimate", 1, 1),
+                ("moveSlot3", 1, 2), ("moveSlot4", 1, 3), ("moveSlot5", 1, 4),
+                ("interrupt", 1, 5), ("item", 3, 0),
+                ("defend", 2, 0), ("dodge", 2, 1), ("focus", 2, 2)
             };
-            var actButtons = new Dictionary<string, (RectTransform root, Outline border, Text seal, Text title, Text detail)>();
-            foreach (var (id, _, slot, seal) in actionDefs)
+            var actButtons = new Dictionary<string, (RectTransform root, Outline border, Text title, Text effect, Text detail)>();
+            foreach (var (id, _, slot) in actionDefs)
             {
                 var btn = Button(commandPanel, "", () => choose?.Invoke(id));
+                btn.name = "Action_" + id;
                 btn.GetComponent<Button>().transition = Selectable.Transition.None;
-                float y = 165 - slot * 56;
-                Anchor(btn, Vector2.zero, Vector2.zero, new(190, y), new(760, y + 49));
+                float x = 190 + slot % 3 * 244;
+                float y = 118 - slot / 3 * 102;
+                Anchor(btn, Vector2.zero, Vector2.zero, new(x, y), new(x + 232, y + 96));
                 var hover = btn.gameObject.AddComponent<UnityEngine.EventSystems.EventTrigger>();
                 var enter = new UnityEngine.EventSystems.EventTrigger.Entry
                     { eventID = UnityEngine.EventSystems.EventTriggerType.PointerEnter };
@@ -234,21 +239,31 @@ namespace Wuxia
                 hover.triggers.Add(exit);
                 var border = btn.gameObject.AddComponent<Outline>();
                 border.effectColor = UiKit.HeaderGold;
-                border.effectDistance = new Vector2(2, 2);
-                var glyph = BattleLabel(btn, seal, 29, TextAnchor.MiddleCenter, new(8, 4), new(50, 45));
-                // v1126d: 49px row = title (25–48) over a 20px detail line (1–25) that stays inside the row.
-                var title = BattleLabel(btn, ActionName(id), 22, TextAnchor.MiddleLeft, new(60, 25), new(550, 48));
-                var detail = BattleLabel(btn, "", 20, TextAnchor.MiddleLeft, new(60, 1), new(550, 25));
-                UnityEngine.Object.DestroyImmediate(detail.GetComponent<CjkKinsoku>()); // one-line cell: no line-break guard
-                actButtons[id] = (btn, border, glyph, title, detail);
+                border.effectDistance = new Vector2(1, 1);
+                var title = CardLabel(btn, "Title", 21, 64, 94);
+                var effect = CardLabel(btn, "Effect", 18, 34, 64);
+                var detail = CardLabel(btn, "CostAndAvailability", 18, 4, 34);
+                actButtons[id] = (btn, border, title, effect, detail);
+            }
+
+            Text CardLabel(RectTransform card, string name, int size, float bottom, float top)
+            {
+                var label = BattleLabel(card, "", size, TextAnchor.MiddleLeft, new(8, bottom), new(224, top));
+                label.name = name;
+                label.verticalOverflow = VerticalWrapMode.Truncate;
+                return label;
             }
 
             Action<int> pageMoves = null;
             var previousMoves = Button(commandPanel, "‹", () => pageMoves?.Invoke(-1));
-            Anchor(previousMoves, Vector2.zero, Vector2.zero, new(190, 14), new(238, 48));
+            previousMoves.name = "PreviousMoves";
+            Anchor(previousMoves, Vector2.zero, Vector2.zero, new(698, 230), new(748, 266));
             var nextMoves = Button(commandPanel, "›", () => pageMoves?.Invoke(1));
-            Anchor(nextMoves, Vector2.zero, Vector2.zero, new(336, 14), new(384, 48));
-            var pageLabel = BattleLabel(commandPanel, "", 19, TextAnchor.MiddleCenter, new(240, 14), new(334, 48));
+            nextMoves.name = "NextMoves";
+            Anchor(nextMoves, Vector2.zero, Vector2.zero, new(860, 230), new(910, 266));
+            var pageLabel = BattleLabel(commandPanel, "", 19, TextAnchor.MiddleCenter, new(750, 230), new(858, 266));
+            pageLabel.name = "MovePage";
+            description.name = "ActionDescription";
 
             var timeline = Panel("TurnOrder", battleScreen, Vector2.up, Vector2.one,
                 new(20, -159), new(-148, -109), false);
@@ -317,18 +332,20 @@ namespace Wuxia
 
             void PageMoves(int direction)
             {
-                movePage = Mathf.Clamp(movePage + direction, 0, Mathf.Max(0, (model.KnownMoves.Length - 1) / 2));
+                movePage = Mathf.Clamp(movePage + direction, 0, MovePageCount() - 1);
                 inspectedAction = "attack";
                 selectedAction = null;
                 RefreshActionButtons();
             }
 
-            string ResolveMove(string id) => id switch
+            int MovePageCount() => Mathf.Max(1, (model.KnownMoves.Length + MovesPerPage - 1) / MovesPerPage);
+
+            string ResolveMove(string id)
             {
-                "skill" => model.KnownMoves.ElementAtOrDefault(movePage * 2),
-                "ultimate" => model.KnownMoves.ElementAtOrDefault(movePage * 2 + 1),
-                _ => id
-            };
+                int slot = Array.IndexOf(moveSlots, id);
+                return slot < 0 ? id : model.KnownMoves.ElementAtOrDefault(movePage * MovesPerPage + slot);
+            }
+
             if (captureRound == null && !model.NeedsCommand) runner.StartCoroutine(Advance());
 
             void ChangeTab(int tab)
@@ -361,7 +378,7 @@ namespace Wuxia
                 return busy && reason.Length == 0 ? "戰況結算中" : reason;
             }
 
-            BattleCombatant Target() => targetIdx < 0 ? null : enemies[targetIdx];
+            BattleCombatant Target() => targetIdx < 0 || targetIdx >= enemies.Count ? null : enemies[targetIdx];
 
             int MedicineCount(string id) => LegacySystem.GetInventory(state.Story, id);
 
@@ -398,22 +415,22 @@ namespace Wuxia
                 for (int i = 0; i < tabs.Length; i++)
                     UiKit.Skin(tabs[i].GetComponent<Image>(), i == activeTab ? "Selected" : "Wood");
 
-                int pages = (model.KnownMoves.Length + 1) / 2;
-                previousMoves.gameObject.SetActive(activeTab == 1 && pages > 1);
-                nextMoves.gameObject.SetActive(activeTab == 1 && pages > 1);
-                pageLabel.text = activeTab == 1 && pages > 1 ? $"{movePage + 1} / {pages}" : "";
-                int visibleRow = 0;
-                foreach (var (id, tab, _, _) in actionDefs)
+                int pages = MovePageCount();
+                movePage = Mathf.Min(movePage, pages - 1);
+                bool showPager = activeTab == 1 && pages > 1;
+                previousMoves.gameObject.SetActive(showPager);
+                nextMoves.gameObject.SetActive(showPager);
+                previousMoves.GetComponent<Button>().interactable = movePage > 0;
+                nextMoves.GetComponent<Button>().interactable = movePage < pages - 1;
+                pageLabel.text = showPager ? $"第 {movePage + 1}／{pages} 頁" : "";
+                foreach (var (id, tab, _) in actionDefs)
                 {
-                    var (root, border, seal, title, detail) = actButtons[id];
+                    var (root, border, title, effect, detail) = actButtons[id];
                     string move = ResolveMove(id);
                     bool shown = tab == activeTab && move != null;
                     root.gameObject.SetActive(shown);
                     if (!shown) continue;
-                    float rowY = 165 - visibleRow++ * 56;
-                    Anchor(root, Vector2.zero, Vector2.zero, new(190, rowY), new(760, rowY + 49));
                     title.text = ActionName(move);
-                    if (id is "skill" or "ultimate") seal.text = "藝";
                     string reason = CommandReason(move);
                     bool usable = reason.Length == 0;
                     bool inspected = move == inspectedAction;
@@ -429,10 +446,11 @@ namespace Wuxia
 
                     border.enabled = inspected;
                     border.effectColor = usable ? UiKit.HeaderGold : new Color(.62f, .62f, .62f);
-                    seal.color = title.color = usable ? UiKit.HeaderGold : new Color(.65f, .65f, .65f);
-                    string effect = ActionEffect(move).Split('。', '\n')[0];
-                    detail.text = usable ? $"{ActionCost(move)}　{effect}" : $"{ActionCost(move)}　{reason}";
-                    detail.color = usable ? CardText : new Color(.86f, .86f, .86f);
+                    title.color = usable ? UiKit.HeaderGold : new Color(.82f, .82f, .82f);
+                    effect.text = CardEffect(move);
+                    effect.color = usable ? CardText : new Color(.82f, .82f, .82f);
+                    detail.text = usable ? ActionCost(move) : $"{ActionCost(move)}　｜　{reason}";
+                    detail.color = usable ? CardText : new Color(1f, .86f, .60f);
                 }
 
                 DescribeMove(inspectedAction);
@@ -443,9 +461,33 @@ namespace Wuxia
             void DescribeMove(string move)
             {
                 string reason = CommandReason(move);
+                string preview = MovePreview(move);
                 description.text = $"{ActionName(move)}　｜　{ActionCost(move)}\n" +
-                    $"五行 {ActionElement(move)}　・　冷卻 無\n{ActionEffect(move)}" + StrikeLine(move) +
+                    $"五行 {ActionElement(move)}　・　冷卻 無\n{ActionEffect(move)}" +
+                    (preview.Length == 0 ? "" : $"\n{preview}") + StrikeLine(move) +
                     (reason.Length == 0 ? "" : $"\n{reason}");
+            }
+
+            string CardEffect(string id)
+            {
+                if (id == "item") return ActionEffect(id);
+                string preview = MovePreview(id);
+                if (preview.Length > 0) return preview;
+                var move = model.Skill(id);
+                if (string.IsNullOrEmpty(move.status)) return "";
+                var status = model.Status(move.status);
+                return $"{status.label} {status.turns} 回";
+            }
+
+            string MovePreview(string id)
+            {
+                if (id == "item" || model.Actor == null) return "";
+                var move = model.Skill(id);
+                var (min, max, healing) = model.PreviewMove(id, Target());
+                if (move.heal > 0) return $"預估{(move.all ? "全隊" : "")}回復 {healing} 氣血";
+                if (move.power <= 0 || move.allyTarget) return "";
+                if (Target()?.Alive != true) return "沒有目標";
+                return $"{(move.all ? "總傷害" : "傷害")} {min}–{max}（非暴擊）";
             }
 
             // v1126e #1: which figure a strike uses and which defence it meets (外功 → 外防, 內功 → 內防).

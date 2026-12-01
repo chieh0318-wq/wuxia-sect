@@ -47,8 +47,16 @@ namespace Wuxia
         {
             if (resourceState == null || index < 0 || index >= MonthlyResourceLabels.Length) return;
             var rows = resourceState.MonthlyResourceBreakdown(index);
-            var lines = new List<string> { $"預估淨變動　{rows.Sum(row => row.value):+0;-0;0}" };
-            lines.AddRange(rows.Select(row => $"{row.source}　{row.value:+0;-0;0}"));
+            var flows = rows.Where(row => row.kind == ResourceBreakdownKind.Flow).ToArray();
+            var lines = new List<string>();
+            if (flows.Length > 0)
+                lines.Add($"預估淨變動　{flows.Sum(row => row.value):+0;-0;0}");
+            lines.AddRange(rows.Select(row => row.kind switch
+            {
+                ResourceBreakdownKind.Flow => $"{row.source}　{row.value:+0;-0;0}",
+                ResourceBreakdownKind.Count => $"{row.source}　{row.value}",
+                _ => row.source
+            }));
             if (index == 3)
             {
                 lines.InsertRange(0, new[]

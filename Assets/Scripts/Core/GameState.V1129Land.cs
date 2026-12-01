@@ -58,7 +58,7 @@ namespace Wuxia
         {
             if (building == null) return "　【無此建築】";
             if (building.scale > SectScale) return $"　【須{Scales[building.scale].name}】";
-            if (BuildingCount(building) >= BuildingLimit(building)) return "　【已達棟數上限】";
+            if (BuildingCount(building) >= BuildingLimit(building)) return $"　【已達棟數上限 {BuildingCount(building)}／{BuildingLimit(building)}】";
             if (Footprint(building) > CellsPerLot) return $"　【占地 {Footprint(building)} 超過一塊地 {CellsPerLot} 格】";
             return HasRoomFor(building) ? null : LandHint(building);
         }

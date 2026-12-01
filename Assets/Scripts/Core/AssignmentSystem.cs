@@ -191,9 +191,14 @@ namespace Wuxia
             return null;
         }
 
+        internal static void SetInitialGrade(GameState state, string id, int grade)
+        {
+            GetRecord(state, id).rank = grade;
+        }
+
         internal static void StartAsNovice(GameState state, string id)
         {
-            GetRecord(state, id).rank = 0;
+            SetInitialGrade(state, id, 0);
         }
 
         internal static void Promote(GameState state, string id)

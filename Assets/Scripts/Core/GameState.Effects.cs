@@ -93,6 +93,8 @@ namespace Wuxia
                                 member.loyalty = Mathf.Clamp(member.loyalty + Story.loyaltyBonus, 0, 100);
                                 EnsurePortrait(member);
                                 Disciples.Add(member);
+                                if (member.id == "wei")
+                                    AssignmentSystem.SetInitialGrade(this, member.id, 1);
                             }
                         }
                         break;

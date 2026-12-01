@@ -195,7 +195,12 @@ namespace Wuxia
             // Creation base: the sect's sword line starts C / B, every other line D / C; picks then stack on top.
             Protagonist.lines = RankSystem.ProtagonistSeed();
             Disciples = data.Disciples.Where(d => d.startInSect).Select(CloneDisciple).ToList();
-            foreach (var disciple in Disciples) { EnsurePortrait(disciple); PortraitPool.Track(Story, disciple.portrait); }
+            foreach (var disciple in Disciples)
+            {
+                AssignmentSystem.SetInitialGrade(this, disciple.id, disciple.id is "lin" or "xu" or "du" or "han" ? 2 : 1);
+                EnsurePortrait(disciple);
+                PortraitPool.Track(Story, disciple.portrait);
+            }
             Buildings = new BuildingData[data.Start.slots.Length * CellsPerLot];
             for (int index = 0; index < data.Start.slots.Length; index++)
             {

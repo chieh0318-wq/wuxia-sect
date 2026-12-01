@@ -212,7 +212,12 @@ namespace Wuxia
                     state.Protagonist = hero;
                 }
                 foreach (var fighter in snapshot.sandboxRoster ?? Array.Empty<DiscipleData>())
-                    if (!string.IsNullOrEmpty(fighter?.id)) state.sandboxFighters[fighter.id] = fighter;
+                {
+                    if (string.IsNullOrEmpty(fighter?.id)) continue;
+                    if (fighter.lines is { Length: > 0 } && !fighter.lines.Any(line => line?.id == "music"))
+                        fighter.lines = RankSystem.Seed(fighter.lines, null, null, RankSystem.BaseCap, RankSystem.BaseRank);
+                    state.sandboxFighters[fighter.id] = fighter;
+                }
                 state.EnsureSandboxWorld();
                 state.Story = snapshot.story ?? new StoryProgress();
                 // JsonUtility can materialize absent inline objects with empty faction ids.

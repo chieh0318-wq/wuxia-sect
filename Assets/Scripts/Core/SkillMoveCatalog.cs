@@ -121,6 +121,7 @@ namespace Wuxia
                 if (sp == null) continue;
                 var opt = SkillMastery.Find(sp.id);
                 if (opt == null || string.IsNullOrEmpty(opt.category)) continue;
+                if (opt.category == "music" && sp.level <= 0) continue;
                 int lv = Mathf.Clamp(sp.level, 1, SkillMastery.MaxLevel);
                 if (!catMaxLevel.TryGetValue(opt.category, out int prev) || lv > prev)
                     catMaxLevel[opt.category] = lv;
@@ -132,7 +133,8 @@ namespace Wuxia
             var bookCategories = new HashSet<string>(catMaxLevel.Keys);
             foreach (var line in lines ?? Array.Empty<SkillLine>())
             {
-                if (line == null || !CategoryMoves.ContainsKey(line.id) || bookCategories.Contains(line.id)) continue;
+                // A seeded music line alone does not unlock music moves.
+                if (line == null || line.id == "music" || !CategoryMoves.ContainsKey(line.id) || bookCategories.Contains(line.id)) continue;
                 int rankIdx = RankSystem.Index(line.rank);
                 if (rankIdx < 1) continue;
                 int derivedLv = Mathf.Clamp(rankIdx * 2 - 1, 1, 10);
@@ -140,11 +142,13 @@ namespace Wuxia
                     catMaxLevel[line.id] = derivedLv;
             }
 
-            // Instrument weapons grant inner-power 音律 (music) moves scaled by neigong/highest combat rank
+            // Instrument weapons also unlock music, using the higher of neigong and the existing level floor.
             if (hasInstrument)
             {
                 int neiLv = catMaxLevel.TryGetValue("neigong", out int n) ? n : 4;
-                catMaxLevel["music"] = Mathf.Clamp(Mathf.Max(neiLv, 4), 1, 10);
+                int instrumentLevel = Mathf.Clamp(Mathf.Max(neiLv, 4), 1, SkillMastery.MaxLevel);
+                catMaxLevel.TryGetValue("music", out int learnedLevel);
+                catMaxLevel["music"] = Mathf.Max(instrumentLevel, learnedLevel);
             }
 
             // Pick top 2 categories (always keeping music / medicine if present) so combat toolbar stays crisp (max 6-8 moves)

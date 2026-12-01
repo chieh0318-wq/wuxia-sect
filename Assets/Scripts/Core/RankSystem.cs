@@ -45,6 +45,7 @@ namespace Wuxia
             {
                 Category("fist", "拳掌"), Category("blade", "刀"), Category("sword", "劍"),
                 Category("hidden", "暗器"), Category("qinggong", "輕功"), Category("neigong", "內功"),
+                Category("polearm", "槍棍"), Category("music", "音律"),
                 Category("medicine", "醫術", true), Category("alchemy", "煉丹製藥", true),
                 Category("forging", "鍛造", true), Category("commerce", "經商", true),
                 Category("farming", "耕作", true), Category("construction", "建築", true),

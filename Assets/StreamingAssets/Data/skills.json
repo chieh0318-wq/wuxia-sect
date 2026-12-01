@@ -61,6 +61,13 @@
       "drives": "martial"
     },
     {
+      "id": "music",
+      "name": "音律",
+      "family": "combat",
+      "desc": "琴弦引風，笛簫寄月；絲竹一響，循音入氣。",
+      "drives": "martial"
+    },
+    {
       "id": "medicine",
       "name": "醫術",
       "family": "production",
@@ -111,6 +118,67 @@
     }
   ],
   "skills": [
+    {
+      "id": "songfeng_yin",
+      "name": "松風引",
+      "category": "music",
+      "cost": 1,
+      "desc": "指拂琴弦，如松間風過；聲息相和，清氣自生。",
+      "effects": [
+        {
+          "key": "qi",
+          "value": 1
+        }
+      ],
+      "grantsRank": "B",
+      "capBonus": 1
+    },
+    {
+      "id": "hanshui_dipu",
+      "name": "寒水笛譜",
+      "category": "music",
+      "cost": 2,
+      "desc": "笛聲沿寒潭迴轉，一息綿長，水靜而氣行。",
+      "effects": [
+        {
+          "key": "qi",
+          "value": 1
+        },
+        {
+          "key": "con",
+          "value": 1
+        },
+        {
+          "key": "insightChance",
+          "value": 0.02
+        }
+      ],
+      "grantsRank": "B",
+      "capBonus": 1
+    },
+    {
+      "id": "yueluo_xiaojue",
+      "name": "月落簫訣",
+      "category": "music",
+      "cost": 3,
+      "desc": "簫聲沉入山影，餘音未歇，一縷真氣已循周天。",
+      "effects": [
+        {
+          "key": "qi",
+          "value": 2
+        },
+        {
+          "key": "wit",
+          "value": 1
+        },
+        {
+          "key": "insightChance",
+          "value": 0.03
+        }
+      ],
+      "grantsRank": "A",
+      "capBonus": 2
+    },
     {
       "id": "kaibei_shou",
       "name": "開碑手",

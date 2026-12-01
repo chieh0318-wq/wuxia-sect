@@ -8,6 +8,7 @@ namespace Wuxia
     internal sealed class BattleSkill
     {
         public string id, label, element, status;
+        public string category;
         public int qi, restoreQi, heal;
         public float power;
         public bool all, telegraph, allyTarget, inner;

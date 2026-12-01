@@ -170,6 +170,7 @@ namespace Wuxia
                     var skill = new BattleSkill
                     {
                         id = id,
+                        category = cat,
                         label = $"{def.label}{tag}",
                         element = def.element,
                         status = def.status,

@@ -718,10 +718,10 @@ namespace Wuxia
                                     ? new Color(1f, .51f, .26f) : UiKit.HeaderGold, entry.Critical);
                             }
                         }
+                        else if (UsesRecoveryEffect(entry) && entry.Target != null && views.TryGetValue(entry.Target, out var recView))
+                            yield return PlayRecovery(recView);
                         else if (entry.Actor != null)
                             yield return Lunge(entry.Actor);
-                        else if (entry.Recovery && entry.Target != null && views.TryGetValue(entry.Target, out var recView))
-                            yield return PlayRecovery(recView);
                     }
                     RefreshBattle();
                     if (events.Count > 0) yield return new WaitForSecondsRealtime(stopAfterRound ? .08f : .24f / speed);

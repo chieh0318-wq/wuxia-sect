@@ -22,12 +22,9 @@ namespace Wuxia
                 "土" => ("ground_crack", new Color(.93f, .72f, .45f)),
                 _ => ("impact_cross", Color.white)
             };
-            string arc = entry.Skill?.id switch
-            {
-                "seal" => "palm",
-                "attack" => "arc_thin",
-                _ => heavy ? "arc_heavy" : "arc_medium"
-            };
+            string category = PlayerBookCategory(entry);
+            string arc = ImpactArc(entry.Skill, category, heavy);
+            var (swingCue, hitCue) = ImpactCues(category, guarded);
             var center = target.StandingPosition + Vector2.up * (stage.rect.height * target.Root.anchorMin.y + 116);
             var blade = Strip(arc, center, heavy ? 364 : 272, Color.white);
             var ink = Strip(heavy ? "shock_ring" : "ink_trail", center, heavy ? 380 : 245, Color.white);
@@ -41,11 +38,11 @@ namespace Wuxia
             float hold = (heavy ? .085f : .060f) / tempo;
             float duration = (firstBigMove ? .54f : heavy ? .32f : .28f) / tempo;
             float direction = entry.Actor.isPlayer ? 1 : -1;
-            AudioManager.Play("swing_fist");
+            AudioManager.Play(swingCue);
             attacker.Root.anchoredPosition += Vector2.right * (30 * direction);
             yield return null;
             if (stage == null) yield break;
-            AudioManager.Play(guarded ? "hit_guard" : "hit_fist");
+            AudioManager.Play(hitCue);
             onContact();
             for (float time = 0; time < duration && stage != null; time += Mathf.Min(Time.unscaledDeltaTime, .05f))
             {
@@ -100,6 +97,59 @@ namespace Wuxia
                 return image;
             }
         }
+
+        private static string PlayerBookCategory(BattleEvent entry)
+        {
+            var skill = entry.Skill;
+            if (entry.Actor?.isPlayer != true || skill?.id?.StartsWith("sm_", System.StringComparison.Ordinal) != true)
+                return null;
+            if (!string.IsNullOrEmpty(skill.category)) return skill.category;
+
+            // The owner key can contain underscores. The category precedes the tier suffix.
+            var parts = skill.id.Split('_');
+            return parts.Length >= 4 ? parts[parts.Length - 2] : null;
+        }
+
+        private static string ImpactArc(BattleSkill skill, string category, bool heavy)
+        {
+            return category switch
+            {
+                "blade" => AvailableImpactSheet("blade_slash", "arc_medium"),
+                "sword" => AvailableImpactSheet("sword_thrust", "arc_thin"),
+                "polearm" => "spear_beam",
+                "hidden" => "projectile_trail",
+                "fist" => "palm",
+                "music" => AvailableImpactSheet("music_wave", "water"),
+                _ => skill?.id switch
+                {
+                    "seal" => "palm",
+                    "attack" => "arc_thin",
+                    _ => heavy ? "arc_heavy" : "arc_medium"
+                }
+            };
+        }
+
+        private static string AvailableImpactSheet(string sheet, string fallback) =>
+            Resources.Load<Texture2D>("Battle/SkillFX/" + sheet) != null ? sheet : fallback;
+
+        private static (string swing, string hit) ImpactCues(string category, bool guarded)
+        {
+            var (swing, hit) = category switch
+            {
+                "blade" => ("swing_blade", "hit_blade"),
+                "sword" => ("swing_sword", "hit_sword"),
+                "music" => ("pluck_qin", "hit_qin"),
+                _ => ((string)null, (string)null)
+            };
+            return (AvailableImpactCue(swing, "swing_fist"),
+                guarded ? "hit_guard" : AvailableImpactCue(hit, "hit_fist"));
+        }
+
+        private static string AvailableImpactCue(string cue, string fallback) =>
+            cue != null && Resources.Load<AudioClip>("Audio/Sfx/" + cue) != null ? cue : fallback;
+
+        private static bool UsesRecoveryEffect(BattleEvent entry) =>
+            entry.Recovery && (entry.Skill?.heal > 0 || (entry.Skill == null && entry.Actor == null));
 
         private IEnumerator PlayRecovery(BattleUnitView unit)
         {

@@ -360,6 +360,46 @@ namespace Wuxia
             return (Skill(moveId), victim);
         }
 
+        // Uses current combatants and the non-critical roll endpoints without consuming RNG.
+        internal (int minDamage, int maxDamage, int healing) PreviewMove(string id, BattleCombatant target)
+        {
+            var actor = Actor;
+            if (actor == null) return default;
+            var move = Skill(id);
+            if (move.heal > 0)
+            {
+                var allies = (actor.isPlayer ? party : enemies).Where(unit => unit.Alive);
+                // Step applies the acting unit's turn damage before Use chooses the heal recipient.
+                int HpAtCast(BattleCombatant unit) => unit == actor ? unit.hp - TurnDamage(actor) : unit.hp;
+                if (HpAtCast(actor) <= 0) return default;
+                var recipients = move.all ? allies : allies.OrderBy(unit =>
+                    (float)HpAtCast(unit) / Math.Max(1, unit.maxHp)).Take(1);
+                int heal = Math.Max(15, (int)Math.Round(move.heal + actor.internalAttack * 0.45f));
+                return (0, 0, recipients.Sum(unit => Math.Min(unit.maxHp - HpAtCast(unit), heal)));
+            }
+            if (move.allyTarget || move.power <= 0 || target?.Alive != true) return default;
+
+            bool inner = IsInnerStrike(actor, move);
+            int baseAttack = inner && actor.internalAttack > 0 ? actor.internalAttack : actor.attack;
+            if (move.id == "attack") baseAttack += actor.talentBasicAttack;
+            float attack = Effects(actor).Aggregate((float)baseAttack, (value, effect) => value * effect.attack);
+            var targets = move.all ? (actor.isPlayer ? enemies : party).Where(unit => unit.Alive) : new[] { target };
+            int min = 0, max = 0;
+            foreach (var victim in targets)
+            {
+                float defense = Effects(victim).Aggregate((float)(inner ? victim.innerDefense : victim.outerDefense),
+                    (value, effect) => value * effect.defense);
+                int counter = Counter(move.element, victim.element);
+                double multiplier = counter > 0 ? 1.25 : counter < 0 ? .8 : 1;
+                float reduction = Effects(victim).Aggregate(1f, (value, effect) => value * effect.incoming);
+                reduction *= 1 - victim.talentReduction;
+                double damage = move.power * attack * attack / (attack + defense) * multiplier * reduction;
+                min += Math.Max(1, (int)Math.Round(damage * .95));
+                max += Math.Max(1, (int)Math.Round(damage * 1.05));
+            }
+            return (min, max, 0);
+        }
+
         private void Use(BattleCombatant actor, BattleSkill move, BattleCombatant target)
         {
             actor.qi = Math.Clamp(actor.qi - move.qi + move.restoreQi, 0, actor.maxQi);

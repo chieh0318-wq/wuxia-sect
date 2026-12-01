@@ -149,6 +149,7 @@
     {"talentId": "p_polearm", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
     {"talentId": "p_hidden", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
     {"talentId": "p_breath", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
+    {"talentId": "p_music", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
     {"talentId": "p_step", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
     {"talentId": "p_hermit", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
     {"talentId": "p_teacher", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
@@ -221,12 +222,19 @@
       "hint": "內功達 A 階、修練／實戰滿 10 次",
       "quote": "周天圓融、萬念俱寂，丹田終臻靈台清明之境！"
     },
+    {
+      "fromId": "zhiyin", "toId": "xianwai",
+      "skillId": "music", "minRank": "A", "activity": "combat", "minCount": 10,
+      "hint": "音律達 A 階、修練／實戰滿 10 次",
+      "quote": "絃歇音猶在，方知一曲盡處別有深意！"
+    },
     {"fromId": "jianchi", "toId": "p_sword", "skillId": "sword", "minRank": "SS", "hint": "劍法 SS"},
     {"fromId": "daohun", "toId": "p_blade", "skillId": "blade", "minRank": "SS", "hint": "刀法 SS"},
     {"fromId": "tiezhang", "toId": "p_fist", "skillId": "fist", "minRank": "S", "hint": "拳掌 S"},
     {"fromId": "bawang", "toId": "p_polearm", "skillId": "polearm", "minRank": "S", "hint": "槍棍 S"},
     {"fromId": "feizhen", "toId": "p_hidden", "skillId": "hidden", "minRank": "S", "hint": "暗器 S"},
     {"fromId": "lingtai", "toId": "p_breath", "skillId": "neigong", "minRank": "S", "hint": "內功 S"},
+    {"fromId": "xianwai", "toId": "p_music", "skillId": "music", "minRank": "S", "hint": "音律 S"},
     {"fromId": "lingxu", "toId": "p_step", "skillId": "qinggong", "minRank": "S", "hint": "輕功 S"}
   ],
   "cleanseNegative": [

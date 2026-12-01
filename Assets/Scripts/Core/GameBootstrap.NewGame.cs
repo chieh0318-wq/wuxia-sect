@@ -336,7 +336,7 @@ namespace Wuxia
             ui.CreationTabs(new[] { "", "legendary", "rare", "common", "negative" }.Select(key =>
                 (key.Length == 0 ? "全部" : key == "negative" ? "負面補點" : RarityLabel(key), key == talentFilter,
                     (Action)(() => { talentFilter = key; ShowTalents(1f); }))));
-            var listedOptions = talentFilter == "legendary"
+            var listedOptions = talentFilter is "" or "legendary"
                 ? offered.Concat(TalentRules.All.Where(t => t.legendClass == "laterOnly"))
                 : offered;
             var visible = listedOptions.Where(option =>

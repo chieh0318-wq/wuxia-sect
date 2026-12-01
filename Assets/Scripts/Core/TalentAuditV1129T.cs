@@ -135,9 +135,9 @@ namespace Wuxia
                     && legends.Count(TalentRules.CreationTalent) == 3
                     && !TalentRules.Compatible("wangzuo", new[] { "tianzong" })
                     && TalentRules.Compatible("wangzuo", new[] { "tianzong" }, oneLegend: false)
-                    && eligible.Length == 12 && eligible.All(t => TalentRules.Compatible(t.id,
+                    && eligible.Length == 13 && eligible.All(t => TalentRules.Compatible(t.id,
                         eligible.Select(other => other.id), oneLegend: false));
-                Row("創角 25 點、8 格、0 點傳說限一項，後天池有 12 種相容傳說", $"傳說 {legends.Length} 種，後天 {eligible.Length} 種", ok);
+                Row("創角 25 點、8 格、0 點傳說限一項，後天池有 13 種相容傳說", $"傳說 {legends.Length} 種，後天 {eligible.Length} 種", ok);
             }
             {
                 var s = Hero(data);

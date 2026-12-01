@@ -816,6 +816,28 @@
       "heroExclusive": "p_neigong"
     },
     {
+      "id": "zhiyin",
+      "name": "知音",
+      "rarity": "common",
+      "cost": 2,
+      "desc": "聽風過竹便能辨出清濁，尋常聲響也入得曲。",
+      "effects": [
+        {
+          "key": "lineRank",
+          "ref": "music",
+          "value": 1
+        },
+        {
+          "key": "studyPct",
+          "ref": "music",
+          "value": 20
+        }
+      ],
+      "weight": 9,
+      "negative": false,
+      "heroExclusive": "p_music"
+    },
+    {
       "id": "qingling",
       "name": "天生輕靈",
       "rarity": "common",
@@ -900,6 +922,33 @@
       "weight": 6,
       "negative": false,
       "heroExclusive": "p_neigong"
+    },
+    {
+      "id": "xianwai",
+      "name": "絃外有心",
+      "rarity": "rare",
+      "cost": 6,
+      "desc": "絃音已歇，餘韻猶在心頭，連師父也停步細聽。",
+      "effects": [
+        {
+          "key": "qi",
+          "value": 2,
+          "ref": ""
+        },
+        {
+          "key": "studyPct",
+          "value": 30,
+          "ref": "music"
+        },
+        {
+          "key": "cap",
+          "value": 1,
+          "ref": "music"
+        }
+      ],
+      "weight": 6,
+      "negative": false,
+      "heroExclusive": "p_music"
     },
     {
       "id": "tianxuan",
@@ -1560,6 +1609,42 @@
         }
       ],
       "heroExclusive": "p_neigong"
+    },
+    {
+      "id": "p_music",
+      "name": "廣陵遺韻",
+      "desc": "音律修習 +45%、音律潛力 +1、內息 +3、真氣 +20%",
+      "summary": "音律修習 +45%、音律潛力 +1、內息 +3、真氣 +20%",
+      "rarity": "legendary",
+      "legendClass": "laterOnly",
+      "cost": 0,
+      "unlockRank": "S",
+      "unlockSkill": "music",
+      "unlockHint": "音律 S",
+      "effects": [
+        {
+          "key": "studyPct",
+          "value": 45,
+          "ref": "music"
+        },
+        {
+          "key": "cap",
+          "value": 1,
+          "ref": "music"
+        },
+        {
+          "key": "qi",
+          "value": 3,
+          "ref": ""
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "qiPct",
+          "value": 20
+        }
+      ],
+      "heroExclusive": "p_music"
     },
     {
       "id": "p_step",

@@ -179,6 +179,7 @@ namespace Wuxia
         internal float DrillGain(string teacher) => TurnScale * BalanceV1126c.Martial.drillProgress *
             Mathf.Max(.1f, 1 + Story.trainBonusPct / 100f) *
             AssignmentSystem.Predict(this, "train", teacher).Quality *
+            (1 + AssignmentSystem.RankOf(this, teacher).TeachingPct / 100f) *
             (AssignmentSystem.Skill(this, teacher, "teaching") >= RankSystem.Index("B")
                 ? 1 + BalanceV1126c.Martial.teacherBonusPct / 100f : 1);
     }

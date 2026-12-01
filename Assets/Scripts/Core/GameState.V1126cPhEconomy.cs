@@ -7,6 +7,7 @@ namespace Wuxia
     public sealed partial class GameState
     {
         private int MonthlyRations => Disciples.Count * Data.Start.foodPerDisciple;
+        private int MonthlyStipends => Disciples.Sum(d => AssignmentSystem.RankOf(this, d.id).MonthlyStipend);
         private (int silver, int food) MonthlyHoldingIncome =>
             ((Story.heldNodes?.Length ?? 0) * 4, (Story.heldNodes?.Length ?? 0) * 2);
 
@@ -52,6 +53,7 @@ namespace Wuxia
                 Add("去留約定", Story.monthlySilver);
                 rows.Add(("建築維護", -upkeep));
                 Add("建築整修", -service);
+                rows.Add(("弟子俸祿", -MonthlyStipends));
             }
             if (resource == 1)
             {

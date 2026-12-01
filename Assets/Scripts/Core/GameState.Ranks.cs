@@ -137,7 +137,7 @@ namespace Wuxia
             string major = hero ? Protagonist.major : RankSystem.BestCombat(lines)?.id;
             if (line.id == major) experience *= 1.2f;
             if (art != null) experience *= 1 + TalentValue(worker, "read", 43) / 100f;
-            return experience;
+            return experience * (1 + AssignmentSystem.RankOf(this, worker).TrainingPct / 100f);
         }
 
         /// <summary>v1124 C13: talent study speed, e.g. 劍癡 +30% on 劍, 天縱奇才 on every combat line.</summary>

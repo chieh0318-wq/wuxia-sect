@@ -11,13 +11,17 @@ namespace Wuxia
         {
             internal readonly string Name;
             internal readonly int Contribution, Monthly, Ability;
+            internal readonly int MonthlyStipend, TrainingPct, TeachingPct;
 
-            internal Rank(string name, int contribution, int monthly, int ability)
+            internal Rank(string name, int contribution, int monthly, int ability, int monthlyStipend, int trainingPct, int teachingPct)
             {
                 Name = name;
                 Contribution = contribution;
                 Monthly = monthly;
                 Ability = ability;
+                MonthlyStipend = monthlyStipend;
+                TrainingPct = trainingPct;
+                TeachingPct = teachingPct;
             }
         }
 
@@ -25,14 +29,14 @@ namespace Wuxia
         {
             // v1129 X: contribution is credited per assignment and charges refill every 旬 (3× a month), so the
             // promotion thresholds are ×3 (was 0/4/12/24/42) to keep the monthly-era promotion pace.
-            new("記名弟子", 0, 1, 0),
-            new("外門", 12, 1, 0),
-            new("內門", 36, 1, 1),
-            new("親傳", 72, 1, 2),
-            new("長老", 126, 1, 3)
+            new("記名弟子", 0, 1, 0, monthlyStipend: 0, trainingPct: -20, teachingPct: 0),
+            new("外門", 12, 1, 0, monthlyStipend: 0, trainingPct: 0, teachingPct: 0),
+            new("內門", 36, 1, 1, monthlyStipend: 1, trainingPct: 20, teachingPct: 0),
+            new("親傳", 72, 1, 2, monthlyStipend: 3, trainingPct: 20, teachingPct: 20),
+            new("長老", 126, 1, 3, monthlyStipend: 5, trainingPct: 30, teachingPct: 30)
         };
 
-        internal static readonly Rank Head = new("代掌門", 0, 1, 0);
+        internal static readonly Rank Head = new("代掌門", 0, 1, 0, monthlyStipend: 0, trainingPct: 0, teachingPct: 0);
         internal static int Grade(GameState state, string id) => id == GameState.HeroId ? Ladder.Length :
             id == state.FriendId ? Ladder.Length - 1 :
             Mathf.Clamp(Record(state, id)?.rank ?? (state.IsNamedDisciple(id) ? 2 : 0), 0, Ladder.Length - 1);

@@ -280,7 +280,8 @@ namespace Wuxia
                 }
             }
             int consumed = System.Math.Max(0, XunShare(MonthlyRations));
-            Silver += silver - upkeep - service;
+            int paid = XunShare(MonthlyStipends);
+            Silver += silver - upkeep - service - paid;
             Food += food - consumed;
             int fameBefore = Reputation;
             GainReputation(reputation, ReputationKind.Neutral);
@@ -288,6 +289,7 @@ namespace Wuxia
             report.Lines.Add($"建築收入　銀兩 {silver}、糧食 {food}、聲望 {reputation}");
             report.Lines.Add($"建築維護　銀兩 −{upkeep}");
             report.Lines.Add($"弟子口糧　糧食 −{consumed}");
+            report.Lines.Add($"弟子俸祿　銀兩 −{paid}");
             if (Food < 0)
             {
                 Food = 0;

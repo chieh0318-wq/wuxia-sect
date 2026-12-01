@@ -231,7 +231,8 @@ namespace Wuxia
                         ? null : "此人目前不符合拔擢條件")
                 : AssignmentSystem.PromotionBlock(state, id);
             string action = novice ? "拔擢記名" : "升階";
-            var lines = new List<string> { $"現任位階：{AssignmentSystem.RankOf(state, id).Name}" };
+            var rank = AssignmentSystem.RankOf(state, id);
+            var lines = new List<string> { $"現任位階：{rank.Name}", SectUI.RankBenefits(rank) };
             if (result != null && result != block) lines.Add(result);
             if (block != null) lines.Add($"目前無法{action}：{block}。");
 

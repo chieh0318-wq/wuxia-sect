@@ -5,6 +5,9 @@ namespace Wuxia
 {
     public sealed partial class SectUI
     {
+        internal static string RankBenefits(AssignmentSystem.Rank rank) =>
+            $"俸祿 {rank.MonthlyStipend} 銀／月　修練 {rank.TrainingPct:+0;-0;0}%　教學 {rank.TeachingPct:+0;-0;0}%";
+
         internal void ShowRankLadder(GameState state, Action back)
         {
             void Close()
@@ -26,7 +29,8 @@ namespace Wuxia
                 "位階能力加成　" + string.Join("　", AssignmentSystem.Ladder.Where(r => r.Ability > 0).Select(r => $"{r.Name} +{r.Ability}")) + "。升階後保留貢獻。",
                 "現有名額　" + string.Join("　", Enumerable.Range(1, 4).Select(Seats)) + "　記名弟子不限",
                 $"外門以上床位 {AssignmentSystem.RankedCount(state)}／{state.Beds}"
-            }, new[] { ("返回", (Action)Close) }, null);
+            }.Concat(AssignmentSystem.Ladder.Append(AssignmentSystem.Head)
+                .Select(rank => $"{rank.Name}　{RankBenefits(rank)}")).ToArray(), new[] { ("返回", (Action)Close) }, null);
             foreach (var member in state.Disciples.OrderByDescending(d => AssignmentSystem.Contribution(state, d.id)))
             {
                 string id = member.id;

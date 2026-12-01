@@ -104,7 +104,10 @@ namespace Wuxia
                     float boxH = 40f + rowsNeeded * 76f + (rowsNeeded - 1) * 8f + 14f;
                     tierBox.gameObject.AddComponent<LayoutElement>().preferredHeight = boxH;
 
-                    string seatInfo = tier.estimatedTotal > 0
+                    bool overCapacity = tier.maxSeats >= 0 && countShown > tier.maxSeats;
+                    string seatInfo = overCapacity
+                        ? $"在任 {countShown}／編制 {tier.maxSeats} 席（超編）"
+                        : tier.estimatedTotal > 0
                         ? $"編制：{tier.maxSeats} 席（推估門人約 {tier.estimatedTotal} 人）"
                         : tier.maxSeats < 0 ? $"在冊 {tier.members.Count} 人／不限名額" : $"在任 {tier.members.Count}／編制 {tier.maxSeats} 席";
                     var hdr = Label(tierBox, $"【{tier.rankTitle}】　{seatInfo}", 19, TextAnchor.MiddleLeft);
@@ -137,7 +140,7 @@ namespace Wuxia
                         Anchor(rl.rectTransform, Vector2.zero, Vector2.right, new(62, 6), new(-8, 34));
                     }
 
-                    int emptySlots = Math.Min(tier.maxSeats, 4) - tier.members.Count;
+                    int emptySlots = overCapacity ? 0 : Math.Min(tier.maxSeats, 4) - countShown;
                     for (int e = 0; e < emptySlots; e++)
                     {
                         var empty = Panel("空席", gridObj, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, false);

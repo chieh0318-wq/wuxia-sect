@@ -192,11 +192,14 @@ namespace Wuxia
 
             var tNovice = new HierarchyTier { rankTitle = "記名弟子", maxSeats = -1 };
 
-            void AddNode(HierarchyTier tier, StoryCharacter p)
+            void AddNode(HierarchyTier tier, StoryCharacter person, bool canManageRank = false)
             {
-                var person = p;
+                void Back() => ShowCharacterDirectory(returnFilter, person.id);
+                Action inspect = canManageRank
+                    ? () => ShowHierarchyRankActions(person, Back)
+                    : () => ShowCharacterDetail(person, Back);
                 tier.members.Add((person.id, person.name, person.title, person.portrait ?? person.id, person.gender,
-                    person.rank ?? "", () => ShowCharacterDetail(person, () => ShowCharacterDirectory(returnFilter, person.id))));
+                    person.rank ?? "", inspect));
             }
 
             foreach (var p in allCharacters.Where(OwnPerson))
@@ -211,10 +214,60 @@ namespace Wuxia
                         2 => tInner,
                         1 => tOuter,
                         _ => tNovice
-                    }, p);
+                    }, p, canManageRank: true);
             }
             view.tiers.AddRange(new[] { tRetired, tHead, tElder, tHall, tInner, tOuter, tNovice });
             return view;
+        }
+
+        private void ShowHierarchyRankActions(StoryCharacter person, Action back, string result = null)
+        {
+            string id = person.id;
+            int grade = AssignmentSystem.Grade(state, id);
+            bool novice = grade == 0;
+            string block = novice
+                ? AssignmentSystem.ElevationCapacityBlock(state) ??
+                    (AssignmentSystem.ElevationCandidates(state).Any(entry => entry.Member.id == id)
+                        ? null : "此人目前不符合拔擢條件")
+                : AssignmentSystem.PromotionBlock(state, id);
+            string action = novice ? "拔擢記名" : "升階";
+            var lines = new List<string> { $"現任位階：{AssignmentSystem.RankOf(state, id).Name}" };
+            if (result != null && result != block) lines.Add(result);
+            if (block != null) lines.Add($"目前無法{action}：{block}。");
+
+            var buttons = new List<(string, Action)>
+            {
+                ("返回階級樹", back),
+                ("人物檔", () => ShowCharacterDetail(person, () => ShowHierarchyRankActions(person, back)))
+            };
+            if (block == null)
+            {
+                string next = AssignmentSystem.Ladder[grade + 1].Name;
+                lines.Add($"確認將{person.name}升為{next}？");
+                buttons.Add(($"確認{action}", () =>
+                {
+                    if (novice)
+                    {
+                        var failure = AssignmentSystem.TryElevate(state, id);
+                        if (failure != null)
+                        {
+                            ShowHierarchyRankActions(person, back, failure);
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        if (!AssignmentSystem.CanPromote(state, id))
+                        {
+                            ShowHierarchyRankActions(person, back);
+                            return;
+                        }
+                        AssignmentSystem.Promote(state, id);
+                    }
+                    back();
+                }));
+            }
+            ui.ShowCreation(person.name, lines.ToArray(), buttons.ToArray(), null);
         }
 
         private SectHierarchyView BuildWorldFactionHierarchy(MapFaction faction, StoryCharacter[] allCharacters, int returnFilter)

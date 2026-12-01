@@ -331,7 +331,7 @@ namespace Wuxia
                 state.Protagonist.major = id;
                 ShowTalents(ui.TalentScrollPosition);
             }, MajorExplanation(MajorId));
-            // Pinned at the TOP (synchronized with 武學與技藝 so 14 skill bars are always visible while scrolling talents).
+            // Pinned at the TOP (synchronized with 武學與技藝 so 15 skill tiles (8 combat, 7 production) are always visible while scrolling talents).
             ui.SkillTiles(PreviewLines(selected));
             ui.CreationTabs(new[] { "", "legendary", "rare", "common", "negative" }.Select(key =>
                 (key.Length == 0 ? "全部" : key == "negative" ? "負面補點" : RarityLabel(key), key == talentFilter,

@@ -276,19 +276,20 @@ namespace Wuxia
             ink.raycastTarget = false;
         }
 
-        /// <summary>Compact 7×2 grid of skill-line tiles: name, rank / potential cap and a tier meter.</summary>
+        /// <summary>Compact two-row grid of skill-line tiles: name, rank / potential cap and a tier meter.</summary>
         internal void SkillTiles(SkillLine[] lines)
         {
             var families = new[] { "combat", "production" };
             var row = CreationRow("技能一覽", 2 * 66 + 8);
             for (int family = 0; family < families.Length; family++)
             {
-                var categories = RankSystem.Categories.Where(category => category.family == families[family]).Take(7).ToArray();
+                var categories = RankSystem.Categories.Where(category => category.family == families[family]).ToArray();
+                float columns = categories.Length;
                 for (int index = 0; index < categories.Length; index++)
                 {
                     var category = categories[index];
                     var line = Array.Find(lines ?? Array.Empty<SkillLine>(), entry => entry?.id == category.id);
-                    var tile = Panel(category.name, row, new(index / 7f, 1), new((index + 1) / 7f, 1),
+                    var tile = Panel(category.name, row, new(index / columns, 1), new((index + 1) / columns, 1),
                         new(3, -66 - family * 74), new(-3, -family * 74), false);
                     UiKit.Skin(tile.GetComponent<Image>(), "Wood");
                     var sIcon = UiKit.Icon(UiKit.SkillIcon(category.id));

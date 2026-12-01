@@ -332,8 +332,8 @@ namespace Wuxia
             var hero = state.Protagonist;
             var combat = (hero.lines ?? Array.Empty<SkillLine>()).Where(line => line != null && RankSystem.IsCombat(line.id) &&
                 RankSystem.Index(line.rank) >= 0).OrderByDescending(line => RankSystem.Index(line.rank)).ToArray();
-            var buttons = combat.Take(6).Select(line => ($"{EffectText.LineName(line.id)}\n{RankSystem.FormatKnown(line.rank, line.cap)}" +
-                (line.id == hero.major ? "（主修）" : ""), (Action)(() =>
+            var buttons = combat.Select(line => ($"{EffectText.LineName(line.id)}\n{RankSystem.FormatKnown(line.rank, line.cap).Replace(" / ", "／")}" +
+                (line.id == hero.major ? "\n（主修）" : ""), (Action)(() =>
             {
                 hero.major = line.id;
                 ui.Message($"主修改為{EffectText.LineName(line.id)}。修練這一路另有加成，「主修武學」天賦、切磋心得與上陣招式都以這一路為主。", "skill_sword");

@@ -59,7 +59,7 @@ namespace Wuxia
         internal static readonly IReadOnlyDictionary<string,string> Combat = new Dictionary<string,string>
         {
             ["fist"]="拳掌",["blade"]="刀",["sword"]="劍",["hidden"]="暗器",
-            ["qinggong"]="輕功",["neigong"]="內功",["polearm"]="槍棍"
+            ["qinggong"]="輕功",["neigong"]="內功",["polearm"]="槍棍",["music"]="音律"
         };
         internal static readonly IReadOnlyDictionary<string,string> Production = new Dictionary<string,string>
         {

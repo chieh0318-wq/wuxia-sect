@@ -2,6 +2,33 @@
   "version": 1,
   "style": "水墨、淡彩發光",
   "sprites": {
+    "blade_slash": {
+      "path": "res://assets/art/skillfx/blade_slash.png",
+      "frames": 6,
+      "cell_size": 256,
+      "purpose": "blade_slash",
+      "source": "exec-6a8e405b-e882-4c02-b9c4-d7122333b582.png",
+      "alpha": "RGBA",
+      "generated_by": "Codex imagegen, cropped to square cells and normalized with v1129_skillfx_normalize.py"
+    },
+    "sword_thrust": {
+      "path": "res://assets/art/skillfx/sword_thrust.png",
+      "frames": 6,
+      "cell_size": 256,
+      "purpose": "sword_thrust",
+      "source": "exec-a56739fc-6228-4bfa-aa3e-81ece9da69a8.png",
+      "alpha": "RGBA",
+      "generated_by": "Codex imagegen, cropped to square cells and normalized with v1129_skillfx_normalize.py"
+    },
+    "music_wave": {
+      "path": "res://assets/art/skillfx/music_wave.png",
+      "frames": 6,
+      "cell_size": 256,
+      "purpose": "music_wave",
+      "source": "exec-c18b3d74-2164-4c45-b798-a3ae670c5b85.png",
+      "alpha": "RGBA",
+      "generated_by": "Codex imagegen, cropped to square cells and normalized with v1129_skillfx_normalize.py"
+    },
     "arc_thin": {
       "path": "res://assets/art/skillfx/arc_thin.png",
       "frames": 6,

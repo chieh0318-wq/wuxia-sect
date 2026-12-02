@@ -42,6 +42,9 @@ namespace Wuxia
 
         internal static BuildingData ActiveBuildChoice;
 
+        private static bool UsesCombatPower(string action) =>
+            action is "explore" or "secret_realm" or "map_party" or "campaign" or "combat";
+
         private static string PickerBuildQuality(GameState state, string id, int speedPct)
         {
             if (ActiveBuildChoice != null)
@@ -64,7 +67,8 @@ namespace Wuxia
             int remaining = AssignmentSystem.Remaining(state, id, action, apCost);
             bool spar = action == "sparring";
             bool campaign = action == "campaign";
-            bool showCombatRank = campaign || action == "secret_realm";
+            bool combatPower = UsesCombatPower(action);
+            bool showCombatRank = campaign || action is "secret_realm" or "combat";
             var line = spar ? state.CurrentStudyLine(id) : showCombatRank ? RankSystem.BestCombat(state.MemberLines(id))
                 : state.MemberLines(id).FirstOrDefault(entry => entry?.id == skill);
             int grade = RankSystem.Order(line?.rank);
@@ -75,10 +79,11 @@ namespace Wuxia
             int buildQuality = GameState.ConstructionQuality(prediction.Quality);
             float success = chance ?? prediction.Success;
             bool adventure = action is "explore" or "secret_realm" or "map_party";
+            float power = combatPower || spar ? state.SparPower(id) : 0;
             string quality = action == "build_plot" ? PickerBuildQuality(state, id, buildQuality)
                 : spar ? state.StudyLabel(id, compact: true)
-                : campaign ? $"戰力 {state.SparPower(id):0}"
-                : adventure ? $"戰力 {state.SparPower(id):0}\n歷練收穫 {prediction.Quality:P0}"
+                : adventure ? $"戰力 {power:0}\n歷練收穫 {prediction.Quality:P0}"
+                : combatPower ? $"戰力 {power:0}"
                 : $"{prediction.Quality:P0}";
             string qualityTip = BuildQualityTip(state, id, action, matchedText);
             string skillText = line == null ? "—" : $"{EffectText.LineName(line.id)} {line.rank}";
@@ -95,12 +100,12 @@ namespace Wuxia
                 id = id,
                 cells = new[] { (prefix.Length > 0 ? prefix + "\n" : "") + state.SparName(id) +
                     (blocked == null ? "" : "\n" + blocked), rank.Name, $"{remaining}／{AssignmentSystem.Limit(state, id)}",
-                    skillText, spar ? $"戰力 {state.SparPower(id):0}" : $"{attrName} {attr}",
+                    skillText, spar ? $"戰力 {power:0}" : $"{attrName} {attr}",
                     blocked != null || (spar || campaign || action == "secret_realm") && !variableOdds ? "—" : $"{success:P0}",
                     quality, matchedText },
                 keys = new IComparable[] { state.SparName(id), AssignmentSystem.Grade(state, id), remaining,
-                    grade, spar ? state.SparPower(id) : attr, success, spar ? line?.progress ?? -1 :
-                        campaign ? state.SparPower(id) : action == "build_plot" ? buildQuality : prediction.Quality, talentBonus },
+                    grade, spar ? power : attr, success, spar ? line?.progress ?? -1 :
+                        combatPower ? power : action == "build_plot" ? buildQuality : prediction.Quality, talentBonus },
                 selected = prefix.Length > 0,
                 toggle = blocked == null ? toggle : null,
                 qualityTip = qualityTip,
@@ -128,7 +133,7 @@ namespace Wuxia
 
         private static string BuildQualityTip(GameState state, string id, string action, string matchedText)
         {
-            if (action == "campaign") return $"個人戰力　{state.SparPower(id):0}";
+            if (action is "campaign" or "combat") return $"個人戰力　{state.SparPower(id):0}";
             if (action == "sparring")
             {
                 var line = state.CurrentStudyLine(id);
@@ -184,14 +189,16 @@ namespace Wuxia
                 rows.OrderByDescending(row => row.keys[sort.column]);
         }
 
-        private static void PickerHeader(RectTransform parent, float width, PickerSort sort, Action redraw, bool spar, string[] headings = null)
+        private static void PickerHeader(RectTransform parent, float width, PickerSort sort, Action redraw, bool spar,
+            string[] headings = null, bool combatPower = false)
         {
             float x = 0;
             for (int column = 0; column < PickerColumns.Length; column++)
             {
                 int index = column;
                 float cellWidth = width * PickerShares[column];
-                string label = headings?[column] ?? (spar && column == 6 ? "修習中" : PickerColumns[column]);
+                string label = headings?[column] ?? (column == 6 && combatPower ? "戰力" :
+                    spar && column == 6 ? "修習中" : PickerColumns[column]);
                 if (sort.column == column) label += sort.ascending ? " ↑" : " ↓";
                 MapUi.Button(parent, label, x + 2, 0, cellWidth - 4, 38, () => { sort.Select(index); redraw(); },
                     sort.column == column ? MapUi.Red : null, 21);

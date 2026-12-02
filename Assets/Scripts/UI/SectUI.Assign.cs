@@ -12,7 +12,8 @@ namespace Wuxia
             Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null, int apCost = 0, bool townTravel = false, Func<string, string> extraBlock = null)
         {
             var picked = new List<string>();
-            var sort = new PickerSort();
+            bool powerSort = UsesCombatPower(actionId);
+            var sort = new PickerSort { column = powerSort ? 6 : -1 };
             void Back()
             {
                 AssignmentBack = null;
@@ -38,7 +39,7 @@ namespace Wuxia
                 var ids = AssignmentMembers(state, townTravel);
                 float width = PickerWidth();
                 AssignmentOutcomeTable(state, actionId, lead, outcomes?.Invoke(lead));
-                PickerHeader(CreationRow("門人欄目", 42), width, sort, Draw, false);
+                PickerHeader(CreationRow("門人欄目", 42), width, sort, Draw, false, combatPower: powerSort);
                 var rows = ids.Select(id =>
                 {
                     int index = picked.IndexOf(id);

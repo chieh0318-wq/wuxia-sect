@@ -583,7 +583,7 @@ namespace Wuxia
                 }
             }
             if (building.id == "library")
-                actions.Add(("開啟門派傳承", $"已研習 {state.TechCount}／{GameState.TechTree.Length}：劍宗・外功・內功輕功・百工", ShowTechTree));
+                actions.Add(("開啟門派傳承", $"已研習 {state.TechCount}／{GameState.TechTree.Length}：劍宗・外功・內功輕功與音律・百工", ShowTechTree));
             int level = state.BuildingLevel(building.id);
             if (GameState.IsUpgradeableBuilding(building.id) && level > 0 && level < 3)
             {

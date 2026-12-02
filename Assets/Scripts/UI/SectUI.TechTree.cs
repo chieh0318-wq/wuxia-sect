@@ -81,7 +81,7 @@ namespace Wuxia
                     effect.lineSpacing = .78f;
                     effect.verticalOverflow = VerticalWrapMode.Truncate;
                     // v1126d CF2 #22: a locked card's status adds a second line with its 聲望／山門／主修 gate.
-                    string statusText = node.cancel == null ? node.status : node.status + "\n點擊取消研習";
+                    string statusText = node.cancel == null ? node.status : node.status + (node.status.Contains('\n') ? "　" : "\n") + "點擊取消研習";
                     bool twoLine = statusText?.Contains('\n') == true;
                     Anchor(effect.rectTransform, Vector2.zero, Vector2.one, new(12, twoLine ? 50 : 31), new(-8, -57));
                     var status = Label(card, statusText, 18, TextAnchor.MiddleLeft);

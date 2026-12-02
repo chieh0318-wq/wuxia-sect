@@ -37,9 +37,11 @@ namespace Wuxia
                     // v1126d CF2 #22: locked higher tiers also show their 聲望／山門／主修 gate up front.
                     if (!researched && !unlocked && GameState.TechGateSummary(node) is string gates)
                         status += $"\n另需{gates}";
+                    string line = state.ResearchLine(node);
+                    if (line != null) status += $"\n已選：{GameState.ResearchLineName(line)}";
                     return new TechCard
                     {
-                        name = node.name, cost = $"銀 {node.silver}・行動力 {node.ap}・{node.durationXun} 旬", effect = node.effect,
+                        name = node.name, cost = $"銀 {node.silver}・行動力 {node.ap}・{node.durationXun} 旬", effect = GameState.TechEffectText(node, line),
                         status = status, researched = researched, unlocked = unlocked,
                         cancel = state.ActiveResearch?.techId == node.id ? ConfirmCancelResearch : null,
                         research = affordable ? () => ResearchTech(node) : null
@@ -48,12 +50,29 @@ namespace Wuxia
             ui.ShowTechTree(header, branches, CloseTechTree);
         }
 
-        private void ResearchTech(TechNode node) =>
-            ui.ChooseAssignment(state, node.name, "study", 1, party => ResearchTech(node, party[0]), ShowTechTree);
-
-        private void ResearchTech(TechNode node, string worker)
+        private void ResearchTech(TechNode node)
         {
-            techMessage = state.Research(node, worker);
+            void ChooseWorker(string line) =>
+                ui.ChooseAssignment(state, node.name, "study", 1, party => ResearchTech(node, party[0], line), ShowTechTree);
+
+            if (!GameState.HasResearchLineChoice(node))
+            {
+                ChooseWorker(null);
+                return;
+            }
+
+            ui.ShowModal(node.name, new[] { "請選擇要提升上限的武學。", GameState.TechEffectText(node) },
+                new (string, Action)[]
+                {
+                    ("返回", ShowTechTree),
+                    ("內功", () => ChooseWorker("neigong")),
+                    ("音律", () => ChooseWorker("music"))
+                }, closed: ShowTechTree);
+        }
+
+        private void ResearchTech(TechNode node, string worker, string line)
+        {
+            techMessage = state.Research(node, worker, line);
             AudioManager.Play("page");
             ui.Refresh(state);
             ShowCommands();

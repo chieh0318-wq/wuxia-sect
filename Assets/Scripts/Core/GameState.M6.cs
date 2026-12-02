@@ -38,7 +38,7 @@ namespace Wuxia
         {
             ("sword", "【劍宗一脈】", "崤山劍門立派之本"),
             ("outer", "【外功百兵】", "拳掌刀槍暗器"),
-            ("inner", "【內功輕功】", "吐納周天、提縱騰挪"),
+            ("inner", "【內功輕功】", "吐納周天、琴韻音律、提縱騰挪"),
             ("craft", "【百工經世】", "醫藥鍛造營造經商")
         };
 
@@ -91,9 +91,10 @@ namespace Wuxia
         }
 
         /// <summary>Player-facing effect line built from the node's own numbers.</summary>
-        internal static string TechEffectText(TechNode n)
+        internal static string TechEffectText(TechNode n, string line = null)
         {
             static string V(float x) => x.ToString("0.#");
+            string innerLine = line == null ? "內功或音律" : ResearchLineName(line);
             return n.id switch
             {
                 "sword1" => $"全武學修習速度 +{V(n.value)}%，主角攻擊 +{V(n.value2)}",
@@ -105,9 +106,9 @@ namespace Wuxia
                 "outer3" => $"主角暗器上限 +1 階，先手 +{V(n.value)}，奇遇感悟 +{V(n.value2)}%",
                 "outer4" => $"主角全戰鬥武學上限 +1 階（至多 SSS），全門派攻討戰力 +{V(n.value)}%",
                 "inner1" => $"主角內力 +{V(n.value)}，月結時多療傷一次",
-                "inner2" => $"主角內功上限 +1 階，氣血 +{V(n.value)}，內力 +{V(n.value2)}",
+                "inner2" => $"主角{innerLine}上限 +1 階，氣血 +{V(n.value)}，內力 +{V(n.value2)}",
                 "inner3" => $"主角輕功上限 +1 階，大地圖行軍行動力 −1（最低 1），閃避 +{V(n.value)}%",
-                "inner4" => $"主角內功／輕功上限 +2 階、全武學 +1 階（至多 SSS），內力與根骨 +{V(n.value)}，內力 +{V(n.value2)}，氣血 +{V(n.value3)}",
+                "inner4" => $"主角{innerLine}及輕功上限 +2 階、其餘戰鬥武學 +1 階（至多 SSS），內力與根骨 +{V(n.value)}，內力 +{V(n.value2)}，氣血 +{V(n.value3)}",
                 "craft1" => $"有藥廬時每月銀 +{V(n.value)}，施藥義診另得聲望 +{V(n.value2)}，月結時多療傷一次",
                 "craft2" => $"每座兵器坊每月銀 +{V(n.value)}，鍛造精品／神兵機率 ×{V(n.value2)}",
                 "craft3" => $"興建與擴建屋舍耗銀 −{V(n.value)}%，每座弟子廂房床位 +{V(n.value2)}",
@@ -145,6 +146,20 @@ namespace Wuxia
 
         internal int TechCount => TechTree.Count(node => HasTech(node.id));
 
+        internal static bool HasResearchLineChoice(TechNode node) => node.id is "inner2" or "inner4";
+
+        internal static string ResearchLineName(string line) => line == "music" ? "音律" : "內功";
+
+        internal string ResearchLine(TechNode node)
+        {
+            if (!HasResearchLineChoice(node)) return null;
+            if (ActiveResearch is { } active && active.techId == node.id)
+                return active.line == "music" ? "music" : "neigong";
+            if (!HasTech(node.id)) return null;
+            return (Story.flags ?? Array.Empty<StoryValue>()).Any(flag => flag.id == "techline_" + node.id && flag.value == 1)
+                ? "music" : "neigong";
+        }
+
         internal ResearchPb ActiveResearch =>
             string.IsNullOrEmpty(Story.researchPb?.techId) ? null : Story.researchPb;
 
@@ -180,7 +195,7 @@ namespace Wuxia
             ActionPoints >= node.ap;
 
         /// <summary>Starts research and pays the costs once; permanent effects apply on completion.</summary>
-        internal string Research(TechNode node, string worker = null)
+        internal string Research(TechNode node, string worker = null, string line = null)
         {
             if (node == null || HasTech(node.id)) return "此功法已經研習過了。";
             if (BuildingLevel("library") <= 0) return "須先有藏經閣，才能研習功法。";
@@ -203,6 +218,7 @@ namespace Wuxia
             Story.researchPb = new ResearchPb
             {
                 techId = node.id, workerId = worker, silverPaid = silver,
+                line = HasResearchLineChoice(node) ? (line == "music" ? "music" : "neigong") : null,
                 xunLeft = node.durationXun, totalXun = node.durationXun
             };
             return $"開始研習「{node.name}」，預計 {FormatDuration(node.durationXun)} 功成";
@@ -229,14 +245,16 @@ namespace Wuxia
                 report?.Lines.Add($"【研習進度】「{node.name}」尚餘 {FormatDuration(active.xunLeft)}");
                 return;
             }
-            CompleteResearch(node);
+            string line = ResearchLine(node);
+            CompleteResearch(node, line);
             Story.researchPb = null;
-            report?.Lines.Add($"【研習功成】研習「{node.name}」功成：{node.effect}");
+            report?.Lines.Add($"【研習功成】研習「{node.name}」功成：{TechEffectText(node, line)}");
         }
 
-        private void CompleteResearch(TechNode node)
+        private void CompleteResearch(TechNode node, string innerLine)
         {
             SetValue(ref Story.flags, "tech_" + node.id, 1, false);
+            if (innerLine == "music") SetValue(ref Story.flags, "techline_" + node.id, 1, false);
             SkillLine Line(string id) => Array.Find(Protagonist.lines ?? Array.Empty<SkillLine>(), entry => entry.id == id);
             switch (node.id)
             {
@@ -254,11 +272,11 @@ namespace Wuxia
                     foreach (var line in (Protagonist.lines ?? Array.Empty<SkillLine>()).Where(l => l != null && RankSystem.IsCombat(l.id)))
                         RankSystem.Raise(line, 0, 1);
                     break;
-                case "inner2": RankSystem.Raise(Line("neigong"), 0, 1); break;
+                case "inner2": RankSystem.Raise(Line(innerLine), 0, 1); break;
                 case "inner3": RankSystem.Raise(Line("qinggong"), 0, 1); break;
                 case "inner4":
                     foreach (var line in (Protagonist.lines ?? Array.Empty<SkillLine>()).Where(l => l != null && RankSystem.IsCombat(l.id)))
-                        RankSystem.Raise(line, 0, line.id is "neigong" or "qinggong" ? 2 : 1);
+                        RankSystem.Raise(line, 0, line.id == innerLine || line.id == "qinggong" ? 2 : 1);
                     int points = Mathf.RoundToInt(node.value);
                     ApplyEffects(new[] { new GameEffect { key = "qi", value = points }, new GameEffect { key = "con", value = points } });
                     break;

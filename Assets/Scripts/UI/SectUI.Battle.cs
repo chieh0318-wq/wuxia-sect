@@ -493,10 +493,8 @@ namespace Wuxia
                 if (id == "item") return ActionEffect(id);
                 string preview = MovePreview(id, compact: true);
                 if (preview.Length > 0) return preview;
-                var move = model.Skill(id);
-                if (string.IsNullOrEmpty(move.status)) return "";
-                var status = model.Status(move.status);
-                return $"{status.label} {status.turns} 回";
+                var status = model.MoveStatus(model.Skill(id));
+                return status == null ? "" : $"{status.label} {status.turns} 回";
             }
 
             string MovePreview(string id, bool compact = false)
@@ -556,8 +554,8 @@ namespace Wuxia
                 if (id == "interrupt") return "單體傷害 ×" + model.Skill(id).power.ToString("0.00") + "，打斷蓄勢。";
                 var move = model.Skill(id);
                 string damage = move.power > 0 ? $"{(move.all ? "全體" : "單體")}傷害 ×{move.power:0.00}" : "";
-                if (string.IsNullOrEmpty(move.status)) return damage;
-                var status = model.Status(move.status);
+                var status = model.MoveStatus(move);
+                if (status == null) return damage;
                 if (move.power > 0) return $"{damage}，附加{status.label}{status.turns}回。";
                 string effect = id switch
                 {

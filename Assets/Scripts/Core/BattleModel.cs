@@ -127,6 +127,8 @@ namespace Wuxia
             unit.statuses.Keys.Select(id => catalog.Statuses[id]);
 
         public BattleStatus Status(string id) => catalog.Statuses[id];
+        internal BattleStatus MoveStatus(BattleSkill move) =>
+            string.IsNullOrEmpty(move.status) ? null : catalog.Statuses.GetValueOrDefault(move.status);
 
         public IEnumerable<BattleCombatant> RemainingTurns =>
             order.Skip(cursor).Where(unit => unit.Alive);

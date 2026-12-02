@@ -55,6 +55,7 @@ namespace Wuxia
         public string origin, blurb, personality, background, relation, questline;
         public string[] signatureSkills, learnedArts;
         public int[] attributeBonuses = Array.Empty<int>();
+        public GearItem[] gear = Array.Empty<GearItem>();
         public Aptitude aptitude;
         public CharacterLook look;
     }

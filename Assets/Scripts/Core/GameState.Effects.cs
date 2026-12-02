@@ -165,7 +165,8 @@ namespace Wuxia
             int rank = member == null ? 0 : AssignmentSystem.RankOf(this, member.id).Ability;
             return AttributeSystem.Normalize(member?.attrs).Select(AttributeSystem.Allocated)
                 .Select((value, index) => Mathf.Max(1, value + rank +
-                    (index < (member?.attributeBonuses?.Length ?? 0) ? member.attributeBonuses[index] : 0))).ToArray();
+                    (member?.attributeBonuses?.ElementAtOrDefault(index) ?? 0) +
+                    GearAttributeBonus(member?.gear, index))).ToArray();
         }
 
         public void RefillAp() => ActionPoints = ApMax;
@@ -175,6 +176,7 @@ namespace Wuxia
             var copy = JsonUtility.FromJson<DiscipleData>(JsonUtility.ToJson(seed));
             copy.lines = RankSystem.Seed(copy.lines, copy.rank, copy.cap, RankSystem.BaseCap, RankSystem.BaseRank);
             copy.attrs = AttributeSystem.Normalize(copy.attrs);
+            copy.gear ??= Array.Empty<GearItem>();
             return copy;
         }
 

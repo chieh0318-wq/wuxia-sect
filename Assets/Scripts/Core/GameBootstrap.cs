@@ -1004,7 +1004,7 @@ namespace Wuxia
                     state.ToggleDelegate(disciple);
                     ui.Refresh(state);
                     ShowDisciple(disciple);
-                }) : null, progressState: state, memberId: disciple.id);
+                }) : null, gear: state.GearLabels(disciple.weapon, disciple), progressState: state, memberId: disciple.id);
             DiscipleActions(disciple);
         }
 

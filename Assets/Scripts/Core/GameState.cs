@@ -68,8 +68,7 @@ namespace Wuxia
         {
             int permanent = Protagonist.attributeBonuses?.ElementAtOrDefault(index) ?? 0;
             string key = AttributeSystem.Keys[index];
-            int gear = (Protagonist.gear ?? System.Array.Empty<GearItem>())
-                .Where(item => item?.attribute == key).Sum(item => item.attributeBonus);
+            int gear = GearAttributeBonus(Protagonist.gear, index);
             int arts = (Protagonist.arts ?? System.Array.Empty<string>()).Distinct()
                 .Select(MartialArts.Find).Where(art => art?.attribute == key).Sum(art => art.attributeBonus);
             return permanent + gear + arts;

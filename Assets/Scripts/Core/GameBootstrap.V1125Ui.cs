@@ -172,6 +172,7 @@ namespace Wuxia
         /// <summary>Extra buttons on a disciple's page: talk, assign to a hall, arrange training, back to the ledger.</summary>
         private void DiscipleActions(DiscipleData disciple)
         {
+            AddGearAction(disciple.id);
             string away = AbsenceReason(disciple.id);
             ui.AddModalAction(away == null ? "談話" : "談話" + away, away == null ? () =>
             {
@@ -267,8 +268,7 @@ namespace Wuxia
         private void HeroActions()
         {
             var hero = state.Protagonist;
-            int stored = state.Story.armoury?.Count(item => item != null) ?? 0;
-            ui.AddModalAction(stored > 0 ? $"換裝備　›\n裝備庫 {stored} 件" : "換裝備\n裝備庫空", stored > 0 ? ShowArmoury : null, first: true);
+            AddGearAction(GameState.HeroId);
             var combat = (hero.lines ?? Array.Empty<SkillLine>()).Where(line => line != null && RankSystem.IsCombat(line.id) &&
                 RankSystem.Index(line.rank) >= 0).ToArray();
             string majorName = EffectText.LineName(RankSystem.Major(hero.lines, hero.major)?.id ?? hero.major);
@@ -291,38 +291,49 @@ namespace Wuxia
             ui.FitModalButtons(1380);
         }
 
-        private void ShowArmoury()
+        private void AddGearAction(string memberId)
         {
+            int stored = state.Story.armoury?.Count(item => item != null) ?? 0;
+            ui.AddModalAction(stored > 0 ? $"換裝備　›\n裝備庫 {stored} 件" : "換裝備\n裝備庫空",
+                stored > 0 ? () => ShowArmoury(memberId) : null, first: true);
+        }
+
+        private void ShowArmoury() => ShowArmoury(GameState.HeroId);
+
+        private void ShowArmoury(string memberId, int page = 0)
+        {
+            var member = state.Disciples.Find(entry => entry?.id == memberId);
+            if (memberId != GameState.HeroId && member == null) return;
             var stored = (state.Story.armoury ?? Array.Empty<GearItem>()).Where(item => item != null).ToArray();
+            const int pageSize = 6;
+            int lastPage = Mathf.Max(0, stored.Length - 1) / pageSize;
+            page = Mathf.Clamp(page, 0, lastPage);
             var lines = GameState.GearSlots.Select(slot =>
             {
-                var worn = state.Equipped(slot);
+                var worn = state.Equipped(slot, member);
                 return $"{slot}　{(worn == null ? "未裝備" : $"【{worn.grade}】{worn.name}（{worn.Stats}）")}";
             }).ToList();
             lines.Insert(0, "目前裝備：");
-            lines.Add("點下方裝備即換上，換下的收入裝備庫。");
-            var buttons = stored.Take(8).Select(item => ($"【{item.grade}】{item.name}\n{item.slot}・{item.Stats}", (Action)(() =>
+            if (lastPage > 0) lines.Add($"裝備庫　第 {page + 1}／{lastPage + 1} 頁");
+            lines.Add(stored.Length == 0 ? "裝備庫空。" : "點下方裝備即換上，換下的收入裝備庫。");
+            var buttons = stored.Skip(page * pageSize).Take(pageSize)
+                .Select(item => ($"【{item.grade}】{item.name}\n{item.slot}・{item.Stats}", (Action)(() =>
             {
-                Equip(item);
-                ShowArmoury();
+                Equip(item, memberId);
+                ShowArmoury(memberId, page);
             }))).ToList();
-            buttons.Add(("‹ 返回主角頁", ShowProtagonist));
+            if (page > 0) buttons.Add(("‹ 上一頁", () => ShowArmoury(memberId, page - 1)));
+            if (page < lastPage) buttons.Add(("下一頁 ›", () => ShowArmoury(memberId, page + 1)));
+            buttons.Add(member == null ? ("‹ 返回主角頁", ShowProtagonist) : ("‹ 返回弟子頁", () => ShowDisciple(member)));
             ui.ShowModal("換裝備", lines, buttons);
             ui.SizeModal(1300, 680);
             ui.FitModalButtons(1300);
         }
 
         /// <summary>Swaps a stored item in; whatever was worn in that slot goes back to the armoury.</summary>
-        private void Equip(GearItem item)
+        private void Equip(GearItem item, string memberId = GameState.HeroId)
         {
-            var hero = state.Protagonist;
-            var worn = state.Equipped(item.slot);
-            var armoury = (state.Story.armoury ?? Array.Empty<GearItem>()).ToList();
-            armoury.Remove(item);
-            if (worn != null) armoury.Add(worn);
-            state.Story.armoury = armoury.ToArray();
-            hero.gear = (hero.gear ?? Array.Empty<GearItem>()).Where(entry => entry != null && entry.slot != item.slot)
-                .Append(item).ToArray();
+            if (!state.EquipFromArmoury(item, memberId, out var worn)) return;
             ui.Message($"換上【{item.grade}】{item.name}（{item.slot}・{item.Stats}）" + (worn != null ? $"，{worn.name}收入裝備庫。" : "。"),
                 UiKit.SlotIcon(item.slot), Array.IndexOf(GameState.GearGrades, item.grade));
         }

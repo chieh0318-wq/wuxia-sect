@@ -309,9 +309,10 @@ namespace Wuxia
             var lines = d.lines is { Length: > 0 }
                 ? d.lines
                 : RankSystem.Seed(null, d.rank, d.cap, RankSystem.BaseCap, RankSystem.BaseRank);
-            var derived = AttributeSystem.Derive(state.DiscipleAttributes(d), lines, state.WeaponRankDelta(d.weapon));
+            var derived = state.DiscipleCombatStats(d, lines);
             var baseMoves = catalog == null ? Array.Empty<string>() : MartialArts.KnownMoves(state.ArtsOf(d), RankSystem.BestCombat(lines)?.id, catalog.Skills.ContainsKey);
-            bool inst = SkillMoveCatalog.IsInstrumentName(d.weapon);
+            bool inst = SkillMoveCatalog.IsInstrumentName(d.weapon)
+                || SkillMoveCatalog.IsInstrumentName(state.Equipped("武器", d)?.name);
             var bookMoves = catalog == null ? Array.Empty<string>() : SkillMoveCatalog.RegisterCombatantMoves(catalog, d.id ?? d.name, null, lines, inst);
             var allMoves = bookMoves.Concat(baseMoves).Distinct().Take(6).ToArray();
             float loyalty = GameState.LoyaltyFactor(d.loyalty);

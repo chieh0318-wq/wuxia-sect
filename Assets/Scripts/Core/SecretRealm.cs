@@ -309,7 +309,7 @@ namespace Wuxia
                 grade = roll < .25f ? 3 : roll < .75f ? 2 : 1;
             }
             var gear = GameState.MakeGear(run.realm.gearSlot, grade);
-            lines.Add("秘寶：" + state.EquipFreshGear(gear));
+            lines.Add("秘寶：" + state.EquipFreshGear(gear, worker));
             int silver = 15 + 15 * score, reputation = 2 + 2 * score;
             state.ApplyEffects(new[]
             {

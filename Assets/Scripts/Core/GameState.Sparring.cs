@@ -53,7 +53,13 @@ namespace Wuxia
             if (member == null) return default;
             var lines = member.lines is { Length: > 0 } ? member.lines
                 : RankSystem.Seed(null, member.rank, member.cap, RankSystem.BaseCap, RankSystem.BaseRank);
-            return AttributeSystem.Derive(DiscipleAttributes(member), lines, WeaponRankDelta(member.weapon));
+            return DiscipleCombatStats(member, lines);
+        }
+
+        internal DerivedStats DiscipleCombatStats(DiscipleData member, SkillLine[] lines)
+        {
+            var raw = AttributeSystem.Derive(DiscipleAttributes(member), lines, WeaponRankDelta(member.weapon));
+            return member.gear is { Length: > 0 } ? WithGearBonuses(raw, member.gear) : raw;
         }
 
         /// <summary>A single strength score used for simulated bouts and the odds shown on the picker.</summary>

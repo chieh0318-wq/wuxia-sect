@@ -310,8 +310,15 @@ namespace Wuxia
             var mastered = AttributeSystem.LegacyV1126d
                 ? raw
                 : SkillMastery.Apply(raw, Protagonist.lines, Protagonist.skills, Protagonist.arts, Protagonist.skillLevels);
-            var tech = TechStats();
-            var gear = Protagonist.gear ?? Array.Empty<GearItem>();
+            return WithGearBonuses(mastered, Protagonist.gear, TechStats(), Story.insightChance,
+                AttributeSystem.LegacyV1126d);
+        }
+
+        private static DerivedStats WithGearBonuses(DerivedStats mastered, GearItem[] gear,
+            (int attack, int speed, int hp, int qi, float dodge) tech = default,
+            float insight = 0, bool legacyHeroDefense = false)
+        {
+            gear ??= Array.Empty<GearItem>();
             int attack = mastered.Attack + tech.attack + gear.Sum(item => item?.attack ?? 0);
             int qiPower = mastered.QiPower + gear.Sum(item => item?.qiPower ?? 0);
             int outerDef = mastered.OuterDefense + gear.Sum(item => item?.outerDefense ?? 0);
@@ -325,9 +332,9 @@ namespace Wuxia
                 mastered.Hit + gear.Sum(item => item?.hit ?? 0f),
                 Mathf.Clamp(mastered.Crit + gear.Sum(item => item?.crit ?? 0f), 0.02f, 0.65f),
                 mastered.QiRegen + gear.Sum(item => item?.qiRegen ?? 0),
-                AttributeSystem.LegacyV1126d ? legacyDefense : outerDef,
-                AttributeSystem.LegacyV1126d ? legacyDefense : innerDef,
-                mastered.Insight + Story.insightChance);
+                legacyHeroDefense ? legacyDefense : outerDef,
+                legacyHeroDefense ? legacyDefense : innerDef,
+                mastered.Insight + insight);
         }
 
         /// <summary>Beds across all 弟子廂房 (sect.bedsPerQuarters each + quarters upgrade level*2 + 山門營造法式's bonus).</summary>
@@ -392,13 +399,22 @@ namespace Wuxia
             return item;
         }
 
-        internal GearItem Equipped(string slot) => (Protagonist.gear ?? Array.Empty<GearItem>()).FirstOrDefault(item => item?.slot == slot);
+        private static int GearAttributeBonus(GearItem[] gear, int index) =>
+            (gear ?? Array.Empty<GearItem>()).Where(item => item?.attribute == AttributeSystem.Keys[index])
+                .Sum(item => item.attributeBonus);
+
+        private GearItem[] WornGear(DiscipleData member) =>
+            (member == null ? Protagonist.gear : member.gear) ?? Array.Empty<GearItem>();
+
+        internal GearItem Equipped(string slot, DiscipleData member = null) =>
+            WornGear(member).FirstOrDefault(item => item?.slot == slot);
 
         internal void RecordOwnedMythicGear()
         {
             Story.mythicGearSeen ??= Array.Empty<string>();
             foreach (var item in (Protagonist.gear ?? Array.Empty<GearItem>())
-                .Concat(Story.armoury ?? Array.Empty<GearItem>()))
+                .Concat(Story.armoury ?? Array.Empty<GearItem>())
+                .Concat(Disciples.SelectMany(member => member?.gear ?? Array.Empty<GearItem>())))
                 RecordMythicGear(item);
         }
 
@@ -410,37 +426,59 @@ namespace Wuxia
                 Story.mythicGearSeen = seen.Append(item.name).ToArray();
         }
 
-        internal string EquipFreshGear(GearItem item)
+        internal string EquipFreshGear(GearItem item, string memberId = HeroId)
         {
             RecordOwnedMythicGear();
             if (item.grade == GearGrades[3] && Story.mythicGearSeen.Contains(item.name))
-                return $"神兵「{item.name}」已現世，改得精品。" + EquipOrStore(MakeGear(item.slot, 2));
-            return EquipOrStore(item);
+                return $"神兵「{item.name}」已現世，改得精品。" + EquipOrStore(MakeGear(item.slot, 2), memberId);
+            return EquipOrStore(item, memberId);
         }
 
         /// <summary>Equips the item when its slot is empty or it beats what is worn (the old piece goes to the armoury).</summary>
-        internal string EquipOrStore(GearItem item)
+        internal string EquipOrStore(GearItem item, string memberId = HeroId)
         {
             RecordMythicGear(item);
-            var worn = Equipped(item.slot);
+            var member = memberId == HeroId ? null : Disciples.Find(entry => entry?.id == memberId);
+            var worn = Equipped(item.slot, member);
             string label = $"【{item.grade}】{item.name}（{item.slot}・{item.Stats}）";
-            if (worn != null && worn.Power >= item.Power)
+            if ((memberId != HeroId && member == null) || (worn != null && worn.Power >= item.Power))
             {
                 Story.armoury = (Story.armoury ?? Array.Empty<GearItem>()).Append(item).ToArray();
                 return $"{label}已存入門派裝備庫。";
             }
-            var gear = (Protagonist.gear ?? Array.Empty<GearItem>()).Where(entry => entry != null && entry.slot != item.slot).ToList();
-            gear.Add(item);
-            Protagonist.gear = gear.ToArray();
+            WearGear(item, member);
             if (worn != null)
                 Story.armoury = (Story.armoury ?? Array.Empty<GearItem>()).Append(worn).ToArray();
-            return $"主角裝備{label}{(worn != null ? $"，換下的{worn.name}收入裝備庫" : "")}。";
+            return $"{member?.name ?? "主角"}裝備{label}{(worn != null ? $"，換下的{worn.name}收入裝備庫" : "")}。";
+        }
+
+        private void WearGear(GearItem item, DiscipleData member)
+        {
+            var gear = WornGear(member).Where(entry => entry != null && entry.slot != item.slot).Append(item).ToArray();
+            if (member == null) Protagonist.gear = gear;
+            else member.gear = gear;
+        }
+
+        internal bool EquipFromArmoury(GearItem item, string memberId, out GearItem displaced)
+        {
+            displaced = null;
+            var member = memberId == HeroId ? null : Disciples.Find(entry => entry?.id == memberId);
+            if (item == null || (memberId != HeroId && member == null)) return false;
+            var armoury = (Story.armoury ?? Array.Empty<GearItem>()).ToList();
+            if (!armoury.Remove(item)) return false;
+            displaced = Equipped(item.slot, member);
+            if (displaced != null) armoury.Add(displaced);
+            RecordMythicGear(item);
+            RecordMythicGear(displaced);
+            WearGear(item, member);
+            Story.armoury = armoury.ToArray();
+            return true;
         }
 
         /// <summary>Six slot names for the equipment panel (gear first, then a story weapon in the 武器 slot).</summary>
-        internal string[] GearLabels(string storyWeapon) => GearSlots.Select(slot =>
+        internal string[] GearLabels(string storyWeapon, DiscipleData member = null) => GearSlots.Select(slot =>
         {
-            var item = Equipped(slot);
+            var item = Equipped(slot, member);
             if (item != null) return $"{item.name}\n{item.Stats}";
             return slot == "武器" ? storyWeapon : null;
         }).ToArray();

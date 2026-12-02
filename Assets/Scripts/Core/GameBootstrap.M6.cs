@@ -21,7 +21,7 @@ namespace Wuxia
             var header = new List<string>
             {
                 $"銀兩 {state.Silver}　行動力 {state.ActionPoints}／{state.ApMax}　已研習 {state.TechCount}／{GameState.TechTree.Length}" +
-                "　　點擊「可研習」即可研習；須依序研習，高重另需聲望、山門規模與主修品階。"
+                "　　研習以旬計，一次一門，可中途取消。須依序研習，高重另需聲望、山門規模與主修品階。"
             };
             if (!string.IsNullOrEmpty(techMessage))
                 header.Add(techMessage);
@@ -32,15 +32,16 @@ namespace Wuxia
                     bool unlocked = !researched && (node.requires == null || state.HasTech(node.requires));
                     bool affordable = state.CanResearch(node);
                     string status = state.TechStatus(node);
-                    if (unlocked && !affordable && state.TechGate(node) == null)
+                    if (state.ActiveResearch == null && unlocked && !affordable && state.TechGate(node) == null)
                         status += state.Silver < node.silver ? "　銀兩不足" : state.ActionPoints < node.ap ? "　行動力不足" : "";
                     // v1126d CF2 #22: locked higher tiers also show their 聲望／山門／主修 gate up front.
                     if (!researched && !unlocked && GameState.TechGateSummary(node) is string gates)
                         status += $"\n另需{gates}";
                     return new TechCard
                     {
-                        name = node.name, cost = $"銀 {node.silver}・行動力 {node.ap}", effect = node.effect,
+                        name = node.name, cost = $"銀 {node.silver}・行動力 {node.ap}・{node.durationXun} 旬", effect = node.effect,
                         status = status, researched = researched, unlocked = unlocked,
+                        cancel = state.ActiveResearch?.techId == node.id ? ConfirmCancelResearch : null,
                         research = affordable ? () => ResearchTech(node) : null
                     };
                 }).ToArray())).ToArray();
@@ -53,10 +54,30 @@ namespace Wuxia
         private void ResearchTech(TechNode node, string worker)
         {
             techMessage = state.Research(node, worker);
-            AudioManager.Play(state.HasTech(node.id) ? "complete" : "page");
+            AudioManager.Play("page");
             ui.Refresh(state);
             ShowCommands();
             ShowTechTree();
+        }
+
+        private void ConfirmCancelResearch()
+        {
+            if (state.ActiveResearch is not { } active) return;
+            int refund = active.silverPaid / 2;
+            ui.ShowModal("確定取消研習？",
+                new[] { $"退還已付銀兩的一半（無條件捨去），共 {refund} 兩。行動力不退還。" },
+                new (string, Action)[]
+                {
+                    ("返回", ShowTechTree),
+                    ("確定取消", () =>
+                    {
+                        state.CancelResearch();
+                        techMessage = $"已取消研習，退還銀兩 {refund}。";
+                        ui.Refresh(state);
+                        ShowCommands();
+                        ShowTechTree();
+                    })
+                }, closed: ShowTechTree);
         }
 
         private void CloseTechTree()

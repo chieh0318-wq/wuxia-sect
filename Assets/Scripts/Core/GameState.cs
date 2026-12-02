@@ -248,6 +248,7 @@ namespace Wuxia
             bool monthClosing = XunIndex == 2; // 下旬結束時跨月
             report.Lines.Add($"{Date}結算");
             TickConstruction(report);
+            TickResearch(report);
             var (mSilver, mFood, mRep, mMat, mUpkeep, mService) = BuildingMonth();
             // v1129: 1 turn = 1 旬 (10 days = 1/3 month). v1129 X: split recurring income/upkeep/rations into exact
             // thirds (XunShare) — the old Max(1, round(x/3)) turned 1/month into 3/month.

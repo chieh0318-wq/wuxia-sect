@@ -59,7 +59,10 @@ namespace Wuxia
                 foreach (string id in new[] { "sword1", "sword2", "inner1", "craft1" })
                 {
                     state.RefillAp();
-                    state.Research(GameState.Tech(id));
+                    var node = GameState.Tech(id);
+                    state.Research(node);
+                    // Advance research only so the capture keeps its staged calendar and economy.
+                    for (int xun = 0; xun < node.durationXun; xun++) state.TickResearch(null);
                 }
                 if (!state.HasTech("sword2") || state.TechStatus(GameState.Tech("sword3")).StartsWith("[需前置", StringComparison.Ordinal) ||
                     state.TechStatus(GameState.Tech("sword3")) == "[已研習]" ||

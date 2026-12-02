@@ -61,6 +61,7 @@ namespace Wuxia
         [Serializable] public sealed class TechNodeData
         {
             public string id; public int silver; public int ap; public int tier; public string requires;
+            public int durationXun;
             public int minReputation; public int minScale; public float value; public float value2; public float value3;
             public string minHeroRank;
         }

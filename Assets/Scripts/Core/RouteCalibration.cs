@@ -179,7 +179,7 @@ namespace Wuxia
                 if (node != null && s.CanResearch(node) && s.Silver >= node.silver + 30)
                 {
                     s.Research(node);
-                    if (s.HasTech(id)) return true;
+                    if (s.ActiveResearch?.techId == id) return true;
                 }
             }
             if (s.ExpansionBlock() == null && s.Silver >= 80 && s.ExpandSect(GameState.HeroId)) return true;

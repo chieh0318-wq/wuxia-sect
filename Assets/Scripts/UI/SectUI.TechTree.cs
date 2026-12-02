@@ -11,7 +11,7 @@ namespace Wuxia
     {
         public string name, cost, effect, status;
         public bool researched, unlocked;
-        public Action research;
+        public Action research, cancel;
     }
 
     public sealed partial class SectUI
@@ -47,8 +47,9 @@ namespace Wuxia
                     var node = branch.nodes[index];
                     float x = plaqueShare + index * (width + gap);
                     float right = x + width;
-                    bool clickable = !node.researched && node.unlocked && node.research != null;
-                    var card = Button(row, node.name, clickable ? node.research : null);
+                    var run = node.cancel ?? node.research;
+                    bool clickable = run != null;
+                    var card = Button(row, node.name, run);
                     var selectable = card.GetComponent<Button>();
                     if (!clickable) selectable.transition = Selectable.Transition.None;
                     selectable.interactable = clickable;
@@ -80,9 +81,10 @@ namespace Wuxia
                     effect.lineSpacing = .78f;
                     effect.verticalOverflow = VerticalWrapMode.Truncate;
                     // v1126d CF2 #22: a locked card's status adds a second line with its 聲望／山門／主修 gate.
-                    bool twoLine = node.status?.Contains('\n') == true;
+                    string statusText = node.cancel == null ? node.status : node.status + "\n點擊取消研習";
+                    bool twoLine = statusText?.Contains('\n') == true;
                     Anchor(effect.rectTransform, Vector2.zero, Vector2.one, new(12, twoLine ? 50 : 31), new(-8, -57));
-                    var status = Label(card, node.status, 18, TextAnchor.MiddleLeft);
+                    var status = Label(card, statusText, 18, TextAnchor.MiddleLeft);
                     status.color = node.researched ? TechDone : node.unlocked ? TechOpen : TechLocked;
                     status.resizeTextMinSize = 15;
                     status.resizeTextMaxSize = 18;

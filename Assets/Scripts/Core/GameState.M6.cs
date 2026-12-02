@@ -5,11 +5,23 @@ using UnityEngine;
 
 namespace Wuxia
 {
+    [Serializable]
+    public sealed class ResearchPb
+    {
+        public string techId, workerId, line;
+        public int xunLeft, totalXun, silverPaid;
+    }
+
+    public sealed partial class StoryProgress
+    {
+        public ResearchPb researchPb;
+    }
+
     /// <summary>One research node of the Sutra Pavilion tech tree (four branches, four tiers each).</summary>
     internal sealed class TechNode
     {
         public string id, branch, name, effect, requires;
-        public int tier, silver, ap, minReputation, minScale;
+        public int tier, silver, ap, minReputation, minScale, durationXun;
         /// <summary>v1126d: protagonist major martial grade required (RankSystem tier index; 0 = no gate).</summary>
         public int minHeroTier;
         /// <summary>Effect magnitudes from balance_v1126c.json (see <see cref="GameState.TechEffectText"/>).</summary>
@@ -63,12 +75,14 @@ namespace Wuxia
             {
                 id = id, branch = branch, tier = tier, name = name, silver = silver, ap = ap, minReputation = minReputation,
                 minScale = minScale, value = value, value2 = value2, value3 = value3,
+                durationXun = tier switch { 1 => 2, 2 => 3, 3 => 6, _ => 12 },
                 requires = tier > 1 ? branch + (tier - 1) : null
             };
             if (BalanceV1126c.Tech(id) is { } tuned)
             {
                 node.silver = tuned.silver; node.ap = tuned.ap; node.minReputation = tuned.minReputation;
                 node.minScale = tuned.minScale; node.value = tuned.value; node.value2 = tuned.value2; node.value3 = tuned.value3;
+                if (tuned.durationXun > 0) node.durationXun = tuned.durationXun;
                 if (!string.IsNullOrEmpty(tuned.requires)) node.requires = tuned.requires;
                 if (!string.IsNullOrEmpty(tuned.minHeroRank)) node.minHeroTier = RankSystem.Index(tuned.minHeroRank);
             }
@@ -131,13 +145,18 @@ namespace Wuxia
 
         internal int TechCount => TechTree.Count(node => HasTech(node.id));
 
+        internal ResearchPb ActiveResearch =>
+            string.IsNullOrEmpty(Story.researchPb?.techId) ? null : Story.researchPb;
+
         /// <summary>"[已研習]" / "[可研習]" / "[需前置：…]" for a node card.</summary>
         internal string TechStatus(TechNode node)
         {
             if (HasTech(node.id)) return "[已研習]";
+            if (ActiveResearch is { } active && active.techId == node.id)
+                return $"研習中，尚餘 {FormatDuration(active.xunLeft)}";
             if (node.requires != null && !HasTech(node.requires)) return $"[需前置：{Tech(node.requires)?.name}]";
             if (TechGate(node) is string gate) return $"[{gate}]";
-            return "[可研習]";
+            return ActiveResearch == null ? "[可研習]" : "已有功法在研習";
         }
 
         internal string CampaignBlock(MapNode node, MapFaction foe)
@@ -156,17 +175,18 @@ namespace Wuxia
             return null;
         }
 
-        internal bool CanResearch(TechNode node) => !HasTech(node.id) && (node.requires == null || HasTech(node.requires)) &&
+        internal bool CanResearch(TechNode node) => ActiveResearch == null && !HasTech(node.id) && (node.requires == null || HasTech(node.requires)) &&
             TechGate(node) == null && BuildingLevel("library") > 0 && Silver >= Mathf.CeilToInt(node.silver * (100 - CourtTechPct) / 100f) &&
             ActionPoints >= node.ap;
 
-        /// <summary>Researches a node, applying its permanent effects; returns the result line.</summary>
+        /// <summary>Starts research and pays the costs once; permanent effects apply on completion.</summary>
         internal string Research(TechNode node, string worker = null)
         {
             if (node == null || HasTech(node.id)) return "此功法已經研習過了。";
             if (BuildingLevel("library") <= 0) return "須先有藏經閣，才能研習功法。";
             if (node.requires != null && !HasTech(node.requires)) return $"需先研習「{Tech(node.requires)?.name}」。";
             if (TechGate(node) is string gate) return gate + "，方可研習此重。";
+            if (ActiveResearch != null) return "已有功法在研習";
             if (worker != null && IsGuestOfficer(worker) && node.branch == "sword")
                 return "客將不可由本門傳授崤山武學。";
             if (worker != null && AssignmentSystem.Block(this, worker) is string unavailable) return unavailable;
@@ -180,6 +200,42 @@ namespace Wuxia
                 AssignmentSystem.Commit(this, new[] { worker }, "study");
                 AssignmentSystem.Credit(this, worker, 1);
             }
+            Story.researchPb = new ResearchPb
+            {
+                techId = node.id, workerId = worker, silverPaid = silver,
+                xunLeft = node.durationXun, totalXun = node.durationXun
+            };
+            return $"開始研習「{node.name}」，預計 {FormatDuration(node.durationXun)} 功成";
+        }
+
+        internal void CancelResearch()
+        {
+            if (ActiveResearch is not { } active) return;
+            Silver += active.silverPaid / 2;
+            Story.researchPb = null;
+        }
+
+        internal void TickResearch(MonthlyReport report)
+        {
+            if (ActiveResearch is not { } active) return;
+            var node = Tech(active.techId);
+            if (node == null || HasTech(active.techId))
+            {
+                Story.researchPb = null;
+                return;
+            }
+            if (--active.xunLeft > 0)
+            {
+                report?.Lines.Add($"【研習進度】「{node.name}」尚餘 {FormatDuration(active.xunLeft)}");
+                return;
+            }
+            CompleteResearch(node);
+            Story.researchPb = null;
+            report?.Lines.Add($"【研習功成】研習「{node.name}」功成：{node.effect}");
+        }
+
+        private void CompleteResearch(TechNode node)
+        {
             SetValue(ref Story.flags, "tech_" + node.id, 1, false);
             SkillLine Line(string id) => Array.Find(Protagonist.lines ?? Array.Empty<SkillLine>(), entry => entry.id == id);
             switch (node.id)
@@ -213,7 +269,6 @@ namespace Wuxia
                     Story.apBonus += Mathf.RoundToInt(node.value2);
                     break;
             }
-            return $"研習「{node.name}」功成：{node.effect}";
         }
 
         // ---- Derived bonuses ---------------------------------------------------------------

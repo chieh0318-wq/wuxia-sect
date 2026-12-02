@@ -394,9 +394,34 @@ namespace Wuxia
 
         internal GearItem Equipped(string slot) => (Protagonist.gear ?? Array.Empty<GearItem>()).FirstOrDefault(item => item?.slot == slot);
 
+        internal void RecordOwnedMythicGear()
+        {
+            Story.mythicGearSeen ??= Array.Empty<string>();
+            foreach (var item in (Protagonist.gear ?? Array.Empty<GearItem>())
+                .Concat(Story.armoury ?? Array.Empty<GearItem>()))
+                RecordMythicGear(item);
+        }
+
+        internal void RecordMythicGear(GearItem item)
+        {
+            if (item?.grade != GearGrades[3] || string.IsNullOrEmpty(item.name)) return;
+            var seen = Story.mythicGearSeen ?? Array.Empty<string>();
+            if (!seen.Contains(item.name))
+                Story.mythicGearSeen = seen.Append(item.name).ToArray();
+        }
+
+        internal string EquipFreshGear(GearItem item)
+        {
+            RecordOwnedMythicGear();
+            if (item.grade == GearGrades[3] && Story.mythicGearSeen.Contains(item.name))
+                return $"神兵「{item.name}」已現世，改得精品。" + EquipOrStore(MakeGear(item.slot, 2));
+            return EquipOrStore(item);
+        }
+
         /// <summary>Equips the item when its slot is empty or it beats what is worn (the old piece goes to the armoury).</summary>
         internal string EquipOrStore(GearItem item)
         {
+            RecordMythicGear(item);
             var worn = Equipped(item.slot);
             string label = $"【{item.grade}】{item.name}（{item.slot}・{item.Stats}）";
             if (worn != null && worn.Power >= item.Power)
@@ -427,7 +452,7 @@ namespace Wuxia
             float roll = UnityEngine.Random.value;
             int grade = roll < odds[3] ? 3 : roll < odds[3] + odds[2] ? 2 : roll < 1 - odds[0] ? 1 : 0;
             var item = MakeGear(GearSlots[UnityEngine.Random.Range(0, GearSlots.Length)], grade);
-            return "爐火熊熊，鍛成一件" + EquipOrStore(item);
+            return "爐火熊熊，鍛成一件" + EquipFreshGear(item);
         }
 
         // ---- Building actions ---------------------------------------------------------------

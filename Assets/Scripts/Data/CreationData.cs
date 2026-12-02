@@ -185,6 +185,7 @@ namespace Wuxia
         public StoryValue[] relations = Array.Empty<StoryValue>(), flags = Array.Empty<StoryValue>();
         /// <summary>M6: gear kept in the sect armoury, strongholds taken by the sect, and the next qi-yu boost.</summary>
         public GearItem[] armoury = Array.Empty<GearItem>();
+        public string[] mythicGearSeen = Array.Empty<string>();
         public string[] heldNodes = Array.Empty<string>();
         public float rumorBonus;
         public int lodgeMonth, realmsCleared;

@@ -254,6 +254,7 @@ namespace Wuxia
                 state.RestoreAdviserIdentity();
                 state.Disciples.Clear();
                 state.Disciples.AddRange(snapshot.disciples.Select(CloneDisciple));
+                state.RecordOwnedMythicGear();
                 bool migratePortraits = state.Story.usedPortraits?.Length > 0 != true;
                 state.Story.usedPortraits ??= Array.Empty<StoryValue>();
                 foreach (var disciple in state.Disciples)

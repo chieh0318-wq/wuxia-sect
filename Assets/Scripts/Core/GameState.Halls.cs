@@ -170,7 +170,7 @@ namespace Wuxia
                     float roll = UnityEngine.Random.value;
                     int grade = roll < forgeOdds[3] ? 3 : roll < forgeOdds[3] + forgeOdds[2] ? 2 : 1;
                     string slot = Array.IndexOf(GearSlots, target) >= 0 ? target : GearSlots[0];
-                    return "鑄造堂爐火通紅，打成一件" + EquipOrStore(MakeGear(slot, grade));
+                    return "鑄造堂爐火通紅，打成一件" + EquipFreshGear(MakeGear(slot, grade));
                 }
                 case "alchemy":
                 {

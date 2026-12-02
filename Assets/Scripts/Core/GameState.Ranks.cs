@@ -167,7 +167,7 @@ namespace Wuxia
         internal static int ProgressMax => MartialProgressMax;
         internal static int ProgressMaxFor(SkillLine line) => BalanceV1126c.ProgressMaxFor(RankSystem.Index(line?.rank));
 
-        private static void TrainLine(SkillLine line, float experience)
+        internal static void TrainLine(SkillLine line, float experience)
         {
             if (line == null || RankSystem.Index(line.rank) >= RankSystem.Index(line.cap))
                 return;

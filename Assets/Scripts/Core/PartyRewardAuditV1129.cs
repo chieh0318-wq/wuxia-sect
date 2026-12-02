@@ -94,9 +94,12 @@ namespace Wuxia
             string heroSword = JsonUtility.ToJson(state.RewardLine("sword", hero));
             int swordRank = RankSystem.Index(sword.rank), swordCap = RankSystem.Index(sword.cap);
             var realm = SecretRealms.All.First(value => value.line == "sword");
-            SecretRealms.Claim(state, new RealmRun { realm = realm, score = 3 }, worker);
-            Check(RankSystem.Index(sword.rank) == swordRank + 1 && RankSystem.Index(sword.cap) == swordCap + 1 &&
-                JsonUtility.ToJson(state.RewardLine("sword", hero)) == heroSword, "secret realm advances leader's line");
+            sword.progress = 0;
+            float gain = GameState.ProgressFor(sword, 3f);
+            SecretRealms.Claim(state, new RealmRun { realm = realm, score = 3 }, worker, capRoll: 1f, gearRoll: .5f);
+            Check(RankSystem.Index(sword.rank) == swordRank && RankSystem.Index(sword.cap) == swordCap &&
+                Mathf.Approximately(sword.progress, gain) &&
+                JsonUtility.ToJson(state.RewardLine("sword", hero)) == heroSword, "secret realm trains leader's line");
 
             var heroState = new GameState(data);
             heroState.Protagonist.major = "neigong";

@@ -155,6 +155,114 @@ namespace Wuxia
                             C("坦言不會下棋", "cha", "老老實實說自己不會下棋，只想請教武學", "老者撫鬚：「不欺心，便是破局。」竟將步法傾囊相授。", "老者嫌你無趣，拂袖而去，只留下半句口訣。")
                         } }
                 }
+            },
+            new()
+            {
+                id = "salt_camp", name = "《鹽澤折戟營》", gearSlot = "護腕", line = "blade", scene = "realm_desert_grotto", bossStage = 2,
+                boss = new RealmBattle { lead = "折戟營守將", rank = "A", line = "blade", portrait = "npc_am03", count = 1, difficulty = 1.1f, boss = true },
+                intro = "河西鹽澤中有座廢營，風沙掩門。傳聞營將的護腕還埋在旗桿底下。",
+                stages = new[]
+                {
+                    new RealmStage { text = "營門堵著鹽沙，只餘半扇木門斜掛。",
+                        choices = new[]
+                        {
+                            C("推開營門", "str", "托住門樑，撥開積沙", "你抬起門樑，側身入營。", "你被落木擦傷，從門下爬過。"),
+                            C("循牆找缺口", "wit", "沿牆察看風蝕的磚縫", "你在背風處找到一道豁口。", "你摸錯方向，翻牆時擦破了手。")
+                        } },
+                    new RealmStage { text = "旗桿下的石槽裡有一排鏽箭，你聽見槽底齒輪轉動。",
+                        choices = new[]
+                        {
+                            C("拆去機簧", "wit", "沿箭槽找出扣簧", "你用刀背卡住機簧，鏽箭再也發不出。", "你碰動扣簧，一支鏽箭擦過肩頭。"),
+                            C("掠過箭槽", "agi", "踏著旗石借力越過", "你翻身落於旗桿之後。", "你踏碎旗石，落地時扭了足踝。")
+                        } },
+                    new RealmStage { text = "一名老兵立在旗桿旁，橫刀喝問你闖營所求。",
+                        choices = new[]
+                        {
+                            C("以刀請教", "str", "亮刀行禮，依營規過招", "你接住劈面一刀，老兵點頭讓路。", "你未能架住刀勢，帶傷退到旗石旁。"),
+                            C("辨認軍令", "wit", "對照旗座的刻字，試答營中舊令", "你答得切合，老兵放低刀尖。", "你錯認舊令，倉促避開刀鋒。")
+                        } }
+                }
+            },
+            new()
+            {
+                id = "xiang_rain", name = "《瀟湘煙雨樓》", gearSlot = "履靴", line = "hidden", scene = "realm_garden_villa", bossStage = 2,
+                boss = new RealmBattle { lead = "聽雨樓守", rank = "B", line = "hidden", portrait = "npc_am01", count = 1, difficulty = 1.05f, boss = true },
+                intro = "洞庭以南有座水上樓閣，雨聲晝夜不歇，樓梯間藏著成排暗器。",
+                stages = new[]
+                {
+                    new RealmStage { text = "水漲淹了棧道，只露出幾截木樁。",
+                        choices = new[]
+                        {
+                            C("踏樁登樓", "agi", "踩著樁頭直上欄杆", "你連踏數樁，穩穩落在廊下。", "你踏空落水，攀欄時擦傷了手。"),
+                            C("撐舟入廊", "str", "借竹篙頂住水流", "你撐舟抵達側廊。", "竹篙折斷，你撞上了廊柱。")
+                        } },
+                    new RealmStage { text = "雨滴打在樓梯銅片上，幾排細孔朝向踏板。",
+                        choices = new[]
+                        {
+                            C("聽聲避針", "wit", "辨出雨聲裡的機簧震動", "你踩著空拍上樓，細針全落在身後。", "你將簧聲聽成雨聲，衣袖被釘住。"),
+                            C("貼欄而過", "agi", "盪過樓梯旁的欄杆", "你借欄杆一盪，落在轉角。", "你滑了手，細針擦過小腿。")
+                        } },
+                    new RealmStage { text = "樓守坐在窗下，手邊銅盒一開，銀芒便隨雨斜飛。",
+                        choices = new[]
+                        {
+                            C("反手接鏢", "agi", "看準銅盒一合時的空隙", "你兩指接住銀鏢，樓守起身讓座。", "你晚了一步，銀鏢掠傷腕骨。"),
+                            C("報明來意", "cha", "收起兵刃，請樓守指點", "你說明探樓的緣由，樓守合上銅盒。", "你未及說完，便被飛鏢逼退。")
+                        } }
+                }
+            },
+            new()
+            {
+                id = "longmen_tune", name = "《龍門水調窟》", gearSlot = "飾品", line = "music", scene = "realm_dragon_cave", bossStage = 1,
+                boss = new RealmBattle { lead = "石窟琴客", rank = "A", line = "music", portrait = "npc_am02", count = 1, difficulty = 1.1f, boss = true },
+                intro = "伊闕石壁後有一處水窟，風過石孔便有琴聲，昔年曾有人循聲入窟習曲。",
+                stages = new[]
+                {
+                    new RealmStage { text = "石壁有三處裂口，吹出的風聲高低各異。",
+                        choices = new[]
+                        {
+                            C("循低聲入窟", "wit", "分清迴聲和水下風聲", "你找到乾燥的石隙，俯身入窟。", "你循迴聲走進淺水，腳踝碰上尖石。"),
+                            C("貼壁入水", "con", "屏息探過水下窄口", "你閉氣浮過窄口，攀住內壁。", "你被水逼得換氣，額角撞上石壁。")
+                        } },
+                    new RealmStage { text = "琴客坐在石臺上，指尖一撥，便有石砂落到你的肩頭。",
+                        choices = new[]
+                        {
+                            C("以氣和聲", "qi", "調息應和琴音的起伏", "你穩住氣息，琴客放慢了指法。", "你一口真氣轉岔，胸口悶痛。"),
+                            C("辨出曲意", "wit", "記下轉調，等一段彈完再答", "你指出曲尾未竟之意，琴客停弦相問。", "你聽漏一拍，被弦音震得耳鳴。")
+                        } },
+                    new RealmStage { text = "石臺後的銅匣半浸在水中，水流隨石孔開合而漲落。",
+                        choices = new[]
+                        {
+                            C("候水退取匣", "wit", "數過三次漲落才伸手", "你在水退時取出銅匣。", "你算錯時辰，手背讓水中碎石劃破。"),
+                            C("穩住石蓋", "str", "抬蓋放水，再取匣中舊物", "你托起石蓋，積水盡退。", "你一時失力，石蓋擦傷了肩。")
+                        } }
+                }
+            },
+            new()
+            {
+                id = "qinjin_ferry", name = "《沁津斷索渡》", gearSlot = "武器", line = "polearm", scene = "realm_battlefield", bossStage = 2,
+                boss = new RealmBattle { lead = "斷索渡把頭", rank = "B", line = "polearm", portrait = "npc_am03", count = 1, difficulty = 1.05f, boss = true },
+                intro = "沁水古津只餘幾根渡樁，舊索已斷。舟子說，昔日護渡人的長槊沉在渡口之下。",
+                stages = new[]
+                {
+                    new RealmStage { text = "斷索在急流中繃得筆直，你看見對岸還有一個舊索環。",
+                        choices = new[]
+                        {
+                            C("順索渡河", "agi", "借斷索向河心石灘蕩去", "你踏上石灘，沿淺水抵岸。", "你手上一滑，膝頭撞著暗礁。"),
+                            C("尋緩灘涉水", "wit", "從浮沫流向尋一條緩路", "你循回水處過河，衣裳只濕一角。", "你踩進深潭，費力才攀上渡樁。")
+                        } },
+                    new RealmStage { text = "渡棚的繫船石歪向一側，底下壓著下水用的鐵輪。",
+                        choices = new[]
+                        {
+                            C("扶正繫船石", "str", "尋木樑撬起沉石", "你彈開斷索，鐵輪轉動如初。", "你撬斷木樑，石角撞上手腕。"),
+                            C("循孔引索", "wit", "從棚牆的索孔重穿渡索", "你穿過索孔，避開壞掉的鐵輪。", "你將索穿反，粗麻勒傷掌心。")
+                        } },
+                    new RealmStage { text = "老把頭立在浮板上，持長桿堵住你尋槊的去路。",
+                        choices = new[]
+                        {
+                            C("以長桿過招", "str", "提桿行禮，踏穩浮板", "你架住來桿，把頭退開半步。", "你腳底未穩，被長桿擊中臂膀。"),
+                            C("問舊渡規矩", "cha", "說明來意，請教祭槊的舊俗", "你守禮相詢，把頭親指沉槊處。", "你說得唐突，被把頭一桿掃下水。")
+                        } }
+                }
             }
         };
 
@@ -189,12 +297,19 @@ namespace Wuxia
         }
 
         /// <summary>Grants the treasure: gear graded by the score, silver, reputation and martial progress.</summary>
-        internal static List<string> Claim(GameState state, RealmRun run, string worker = GameState.HeroId)
+        internal static List<string> Claim(GameState state, RealmRun run, string worker = GameState.HeroId,
+            float? capRoll = null, float? gearRoll = null)
         {
             var lines = new List<string>();
             int score = run.score;
-            var gear = GameState.MakeGear(run.realm.gearSlot, Mathf.Clamp(score, 0, 3));
-            lines.Add("秘寶：" + state.EquipOrStore(gear));
+            int grade = Mathf.Clamp(score, 0, 2);
+            if (score == 3)
+            {
+                float roll = gearRoll ?? UnityEngine.Random.value;
+                grade = roll < .25f ? 3 : roll < .75f ? 2 : 1;
+            }
+            var gear = GameState.MakeGear(run.realm.gearSlot, grade);
+            lines.Add("秘寶：" + state.EquipFreshGear(gear));
             int silver = 15 + 15 * score, reputation = 2 + 2 * score;
             state.ApplyEffects(new[]
             {
@@ -203,17 +318,18 @@ namespace Wuxia
             lines.Add($"銀兩 +{silver}、聲望 +{reputation}");
             var line = state.RewardLine(run.realm.line, worker);
             string category = RankSystem.Categories.FirstOrDefault(entry => entry.id == run.realm.line)?.name ?? "武學";
-            if (line != null && score >= 2)
+            if (line != null)
             {
-                RankSystem.Raise(line, 1, score >= 3 ? 1 : 0);
-                lines.Add($"{category}精進：{line.rank}／{line.cap}" + (score >= 3 ? "（潛力上限亦提升）" : ""));
-            }
-            else if (line != null)
-            {
-                // v1126c PA3: same 修習進度 scale as 督促操練 (martial.progressMax per tier).
-                float gain = GameState.ProgressFor(line, 1.5f);
-                line.progress = Mathf.Min(line.progress + gain, GameState.ProgressMax - 1);
-                lines.Add($"{category}略有所得（修習進度 +{gain:0}）");
+                string oldCap = line.cap, oldRank = line.rank;
+                float oldProgress = line.progress;
+                if (score == 3 && (capRoll ?? UnityEngine.Random.value) < .25f)
+                    RankSystem.Raise(line, 0, 1);
+                GameState.TrainLine(line, score == 3 ? 3f : 1.5f);
+                if (line.cap != oldCap) lines.Add($"{category}潛力上限提升至 {line.cap}。");
+                if (line.rank != oldRank) lines.Add($"{category}修習進階至 {line.rank}。");
+                else if (line.progress > oldProgress)
+                    lines.Add($"{category}修習進度 +{line.progress - oldProgress:0.##}。");
+                else lines.Add($"{category}修習已達上限。");
             }
             state.Story.realmsCleared++;
             return lines;

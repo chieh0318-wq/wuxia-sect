@@ -14,6 +14,7 @@ namespace Wuxia
 
         internal string StoreInventoryGear(GearItem item)
         {
+            RecordMythicGear(item);
             Story.armoury = (Story.armoury ?? Array.Empty<GearItem>()).Append(item).ToArray();
             return $"【{item.grade}】{item.name}收入庫房。";
         }

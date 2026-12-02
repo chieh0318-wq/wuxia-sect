@@ -468,14 +468,14 @@ namespace Wuxia
                             else
                             {
                                 state.InjureWorker(ExpeditionLeader);
-                                ui.Scene.Say(new[] { Narration(Fill(keeper.lose)) }, () => LeaveTreasure(true), "撤出");
+                                ui.Scene.Say(new[] { Narration(Fill(keeper.lose)) }, () => ui.Scene.ConfirmWithdraw(() => LeaveTreasure(true)), "撤出");
                             }
                         })
                     },
                     new SceneChoice
                     {
                         label = "暫且退去", desc = "養好傷、練好武功再來。", icon = "act_defend", impact = "秘寶留在原處，地圖上仍標示",
-                        run = () => LeaveTreasure(false)
+                        run = () => ui.Scene.ConfirmWithdraw(() => LeaveTreasure(false))
                     }
                 }, null, null));
         }

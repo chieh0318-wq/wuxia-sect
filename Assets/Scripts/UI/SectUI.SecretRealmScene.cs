@@ -209,7 +209,35 @@ namespace Wuxia
             if (prompt != null)
                 DialogueBox(prompt, 760, 216);
             if (leave != null)
-                MapUi.Button(page, leaveLabel ?? "離開", 1640, 990, 240, 64, leave, null, 24).name = "場景離開";
+                MapUi.Button(page, leaveLabel ?? "撤出秘境", 1700, 100, 180, 42,
+                    () => ConfirmWithdraw(leave), MapUi.Wood, 20).name = "場景離開";
+        }
+
+        internal void ConfirmWithdraw(Action leave)
+        {
+            if (!page.TryGetComponent<CanvasGroup>(out var input))
+                input = page.gameObject.AddComponent<CanvasGroup>();
+            if (!input.interactable) return;
+            input.interactable = false;
+            var overlay = MapUi.Panel(page, "撤出確認", 0, 0, W, H, new Color(0, 0, 0, .55f));
+            overlay.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
+            var card = MapUi.Kit(overlay, "確認", 700, 420, 520, 220, "Lacquer");
+            MapUi.Text(card, "確定撤出？", 20, 20, 480, 82, 36, MapUi.Paper, TextAnchor.MiddleCenter, "Titles");
+
+            void Dismiss()
+            {
+                overlay.gameObject.SetActive(false);
+                input.interactable = true;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(overlay.gameObject);
+                else UnityEngine.Object.DestroyImmediate(overlay.gameObject);
+            }
+
+            MapUi.Button(card, "取消", 50, 136, 192, 56, Dismiss);
+            MapUi.Button(card, "確定撤出", 278, 136, 192, 56, () =>
+            {
+                Dismiss();
+                leave();
+            }, MapUi.Red);
         }
 
         /// <summary>Outcome / reward page: icon rows for what was gained, the log of what happened, and up to two buttons.</summary>

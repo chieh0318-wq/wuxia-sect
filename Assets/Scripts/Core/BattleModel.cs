@@ -362,7 +362,7 @@ namespace Wuxia
         }
 
         // Uses current combatants and the non-critical roll endpoints without consuming RNG.
-        internal (int minDamage, int maxDamage, int healing) PreviewMove(string id, BattleCombatant target)
+        internal (int minDamage, int maxDamage, int healing, int healPerTarget) PreviewMove(string id, BattleCombatant target)
         {
             var actor = Actor;
             if (actor == null) return default;
@@ -376,7 +376,7 @@ namespace Wuxia
                 var recipients = move.all ? allies : allies.OrderBy(unit =>
                     (float)HpAtCast(unit) / Math.Max(1, unit.maxHp)).Take(1);
                 int heal = Math.Max(15, (int)Math.Round(move.heal + actor.internalAttack * 0.45f));
-                return (0, 0, recipients.Sum(unit => Math.Min(unit.maxHp - HpAtCast(unit), heal)));
+                return (0, 0, recipients.Sum(unit => Math.Min(unit.maxHp - HpAtCast(unit), heal)), heal);
             }
             if (move.allyTarget || move.power <= 0 || target?.Alive != true) return default;
 
@@ -398,7 +398,7 @@ namespace Wuxia
                 min += Math.Max(1, (int)Math.Round(damage * .95));
                 max += Math.Max(1, (int)Math.Round(damage * 1.05));
             }
-            return (min, max, 0);
+            return (min, max, 0, 0);
         }
 
         private void Use(BattleCombatant actor, BattleSkill move, BattleCombatant target)

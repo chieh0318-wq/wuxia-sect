@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Wuxia
@@ -25,7 +26,8 @@ namespace Wuxia
         internal bool BattleOpen => battleScreen != null;
 
         internal void StartTurnBattle(GameState state, BattleRequest req, MonoBehaviour runner,
-            Action<Func<IEnumerator>> captureRound = null, Action<Action<string>> captureInspect = null, Action<BattleEvent> captureImpact = null, Func<int, string> captureCommand = null, int? captureSeed = null)
+            Action<Func<IEnumerator>> captureRound = null, Action<Action<string>> captureInspect = null, Action<BattleEvent> captureImpact = null, Func<int, string> captureCommand = null, int? captureSeed = null,
+            Action<string> auditAdvance = null)
         {
             CloseBattle();
             AudioManager.Music(req.MusicCue);
@@ -154,6 +156,7 @@ namespace Wuxia
             bool autoMode = false;
             string selectedAction = "attack";
             string inspectedAction = selectedAction;
+            string hoveredSlot = null;
             const int MovesPerPage = 5;
             int activeTab = 0, movePage = 0;
             var sideBar = Panel("SideTools", battleScreen, new(0, .5f), new(0, .5f), new(20, -135), new(106, 135), false);
@@ -165,6 +168,7 @@ namespace Wuxia
             sideV.childForceExpandWidth = sideV.childForceExpandHeight = true;
 
             Action<string> choose = null;
+            Action confirm = null;
             Action<int> changeTab = null;
             Action startAuto = null;
             var bagBtn = Button(sideBar, "背包", () => choose?.Invoke("item"));
@@ -224,24 +228,42 @@ namespace Wuxia
                 float x = 190 + slot % 3 * 244;
                 float y = 118 - slot / 3 * 102;
                 Anchor(btn, Vector2.zero, Vector2.zero, new(x, y), new(x + 232, y + 96));
-                var hover = btn.gameObject.AddComponent<UnityEngine.EventSystems.EventTrigger>();
-                var enter = new UnityEngine.EventSystems.EventTrigger.Entry
-                    { eventID = UnityEngine.EventSystems.EventTriggerType.PointerEnter };
+                var hover = btn.gameObject.AddComponent<EventTrigger>();
+                var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
                 enter.callback.AddListener(_ =>
                 {
                     string move = ResolveMove(id);
-                    if (move != null) DescribeMove(move);
+                    if (!btn.gameObject.activeInHierarchy || move == null) return;
+                    hoveredSlot = id;
+                    DescribeMove(move);
                 });
                 hover.triggers.Add(enter);
-                var exit = new UnityEngine.EventSystems.EventTrigger.Entry
-                    { eventID = UnityEngine.EventSystems.EventTriggerType.PointerExit };
-                exit.callback.AddListener(_ => DescribeMove(inspectedAction));
+                var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+                exit.callback.AddListener(_ =>
+                {
+                    if (hoveredSlot != id) return;
+                    hoveredSlot = null;
+                    DescribeMove(inspectedAction);
+                });
                 hover.triggers.Add(exit);
+                if (Array.IndexOf(moveSlots, id) >= 0 || id == "interrupt")
+                {
+                    var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+                    click.callback.AddListener(data =>
+                    {
+                        if (data is PointerEventData pointer && pointer.button == PointerEventData.InputButton.Left &&
+                            pointer.clickCount == 2 && btn.GetComponent<Button>().IsInteractable() &&
+                            selectedAction == ResolveMove(id))
+                            confirm?.Invoke();
+                    });
+                    hover.triggers.Add(click);
+                }
                 var border = btn.gameObject.AddComponent<Outline>();
                 border.effectColor = UiKit.HeaderGold;
                 border.effectDistance = new Vector2(1, 1);
                 var title = CardLabel(btn, "Title", 21, 64, 94);
                 var effect = CardLabel(btn, "Effect", 18, 34, 64);
+                effect.resizeTextMinSize = 14;
                 var detail = CardLabel(btn, "CostAndAvailability", 18, 4, 34);
                 actButtons[id] = (btn, border, title, effect, detail);
             }
@@ -250,6 +272,7 @@ namespace Wuxia
             {
                 var label = BattleLabel(card, "", size, TextAnchor.MiddleLeft, new(8, bottom), new(224, top));
                 label.name = name;
+                label.raycastTarget = false;
                 label.verticalOverflow = VerticalWrapMode.Truncate;
                 return label;
             }
@@ -293,7 +316,6 @@ namespace Wuxia
                 Fill(intentLabels[i].rectTransform, 3);
             }
 
-            Action confirm = null;
             var goBtn = Button(battleScreen, "確認\n出招", () =>
             {
                 confirm?.Invoke();
@@ -312,14 +334,11 @@ namespace Wuxia
             startAuto = () => runner.StartCoroutine(Advance());
             confirm = () =>
             {
-                if (selectedAction != null && CommandReason(selectedAction) == "")
-                    runner.StartCoroutine(Advance(selectedAction));
+                if (busy || selectedAction == null || CommandReason(selectedAction) != "") return;
+                if (auditAdvance != null) auditAdvance(selectedAction);
+                else runner.StartCoroutine(Advance(selectedAction));
             };
-            onTargetChanged = () =>
-            {
-                if (selectedAction != null) selectedAction = CommandReason(inspectedAction) == "" ? inspectedAction : null;
-                RefreshBattle();
-            };
+            onTargetChanged = RefreshBattle;
             RefreshBattle();
             captureRound?.Invoke(() => Advance(stopAfterRound: true));
             captureInspect?.Invoke(SelectAction);
@@ -367,7 +386,7 @@ namespace Wuxia
                 string move = ResolveMove(id);
                 if (move == null) return;
                 inspectedAction = move;
-                selectedAction = CommandReason(move) == "" ? move : null;
+                selectedAction = move;
                 RefreshActionButtons();
             }
 
@@ -407,6 +426,7 @@ namespace Wuxia
 
             void RefreshActionButtons()
             {
+                hoveredSlot = null;
                 var screen = battleScreen;
                 UiBack.Pop(screen);
                 if (selectedAction != null && screen != null)
@@ -471,7 +491,7 @@ namespace Wuxia
             string CardEffect(string id)
             {
                 if (id == "item") return ActionEffect(id);
-                string preview = MovePreview(id);
+                string preview = MovePreview(id, compact: true);
                 if (preview.Length > 0) return preview;
                 var move = model.Skill(id);
                 if (string.IsNullOrEmpty(move.status)) return "";
@@ -479,15 +499,22 @@ namespace Wuxia
                 return $"{status.label} {status.turns} 回";
             }
 
-            string MovePreview(string id)
+            string MovePreview(string id, bool compact = false)
             {
                 if (id == "item" || model.Actor == null) return "";
                 var move = model.Skill(id);
-                var (min, max, healing) = model.PreviewMove(id, Target());
-                if (move.heal > 0) return $"預估{(move.all ? "全隊" : "")}回復 {healing} 氣血";
+                var (min, max, healing, healPerTarget) = model.PreviewMove(id, Target());
+                if (move.heal > 0)
+                {
+                    if (healPerTarget == 0) return "無法在本回合施展";
+                    if (healing == 0)
+                        return $"可回復 {healPerTarget}（已滿）";
+                    string group = move.all ? "全隊" : "";
+                    return compact ? $"{group}回復 {healing}" : $"預估{group}回復 {healing} 氣血";
+                }
                 if (move.power <= 0 || move.allyTarget) return "";
                 if (Target()?.Alive != true) return "沒有目標";
-                return $"{(move.all ? "總傷害" : "傷害")} {min}–{max}（非暴擊）";
+                return $"{(move.all ? "總傷害" : "傷害")} {min}–{max}" + (compact ? "" : "（非暴擊）");
             }
 
             // v1126e #1: which figure a strike uses and which defence it meets (外功 → 外防, 內功 → 內防).

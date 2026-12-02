@@ -1,0 +1,128 @@
+#if UNITY_EDITOR
+using System;
+using System.Linq;
+using UnityEngine;
+
+namespace Wuxia
+{
+    public static class PartyRewardAuditV1129
+    {
+        public static void Run()
+        {
+            var random = UnityEngine.Random.state;
+            try
+            {
+                UnityEngine.Random.InitState(1129);
+                Audit(GameData.Load());
+                Debug.Log("PARTYREWARD PASS");
+            }
+            catch (Exception error)
+            {
+                Debug.LogError($"PARTYREWARD FAIL: {error.Message}");
+                throw;
+            }
+            finally
+            {
+                UnityEngine.Random.state = random;
+            }
+        }
+
+        private static void Audit(GameData data)
+        {
+            const string hero = GameState.HeroId, cave = GameState.PatrolBreakthrough, art = "wuming_gujian";
+            var state = new GameState(data);
+            // The fixture deliberately gives the leader a stronger non-sword line.
+            var leader = JsonUtility.FromJson<DiscipleData>(
+                @"{""id"":""party_audit_leader"",""name"":""羅小滿"",""lines"":[{""id"":""neigong"",""rank"":""B"",""cap"":""A""},{""id"":""sword"",""rank"":""C"",""cap"":""B""}]}");
+            var companion = new DiscipleData { id = "party_audit_companion", name = "杜衡" };
+            state.Disciples.AddRange(new[] { leader, companion });
+            string worker = new[] { leader.id, companion.id }.First();
+            string heroBefore = JsonUtility.ToJson(state.Protagonist);
+            var line = state.RewardLine("martial", worker);
+            var sword = state.RewardLine("sword", worker);
+            Check(line.id == "neigong", "disciple martial target uses best combat");
+            int cap = RankSystem.Index(line.cap);
+            line.cap = RankSystem.Top;
+            Check(state.BreakthroughChance(cave, 1, 1, worker) == 0, "recipient's top cap suppresses roll");
+            line.cap = RankSystem.At(cap);
+            Check(state.TryBreakthrough(cave, 1, worker: worker).Length > 0, "disciple cave applied");
+            Check(RankSystem.Index(line.cap) == cap + 1 && sword.cap == "B" && line.rank == "B" &&
+                leader.learnedArts.SequenceEqual(new[] { art }), "cave raised one cap and recorded art once");
+            Check(JsonUtility.ToJson(state.Protagonist) == heroBefore, "cave left absent hero unchanged");
+            Check(state.Story.flags.Any(flag => flag.id == "breakthrough_" + cave && flag.value == 1), "sect flag stored");
+            Check(state.TryBreakthrough(cave, 1, worker: worker) == "" && state.BreakthroughChance(cave, 1, 1, hero) == 0,
+                "repeat cave blocked across recipients");
+
+            var legacy = new GameState(data);
+            legacy.Protagonist.breakthroughs = new[] { cave };
+            legacy.Disciples.Add(leader);
+            Check(legacy.BreakthroughChance(cave, 1, 1, worker) == 0 &&
+                legacy.TryBreakthrough(cave, 1, worker: worker) == "", "legacy hero record blocks cave");
+
+            var herbalist = RealmContent.Data.roadEvents.Single(road => road.id == "road_herbalist");
+            var failed = herbalist.choices.Single(choice => choice.failureEffects?.Any(e => e.@ref == "item_jinchuang") == true);
+            int medicine = LegacySystem.GetInventory(state.Story, "item_jinchuang");
+            state.ResolveRoad(failed, false, worker);
+            Check(leader.injury == 1 && companion.injury == 0 && JsonUtility.ToJson(state.Protagonist) == heroBefore &&
+                LegacySystem.GetInventory(state.Story, "item_jinchuang") == medicine + 1, "herbalist injury and sect medicine");
+            var training = herbalist.choices.Single(choice => choice.successEffects?.Any(e => e.key == "progress") == true);
+            float expected = GameState.ProgressFor(line, training.successEffects.Single(e => e.key == "progress").value);
+            state.ResolveRoad(training, true, worker);
+            Check(Mathf.Approximately(line.progress, expected) && JsonUtility.ToJson(state.Protagonist) == heroBefore,
+                "road progress trains the leader without the hero multiplier");
+
+            int qi = AttributeSystem.Index("qi"), baseQi = state.DiscipleAttributes(leader)[qi];
+            string allocation = JsonUtility.ToJson(new DiscipleData { attrs = leader.attrs });
+            int gear = state.Story.armoury?.Length ?? 0, silver = state.Silver;
+            var treasure = new TreasureSite { id = "party_reward_audit", rewards = new[]
+            {
+                new GameEffect { key = "cap", @ref = "sword", value = 1 },
+                new GameEffect { key = "qi", value = 2 },
+                new GameEffect { key = "art", @ref = art },
+                new GameEffect { key = "gear", @ref = "護腕", value = 1 },
+                new GameEffect { key = "silver", value = 15 }
+            }};
+            state.ClaimTreasure(treasure, worker);
+            var loaded = JsonUtility.FromJson<DiscipleData>(JsonUtility.ToJson(leader));
+            Check(RankSystem.Index(sword.cap) == RankSystem.Index("B") + 1 &&
+                state.DiscipleAttributes(loaded)[qi] == baseQi + 2 &&
+                JsonUtility.ToJson(new DiscipleData { attrs = loaded.attrs }) == allocation, "treasure cap and saved attribute bonus");
+            Check(LegacySystem.GetInventory(state.Story, GameState.StoredManualPrefix + art) == 1 &&
+                leader.learnedArts.Length == 1 && state.Story.armoury.Length == gear + 1 && state.Silver == silver + 15 &&
+                JsonUtility.ToJson(state.Protagonist) == heroBefore, "treasure manual, gear and silver stay with the sect");
+
+            string heroSword = JsonUtility.ToJson(state.RewardLine("sword", hero));
+            int swordRank = RankSystem.Index(sword.rank), swordCap = RankSystem.Index(sword.cap);
+            var realm = SecretRealms.All.First(value => value.line == "sword");
+            SecretRealms.Claim(state, new RealmRun { realm = realm, score = 3 }, worker);
+            Check(RankSystem.Index(sword.rank) == swordRank + 1 && RankSystem.Index(sword.cap) == swordCap + 1 &&
+                JsonUtility.ToJson(state.RewardLine("sword", hero)) == heroSword, "secret realm advances leader's line");
+
+            var heroState = new GameState(data);
+            heroState.Protagonist.major = "neigong";
+            var heroLine = heroState.RewardLine("martial", hero);
+            heroLine.cap = "A";
+            Check(heroState.TryBreakthrough(cave, 1, worker: hero).Length > 0 &&
+                RankSystem.Index(heroLine.cap) == RankSystem.Index("A") + 1 &&
+                heroState.Protagonist.breakthroughs.Contains(cave) && heroState.KnowsArt(art), "hero leader keeps major and learns art");
+
+            const string prose = "你和老秦一起滑下半丈。你的劍還在。你們祖師認得你師父。";
+            Check(state.ExpeditionText(prose, worker) == "羅小滿和老秦一起滑下半丈。羅小滿的劍還在。你們祖師認得你師父。" &&
+                state.ExpeditionText(prose, hero) == prose, "expedition address and hero regression");
+            var check = new RealmChoice { label = "探路", attr = "agi", success = prose, failure = prose };
+            var treasureRun = new TreasureRun { site = treasure };
+            var realmRun = new RealmRun { realm = realm };
+            state.ResolveTreasureStage(treasureRun, check, worker);
+            SecretRealms.Resolve(state, realmRun, check, worker);
+            Check(treasureRun.log.Single().Contains("羅小滿和老秦") && realmRun.log.Single().Contains("羅小滿和老秦"),
+                "stored floor logs address leader");
+        }
+
+        private static void Check(bool condition, string label)
+        {
+            if (!condition) throw new InvalidOperationException(label);
+            Debug.Log($"PARTYREWARD CHECK: {label}");
+        }
+    }
+}
+#endif

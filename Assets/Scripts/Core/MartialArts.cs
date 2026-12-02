@@ -91,12 +91,25 @@ namespace Wuxia
         internal bool KnowsArt(string id) => ProtagonistArts.Any(art => art.id == id);
 
         /// <summary>Adds an art taught by a breakthrough (the breakthrough already moved the cap): 「，習得《…》」.</summary>
-        internal string RecordArt(string id)
+        internal string RecordArt(string id, string worker = HeroId)
         {
             var art = MartialArts.Find(id);
-            if (art == null || KnowsArt(art.id)) return "";
-            Protagonist.arts = (Protagonist.arts ?? Array.Empty<string>()).Append(art.id).ToArray();
-            return $"，習得《{art.name}》";
+            return RecordRewardArt(art, worker) ? $"，習得《{art.name}》" : "";
+        }
+
+        private bool RecordRewardArt(MartialArt art, string worker)
+        {
+            if (art == null) return false;
+            if (worker == HeroId)
+            {
+                if (KnowsArt(art.id)) return false;
+                Protagonist.arts = (Protagonist.arts ?? Array.Empty<string>()).Append(art.id).ToArray();
+                return true;
+            }
+            var member = Disciples.Find(d => d.id == worker);
+            if (member == null || ArtsOf(member).Contains(art)) return false;
+            member.learnedArts = (member.learnedArts ?? Array.Empty<string>()).Append(art.id).ToArray();
+            return true;
         }
 
         /// <summary>
@@ -104,12 +117,11 @@ namespace Wuxia
         /// rise by one tier, including when the current potential already matches the art's tier.
         /// Returns a result line, or "" when the art is unknown or already learned.
         /// </summary>
-        internal string LearnArt(string id)
+        internal string LearnArt(string id, string worker = HeroId)
         {
             var art = MartialArts.Find(id);
-            if (art == null || KnowsArt(art.id)) return "";
-            Protagonist.arts = (Protagonist.arts ?? Array.Empty<string>()).Append(art.id).ToArray();
-            var line = Array.Find(Protagonist.lines ?? Array.Empty<SkillLine>(), entry => entry?.id == art.category);
+            if (!RecordRewardArt(art, worker)) return "";
+            var line = RewardLine(art.category, worker);
             if (line == null) return $"習得《{art.name}》";
             RankSystem.Shift(line, 1, true);
             if (RankSystem.Index(line.rank) < RankSystem.Index(line.cap))

@@ -14,7 +14,9 @@ namespace Wuxia
                 (1 + AttributeSystem.ReputationPerPoint * AttributeBonus("cha"))))
             : value;
 
-        public void ApplyEffects(GameEffect[] effects)
+        public void ApplyEffects(GameEffect[] effects) => ApplyEffects(effects, HeroId);
+
+        private void ApplyEffects(GameEffect[] effects, string worker)
         {
             foreach (var effect in effects ?? Array.Empty<GameEffect>())
             {
@@ -59,8 +61,7 @@ namespace Wuxia
                     case "wit":
                     case "cha":
                     case "luk":
-                        Protagonist.attributeBonuses ??= new int[AttributeSystem.Count];
-                        Protagonist.attributeBonuses[AttributeSystem.Index(effect.key)] += value;
+                        AddAttributeReward(worker, AttributeSystem.Index(effect.key), value);
                         break;
                     case "knownFaction": SetFactionKnown(effect.@ref); break;
                     case "flag": SetValue(ref Story.flags, effect.@ref, value, false); break;
@@ -70,8 +71,7 @@ namespace Wuxia
                     case "lineRank":
                     case "cap":
                         // v1124 C12: 「主修武學」 effects follow the player's chosen major, not whatever line is highest.
-                        var line = effect.@ref == "martial" ? RankSystem.Major(Protagonist.lines, Protagonist.major)
-                            : Array.Find(Protagonist.lines, entry => entry.id == effect.@ref);
+                        var line = RewardLine(effect.@ref, worker);
                         // Additive: rank effects carry the cap up with them, cap effects only widen potential.
                         if (effect.key == "cap") RankSystem.Raise(line, 0, value);
                         else RankSystem.Raise(line, value, 0);
@@ -79,7 +79,7 @@ namespace Wuxia
                     case "studyPct":
                         SetValue(ref Protagonist.study, StudyKey(effect.@ref), value, true, clamp: false);
                         break;
-                    case "art": LearnArt(effect.@ref); break;
+                    case "art": LearnArt(effect.@ref, worker); break;
                     case "followers":
                         var member = Disciples.Find(d => d.id == effect.@ref);
                         if (value < 0 && member != null)
@@ -101,7 +101,7 @@ namespace Wuxia
                     // v1124 C15–C18: realm / hall rewards.
                     case "item": LegacySystem.AddInventory(Story, effect.@ref, value); break;
                     case "gear": EquipOrStore(MakeGear(effect.@ref, value)); break;
-                    case "progress": StudyLine(effect.@ref, effect.value); break;
+                    case "progress": StudyLine(effect.@ref, effect.value, worker); break;
                     case "injury":
                         if (value > 0) Injure(value);
                         else Protagonist.injury = Mathf.Max(0, Protagonist.injury + value);
@@ -142,11 +142,30 @@ namespace Wuxia
                 member.injury = Mathf.Min(9, member.injury + 1);
         }
 
+        private void AddAttributeReward(string worker, int index, int value)
+        {
+            if (worker == HeroId)
+            {
+                AddAttributeReward(ref Protagonist.attributeBonuses, index, value);
+                return;
+            }
+            var member = Disciples.Find(d => d.id == worker);
+            if (member != null) AddAttributeReward(ref member.attributeBonuses, index, value);
+        }
+
+        private static void AddAttributeReward(ref int[] bonuses, int index, int value)
+        {
+            if (bonuses == null || bonuses.Length < AttributeSystem.Count)
+                Array.Resize(ref bonuses, AttributeSystem.Count);
+            bonuses[index] += value;
+        }
+
         internal int[] DiscipleAttributes(DiscipleData member)
         {
             int rank = member == null ? 0 : AssignmentSystem.RankOf(this, member.id).Ability;
             return AttributeSystem.Normalize(member?.attrs).Select(AttributeSystem.Allocated)
-                .Select(value => value + rank).ToArray();
+                .Select((value, index) => Mathf.Max(1, value + rank +
+                    (index < (member?.attributeBonuses?.Length ?? 0) ? member.attributeBonuses[index] : 0))).ToArray();
         }
 
         public void RefillAp() => ActionPoints = ApMax;

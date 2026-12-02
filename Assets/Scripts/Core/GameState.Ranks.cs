@@ -189,21 +189,22 @@ namespace Wuxia
                 line.progress = Mathf.Min(line.progress, ProgressMaxFor(line) - 1);
         }
 
-        internal string TryBreakthrough(string id, float bonus, float fortune = 1)
+        internal string TryBreakthrough(string id, float bonus, float fortune = 1, string worker = HeroId)
         {
-            var entry = RankSystem.Catalog.breakthroughs?.FirstOrDefault(value => value.id == id);
-            float chance = BreakthroughChance(id, bonus, fortune);
+            float chance = BreakthroughChance(id, bonus, fortune, worker);
             if (chance <= 0 || UnityEngine.Random.value >= chance)
                 return "";
-            var line = entry.target == "martial" ? RankSystem.Major(Protagonist.lines, Protagonist.major) :
-                Array.Find(Protagonist.lines, value => value.id == entry.target);
-            if (line == null || RankSystem.Index(line.cap) >= RankSystem.Index(RankSystem.Top))
-                return "";
+            var entry = RankSystem.Catalog.breakthroughs.First(value => value.id == id);
+            var line = RewardLine(entry.target, worker);
             RankSystem.Shift(line, entry.capDelta, true);
             if (entry.oneTime)
-                Protagonist.breakthroughs = Protagonist.breakthroughs.Append(id).ToArray();
-            string rare = TryRareInsight(HeroId, entry.name, id == "mentor_master_return" ? "mentor" : null);
-            return $"突破：{entry.name}　{line.rank}／{line.cap}" + RecordArt(entry.art) + (string.IsNullOrEmpty(rare) ? "" : "　" + rare);
+            {
+                SetValue(ref Story.flags, BreakthroughFlag(id), 1, false);
+                if (worker == HeroId)
+                    Protagonist.breakthroughs = (Protagonist.breakthroughs ?? Array.Empty<string>()).Append(id).ToArray();
+            }
+            string rare = TryRareInsight(worker, entry.name, id == "mentor_master_return" ? "mentor" : null);
+            return $"突破：{entry.name}　{line.rank}／{line.cap}" + RecordArt(entry.art, worker) + (string.IsNullOrEmpty(rare) ? "" : "　" + rare);
         }
 
         private string CheckMartialPath(bool monthEnd)

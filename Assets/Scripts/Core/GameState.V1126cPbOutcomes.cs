@@ -33,14 +33,18 @@ namespace Wuxia
 
         internal const string PatrolBreakthrough = "qiyu_cliff_cave";
 
-        internal float BreakthroughChance(string id, float bonus, float fortune)
+        private static string BreakthroughFlag(string id) => "breakthrough_" + id;
+
+        internal float BreakthroughChance(string id, float bonus, float fortune, string worker = HeroId)
         {
             var entry = RankSystem.Catalog.breakthroughs?.FirstOrDefault(value => value.id == id);
-            if (entry == null || (entry.oneTime && Protagonist.breakthroughs.Contains(id))) return 0;
-            var line = entry.target == "martial" ? RankSystem.BestCombat(Protagonist.lines) :
-                Array.Find(Protagonist.lines, value => value.id == entry.target);
+            if (entry == null || (entry.oneTime &&
+                (Protagonist.breakthroughs?.Contains(id) == true ||
+                 ValueOf(Story.flags ?? Array.Empty<StoryValue>(), BreakthroughFlag(id)) > 0))) return 0;
+            var line = RewardLine(entry.target, worker);
             if (line == null || RankSystem.Index(line.cap) >= RankSystem.Index(RankSystem.Top)) return 0;
-            return Mathf.Clamp01((entry.chance + bonus + AttributeBonus("wit") * AttributeSystem.InsightPerPoint) * fortune);
+            int wit = AssignmentSystem.Attribute(this, worker, "wit") - AttributeSystem.Base;
+            return Mathf.Clamp01((entry.chance + bonus + wit * AttributeSystem.InsightPerPoint) * fortune);
         }
 
         internal float PatrolFortune(string worker) => AttributeSystem.FortuneFactor(AssignmentSystem.Attribute(this, worker, "luk"));
@@ -49,7 +53,7 @@ namespace Wuxia
             Mathf.Clamp((.22f + rumor) * PatrolFortune(worker), .05f, .9f);
 
         internal float PatrolInsightChance(string worker) =>
-            BreakthroughChance(PatrolBreakthrough, Story.insightChance + Story.rumorBonus, PatrolFortune(worker));
+            BreakthroughChance(PatrolBreakthrough, Story.insightChance + Story.rumorBonus, PatrolFortune(worker), worker);
 
         internal float PatrolChance(string worker) =>
             1 - (1 - PatrolInsightChance(worker)) * (1 - PatrolRealmChance(worker, Story.rumorBonus));

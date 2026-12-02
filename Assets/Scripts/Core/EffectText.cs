@@ -26,8 +26,19 @@ namespace Wuxia
             {
                 "injury" => $"{state.SparName(worker)}傷勢\u00A0{effect.value:+0;-0;0}",
                 "art" => $"《{MartialArts.Find(effect.@ref)?.name ?? effect.@ref}》秘笈\u00A0×1\u00A0入庫",
+                "progress" when worker != GameState.HeroId =>
+                    $"{state.SparName(worker)}・{ExpeditionLineName(effect, state, worker)}修習進度\u00A0{state.StudyEffectProgress(effect.@ref, effect.value, worker):+0.#;-0.#;0}",
+                "cap" when worker != GameState.HeroId =>
+                    $"{state.SparName(worker)}・{ExpeditionLineName(effect, state, worker)}上限 {Mathf.RoundToInt(effect.value):+0;-0;0}",
+                "rank" or "lineRank" when worker != GameState.HeroId =>
+                    $"{state.SparName(worker)}・{ExpeditionLineName(effect, state, worker)}階位 {Mathf.RoundToInt(effect.value):+0;-0;0}",
+                _ when effect != null && worker != GameState.HeroId && AttributeSystem.Index(effect.key) >= 0 =>
+                    $"{state.SparName(worker)}・{Describe(effect, state)}",
                 _ => Describe(effect, state),
             }).Where(text => !string.IsNullOrEmpty(text)));
+
+        private static string ExpeditionLineName(GameEffect effect, GameState state, string worker) =>
+            LineName(state.RewardLine(string.IsNullOrEmpty(effect.@ref) ? "martial" : effect.@ref, worker)?.id ?? effect.@ref);
 
         /// <summary>One effect as 「名稱 ±數值」, or "" for hidden bookkeeping such as story flags.</summary>
         internal static string Describe(GameEffect effect, GameState state = null)

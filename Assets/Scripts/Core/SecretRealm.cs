@@ -183,13 +183,13 @@ namespace Wuxia
             if (success) run.score++;
             else state.InjureWorker(worker);
             run.log.Add($"{StageTitles[run.stage]}　{choice.label}（{AttrName(choice.attr)}）{(success ? "成功" : "失手")}：" +
-                (success ? choice.success : choice.failure));
+                state.ExpeditionText(success ? choice.success : choice.failure, worker));
             run.stage++;
             return success;
         }
 
         /// <summary>Grants the treasure: gear graded by the score, silver, reputation and martial progress.</summary>
-        internal static List<string> Claim(GameState state, RealmRun run)
+        internal static List<string> Claim(GameState state, RealmRun run, string worker = GameState.HeroId)
         {
             var lines = new List<string>();
             int score = run.score;
@@ -201,7 +201,7 @@ namespace Wuxia
                 new GameEffect { key = "silver", value = silver }, new GameEffect { key = "reputation", value = reputation }
             });
             lines.Add($"銀兩 +{silver}、聲望 +{reputation}");
-            var line = Array.Find(state.Protagonist.lines ?? Array.Empty<SkillLine>(), entry => entry.id == run.realm.line);
+            var line = state.RewardLine(run.realm.line, worker);
             string category = RankSystem.Categories.FirstOrDefault(entry => entry.id == run.realm.line)?.name ?? "武學";
             if (line != null && score >= 2)
             {

@@ -188,7 +188,7 @@ namespace Wuxia
             if (success) run.score++;
             else InjureWorker(worker);
             run.log.Add($"{choice.label}（{SecretRealms.AttrName(choice.attr)}）{(success ? "成功" : "失手")}：" +
-                (success ? choice.success : choice.failure));
+                ExpeditionText(success ? choice.success : choice.failure, worker));
             run.stage++;
             return success;
         }
@@ -247,45 +247,54 @@ namespace Wuxia
                 {
                     "art" => StoreRealmManual(effect.@ref),
                     "gear" => StoreInventoryGear(MakeGear(effect.@ref, Mathf.RoundToInt(effect.value))),
-                    "cap" or "rank" or "lineRank" => CapLine(effect),
+                    "cap" or "rank" or "lineRank" => CapLine(effect, worker),
                     _ => EffectText.DescribeExpedition(new[] { effect }, this, worker)
                 };
                 if (effect.key == "injury" && worker != HeroId &&
                     Disciples.Find(member => member.id == worker) is DiscipleData member)
                     member.injury = Mathf.Clamp(member.injury + Mathf.RoundToInt(effect.value), 0, 9);
                 else if (effect.key is not ("gear" or "art" or "cap" or "rank" or "lineRank"))
-                    ApplyEffects(new[] { effect });
+                    ApplyEffects(new[] { effect }, worker);
                 if (!string.IsNullOrEmpty(text)) lines.Add(text);
             }
             return lines;
         }
 
-        private string CapLine(GameEffect effect)
+        private string CapLine(GameEffect effect, string worker)
         {
-            ApplyEffects(new[] { effect });
-            var line = effect.@ref == "martial" ? RankSystem.Major(Protagonist.lines, Protagonist.major)
-                : Array.Find(Protagonist.lines ?? Array.Empty<SkillLine>(), entry => entry.id == effect.@ref);
+            ApplyEffects(new[] { effect }, worker);
+            var line = RewardLine(effect.@ref, worker);
             string name = line == null ? EffectText.LineName(effect.@ref)
                 : RankSystem.Categories.FirstOrDefault(category => category.id == line.id)?.name ?? EffectText.LineName(line.id);
+            string recipient = worker == HeroId ? "" : $"{SparName(worker)}・";
             return line == null ? EffectText.Describe(effect, this)
-                : $"突破機緣：{name}{(effect.key == "cap" ? "上限" : "階位")} +{Mathf.RoundToInt(effect.value)}（{line.rank}／{line.cap}）";
+                : $"突破機緣：{recipient}{name}{(effect.key == "cap" ? "上限" : "階位")} +{Mathf.RoundToInt(effect.value)}（{line.rank}／{line.cap}）";
         }
 
-        /// <summary>Add progress to a protagonist martial line, respecting its cap.</summary>
-        internal void StudyLine(string id, float amount)
+        internal SkillLine RewardLine(string id, string worker)
         {
-            var line = StudyEffectLine(id);
-            TrainLine(line, amount * (line == null ? 1 : StudyMultiplier(line.id)));
+            var lines = MemberLines(worker);
+            return id == "martial" ? RankSystem.Major(lines, worker == HeroId ? Protagonist.major : null)
+                : Array.Find(lines ?? Array.Empty<SkillLine>(), entry => entry.id == id);
         }
 
-        internal float StudyEffectProgress(string id, float amount)
+        /// <summary>Add progress to the recipient's martial line, respecting its cap.</summary>
+        internal void StudyLine(string id, float amount, string worker = HeroId)
         {
-            var line = StudyEffectLine(id);
-            return CanAdvance(line) ? ProgressFor(line, amount * StudyMultiplier(line.id)) : 0;
+            var line = RewardLine(string.IsNullOrEmpty(id) ? "martial" : id, worker);
+            TrainLine(line, amount * (worker == HeroId && line != null ? StudyMultiplier(line.id) : 1));
         }
 
-        private SkillLine StudyEffectLine(string id) => id == "martial" || string.IsNullOrEmpty(id)
-            ? RankSystem.Major(Protagonist.lines, Protagonist.major)
-            : Array.Find(Protagonist.lines ?? Array.Empty<SkillLine>(), entry => entry.id == id);
+        internal float StudyEffectProgress(string id, float amount, string worker = HeroId)
+        {
+            var line = RewardLine(string.IsNullOrEmpty(id) ? "martial" : id, worker);
+            return CanAdvance(line) ? ProgressFor(line, amount * (worker == HeroId ? StudyMultiplier(line.id) : 1)) : 0;
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex ExpeditionPronoun =
+            new("你(?!們|祖師|師父|師傅|師門|門派|掌門|師尊|師祖|門中|門下|家祖師|的(?:祖師|師父|師傅|師門|門派|掌門|師尊|師祖))");
+
+        internal string ExpeditionText(string text, string worker) => text == null || worker == HeroId
+            ? text : ExpeditionPronoun.Replace(text, _ => SparName(worker));
     }
 }

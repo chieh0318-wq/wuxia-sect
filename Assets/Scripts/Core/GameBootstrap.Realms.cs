@@ -41,7 +41,8 @@ namespace Wuxia
         private static SceneLine Narration(string text) => new() { side = "narrator", text = text };
 
         /// <summary>Realm dialogue addresses the expedition leader.</summary>
-        private string Fill(string text) => text?.Replace("{俠}", (ExpeditionMember?.gender ?? state.Protagonist.gender) == "女" ? "女俠" : "少俠")
+        private string Fill(string text) => state.ExpeditionText(text, ExpeditionLeader)
+            ?.Replace("{俠}", (ExpeditionMember?.gender ?? state.Protagonist.gender) == "女" ? "女俠" : "少俠")
             .Replace("{hero}", state.SparName(ExpeditionLeader));
 
         private SceneLine Speak(RealmLine line, SceneLine npc)
@@ -143,7 +144,7 @@ namespace Wuxia
             // v1126b 決定 1: 幸運 multiplies the odds (×1.04 per point) instead of adding a flat 1.2 points.
             float fortune = state.PatrolFortune(ExpeditionLeader);
             float rumor = state.ConsumeRumors();
-            string breakthrough = state.TryBreakthrough(GameState.PatrolBreakthrough, state.Story.insightChance + rumor, fortune);
+            string breakthrough = state.TryBreakthrough(GameState.PatrolBreakthrough, state.Story.insightChance + rumor, fortune, ExpeditionLeader);
             bool realm = UnityEngine.Random.value < state.PatrolRealmChance(ExpeditionLeader, rumor);
             state.Apply(action.effect);
             var road = RealmContent.PickRoadEvent();
@@ -184,7 +185,7 @@ namespace Wuxia
                 };
                 return new SceneChoice
                 {
-                    label = choice.label, desc = choice.text, tags = tags, impact = state.RoadImpact(choice, ExpeditionLeader),
+                    label = Fill(choice.label), desc = Fill(choice.text), tags = tags, impact = state.RoadImpact(choice, ExpeditionLeader),
                     icon = choice.type == "battle" ? "act_attack" : choice.type == "check" ? UiKit.AttrIcon(AttributeSystem.Index(choice.attr)) : "act_item",
                     block = state.RoadChoiceBlock(choice),
                     run = () => ResolveRoadChoice(road, npc, choice, breakthrough, realm)
@@ -211,7 +212,7 @@ namespace Wuxia
                 {
                     var log = new List<string> { $"【{road.title}】{choice.label}：{(choice.type == "plain" ? "" : success ? "成功。" : "失手。")}{story}" };
                     if (!string.IsNullOrEmpty(breakthrough)) log.Add("奇遇　" + breakthrough);
-                    if (success && state.TryRareInsight(GameState.HeroId, road.title, "road") is { Length: > 0 } insight) log.Add(insight);
+                    if (success && state.TryRareInsight(ExpeditionLeader, road.title, "road") is { Length: > 0 } insight) log.Add(insight);
                     if (realm) log.Add("山道盡頭的藤蔓後，竟藏著一道幽深的石門——是一處江湖秘境的入口！");
                     var rows = Rows(effects, gains);
                     if (roadReadings != null) log.AddRange(ActionChanges(roadReadings));
@@ -269,7 +270,7 @@ namespace Wuxia
             realmRun.log.Clear();
             ui.Scene.Begin(realmRun.realm.name, "江湖秘境", realmRun.realm.scene, ExpeditionFigure(), null);
             AudioManager.Play("page");
-            ui.Scene.Say(new[] { Narration($"{source}，你來到{realmRun.realm.name}。{realmRun.realm.intro}\n{RealmRanks(realm.boss)}") }, () => ShowRealmStage());
+            ui.Scene.Say(new[] { Narration(Fill($"{source}，你來到{realmRun.realm.name}。{realmRun.realm.intro}\n{RealmRanks(realm.boss)}")) }, () => ShowRealmStage());
         }
 
         private void ShowRealmStage(string source = null)
@@ -282,7 +283,7 @@ namespace Wuxia
             ui.Scene.SetFigures(ExpeditionFigure(), boss == null ? null : NpcFigure(boss.lead, "秘境守護", boss.portrait, "男", boss.standee));
             var cards = stage.choices.Select(choice => new SceneChoice
             {
-                label = choice.label, desc = choice.text, icon = UiKit.AttrIcon(AttributeSystem.Index(choice.attr)),
+                label = Fill(choice.label), desc = Fill(choice.text), icon = UiKit.AttrIcon(AttributeSystem.Index(choice.attr)),
                 tags = AttrTag(state, choice.attr, SecretRealms.Chance(state, choice, run.stage, ExpeditionLeader)),
                 impact = $"成功　闖關成績 +1／失手　{state.SparName(ExpeditionLeader)}傷勢 +1",
                 run = () => ResolveRealm(choice)
@@ -300,7 +301,7 @@ namespace Wuxia
                         RecordRealm(run, dummy, won);
                     })
                 });
-            ui.Scene.Choose(Narration($"【{SecretRealms.StageTitles[run.stage]}】{stage.text}"),
+            ui.Scene.Choose(Narration(Fill($"【{SecretRealms.StageTitles[run.stage]}】{stage.text}")),
                 new[] { $"闖關成績 {run.score}／{run.stage}", ExpeditionInjury, "成功越多，秘寶品級越高" },
                 cards, "撤出秘境", LeaveRealm);
         }
@@ -319,7 +320,7 @@ namespace Wuxia
             if (success) run.score++;
             else state.InjureWorker(ExpeditionLeader);
             run.log.Add($"{SecretRealms.StageTitles[run.stage]}　{choice.label}{(success ? "得勝" : "失利")}：" +
-                (success ? choice.success : choice.failure));
+                Fill(success ? choice.success : choice.failure));
             run.stage++;
             AfterRealmFloor(run, success);
         }
@@ -338,14 +339,14 @@ namespace Wuxia
         {
             var run = realmRun;
             if (run == null) return;
-            var rewards = SecretRealms.Claim(state, run);
+            var rewards = SecretRealms.Claim(state, run, ExpeditionLeader);
             realmRun = null;
             AudioManager.Play("coin");
             var rows = rewards.Select(text => (text.StartsWith("秘寶", StringComparison.Ordinal) ? UiKit.SlotIcon(run.realm.gearSlot)
                 : text.StartsWith("銀兩", StringComparison.Ordinal) ? "hud_silver" : UiKit.SkillIcon(run.realm.line), text)).ToList();
             var log = new List<string> { $"三層闖關成績　{Mathf.Min(run.score, 3)}／3" };
             log.AddRange(run.log);
-            if (state.TryRareInsight(GameState.HeroId, run.realm.name, "realm") is { Length: > 0 } insight) log.Add(insight);
+            if (state.TryRareInsight(ExpeditionLeader, run.realm.name, "realm") is { Length: > 0 } insight) log.Add(insight);
             ui.Scene.Result($"秘境凱旋・{run.realm.name}", rows, log, "收下秘寶", () =>
                 CloseScene($"自{run.realm.name}滿載而歸。{rewards.FirstOrDefault()}"));
         }
@@ -354,7 +355,7 @@ namespace Wuxia
         {
             var run = realmRun;
             realmRun = null;
-            CloseScene(run == null ? "" : $"你撤出了{run.realm.name}，改日再來。");
+            CloseScene(run == null ? "" : Fill($"你撤出了{run.realm.name}，改日再來。"));
         }
 
         // ---- 寶物秘境 (C16) ---------------------------------------------------------------------------
@@ -407,7 +408,7 @@ namespace Wuxia
             ui.Scene.Begin(site.name, $"寶物秘境・{WorldMapData.Load().NodeLabel(site.node)}　{site.KindLabel}　{site.TypeLabel}：{site.treasure}",
                 site.scene, ExpeditionFigure(), null);
             AudioManager.Play("page");
-            ui.Scene.Say(new[] { Narration(site.Guarded ? site.intro + "\n" + state.SandboxOpposition(RealmContent.Battle(site.guardian)) : site.intro) }, () => TreasureStage(guardian));
+            ui.Scene.Say(new[] { Narration(Fill(site.Guarded ? site.intro + "\n" + state.SandboxOpposition(RealmContent.Battle(site.guardian)) : site.intro)) }, () => TreasureStage(guardian));
         }
 
         private SceneLine GuardianFigure(TreasureGuardian guardian) =>
@@ -427,7 +428,7 @@ namespace Wuxia
             ui.Scene.SetFigures(ExpeditionFigure(), null);
             var cards = stage.choices.Select(choice => new SceneChoice
             {
-                label = choice.label, desc = choice.text, icon = UiKit.AttrIcon(AttributeSystem.Index(choice.attr)),
+                label = Fill(choice.label), desc = Fill(choice.text), icon = UiKit.AttrIcon(AttributeSystem.Index(choice.attr)),
                 tags = AttrTag(state, choice.attr, state.TreasureChance(choice, run.stage, ExpeditionLeader)),
                 impact = $"成功　闖關成績 +1／失手　{state.SparName(ExpeditionLeader)}傷勢 +1，仍可前進",
                 run = () =>
@@ -437,7 +438,7 @@ namespace Wuxia
                     ui.Scene.Say(new[] { Narration(run.log.Last()) }, () => TreasureStage(guardian), "繼續深入");
                 }
             }).ToList();
-            ui.Scene.Choose(Narration(stage.text),
+            ui.Scene.Choose(Narration(Fill(stage.text)),
                 new[] { $"第 {run.stage + 1}／{run.site.stages.Length} 關", ExpeditionInjury, $"秘寶：{run.site.treasure}" },
                 cards, "撤出秘境", () => LeaveTreasure(false));
         }
@@ -448,7 +449,7 @@ namespace Wuxia
             var keeper = run.site.guardian;
             ui.Scene.SetFigures(ExpeditionFigure(), guardian);
             var lines = (keeper.lines ?? Array.Empty<RealmLine>()).Select(line => Speak(line, guardian)).ToList();
-            string rewards = EffectText.Describe(run.site.rewards, state);
+            string rewards = EffectText.DescribeExpedition(run.site.rewards, state, ExpeditionLeader);
             ui.Scene.Say(lines, () => ui.Scene.Choose(
                 new SceneLine { name = keeper.name, subtitle = keeper.subtitle, side = "right", figure = guardian?.figure,
                     text = $"{keeper.name}擋在秘寶之前。要取{run.site.treasure}，就得擊敗他。" },
@@ -458,7 +459,7 @@ namespace Wuxia
                     new SceneChoice
                     {
                         label = $"迎戰{keeper.name}", desc = state.SandboxOpposition(RealmContent.Battle(keeper)), tags = keeper.boss ? "首領戰" : "實戰", icon = "act_attack",
-                        impact = $"勝：{rewards}　敗：主角傷勢 +1，可改日再來",
+                        impact = $"勝：{rewards}　敗：{state.SparName(ExpeditionLeader)}傷勢 +1，可改日再來",
                         run = () => SceneBattle(RealmContent.Battle(keeper), won =>
                         {
                             AudioManager.Play(won ? "complete" : "page");
@@ -487,7 +488,7 @@ namespace Wuxia
             var rewards = state.ClaimTreasure(run.site, ExpeditionLeader);
             AudioManager.Play("coin");
             var log = new List<string>(run.log) { $"{run.site.name}的秘寶已歸{state.SectLabel}所有，地圖上的標記將改為「已取」。" };
-            if (state.TryRareInsight(GameState.HeroId, run.site.name, "realm") is { Length: > 0 } insight) log.Add(insight);
+            if (state.TryRareInsight(ExpeditionLeader, run.site.name, "realm") is { Length: > 0 } insight) log.Add(insight);
             ui.Scene.Result($"取得秘寶・{run.site.treasure}", Rows(run.site.rewards, rewards), log, "收下秘寶", () =>
                 CloseScene($"自{run.site.name}取得{run.site.treasure}。"));
         }
@@ -497,9 +498,9 @@ namespace Wuxia
             var run = treasureRun;
             treasureRun = null;
             var log = run?.log.ToList() ?? new List<string>();
-            log.Add(defeated ? "鎮守者太強，你負傷退出。秘寶仍在原處等著你。" : "你撤出了秘境，秘寶仍在原處。");
+            log.Add(Fill(defeated ? "鎮守者太強，你負傷退出。秘寶仍在原處等著你。" : "你撤出了秘境，秘寶仍在原處。"));
             ui.Scene.Result(run?.site.name ?? "寶物秘境", new[] { ("act_defend", ExpeditionInjury) }, log, "回山",
-                () => CloseScene(run == null ? null : $"你退出了{run.site.name}。"));
+                () => CloseScene(run == null ? null : Fill($"你退出了{run.site.name}。")));
         }
     }
 }

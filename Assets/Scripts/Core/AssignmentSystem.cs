@@ -125,10 +125,10 @@ namespace Wuxia
 
         private static readonly int[,] Seats =
         {
-            { 6, 4, 2, 1 },
-            { 9, 6, 3, 2 },
-            { 12, 8, 4, 3 },
-            { 16, 10, 6, 4 }
+            { 7, 5, 2, 1 },
+            { 10, 7, 3, 2 },
+            { 13, 9, 4, 3 },
+            { 17, 11, 6, 4 }
         };
 
         internal static int SeatLimit(GameState state, int grade) => Seats[state.SectScale, grade - 1];

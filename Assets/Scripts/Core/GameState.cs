@@ -78,7 +78,10 @@ namespace Wuxia
             WeaponRankDelta(Protagonist.weapon)));
 
         /// <summary>v1126b 決定 1: qi-yu (adventure) odds multiplier from 幸運, ×1.04 per point.</summary>
-        internal float AdventureFactor => AttributeSystem.FortuneFactor(AttributeValue("luk"));
+        internal float AdventureFactor => AdventureFactorFor(null);
+
+        internal float AdventureFactorFor(IEnumerable<string> party, string worker = HeroId) =>
+            AttributeSystem.FortuneFactor(RealmPartyLuck(party, worker));
 
         internal static readonly string[] SuggestedSectNames =
         {

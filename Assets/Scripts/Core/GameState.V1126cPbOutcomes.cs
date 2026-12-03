@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Wuxia
@@ -47,10 +48,12 @@ namespace Wuxia
             return Mathf.Clamp01((entry.chance + bonus + wit * AttributeSystem.InsightPerPoint) * fortune);
         }
 
-        internal float PatrolFortune(string worker) => AttributeSystem.FortuneFactor(AssignmentSystem.Attribute(this, worker, "luk"));
+        internal float PatrolFortune(string worker) => AdventureFactorFor(null, worker);
 
-        internal float PatrolRealmChance(string worker, float rumor) =>
-            Mathf.Clamp((.22f + rumor) * PatrolFortune(worker), .05f, .9f);
+        internal float PatrolRealmChance(string worker, float rumor) => PatrolRealmChance(worker, rumor, null);
+
+        internal float PatrolRealmChance(string worker, float rumor, IEnumerable<string> party) =>
+            RealmChanceFor(party, rumor, worker);
 
         internal float PatrolInsightChance(string worker) =>
             BreakthroughChance(PatrolBreakthrough, Story.insightChance + Story.rumorBonus, PatrolFortune(worker), worker);
@@ -72,7 +75,8 @@ namespace Wuxia
             return new[] { (action.name, DiploChance(action, faction, worker), success, failure) };
         }
 
-        internal (string Label, float Chance, string Success, string Failure)[] AssignmentOutcomes(string action, string worker)
+        internal (string Label, float Chance, string Success, string Failure)[] AssignmentOutcomes(string action, string worker,
+            IEnumerable<string> party = null)
         {
             if (action == "explore")
             {
@@ -80,7 +84,7 @@ namespace Wuxia
                 return new[]
                 {
                     ("武學奇遇", PatrolInsightChance(worker), $"最強武學上限 +{entry?.capDelta ?? 0} 階", "上限不變"),
-                    ("秘境入口", PatrolRealmChance(worker, Story.rumorBonus), "發現 1 處，可選擇進入", "未發現入口")
+                    ("秘境入口", PatrolRealmChance(worker, Story.rumorBonus, party), "發現 1 處，可選擇進入", "未發現入口")
                 };
             }
             if (action == "gather_rumors")

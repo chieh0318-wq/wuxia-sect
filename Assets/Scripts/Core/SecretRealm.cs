@@ -682,7 +682,7 @@ namespace Wuxia
 
         /// <summary>Grants the treasure: gear graded by the score, silver, reputation and martial progress.</summary>
         internal static List<string> Claim(GameState state, RealmRun run, string worker = GameState.HeroId,
-            float? gearRoll = null, float? upgradeRoll = null)
+            float? gearRoll = null, float? upgradeRoll = null, IEnumerable<string> party = null)
         {
             var lines = new List<string>();
             int score = run.score;
@@ -698,7 +698,8 @@ namespace Wuxia
                 float roll = gearRoll ?? UnityEngine.Random.value;
                 grade = roll < .25f ? 3 : roll < .75f ? 2 : 1;
             }
-            int luck = AssignmentSystem.Attribute(state, worker, "luk");
+            var members = state.RealmPartyMembers(party, worker);
+            float luck = state.RealmPartyLuck(members, worker);
             float factor = AttributeSystem.FortuneFactor(luck);
             float upgradeChance = Mathf.Clamp(factor - 1f, 0f, .50f);
             float rewardFactor = Mathf.Clamp(factor, AttributeSystem.FortuneFactor(AttributeSystem.Min),
@@ -717,30 +718,29 @@ namespace Wuxia
                 new GameEffect { key = "silver", value = silver }, new GameEffect { key = "reputation", value = reputation }
             });
             lines.Add($"銀兩 +{silver}、聲望 +{reputation}");
-            var line = state.RewardLine(run.realm.line, worker);
-            string category = RankSystem.Categories.FirstOrDefault(entry => entry.id == run.realm.line)?.name ?? "武學";
-            if (line != null)
+            string category = EffectText.LineName(run.realm.line);
+            int capXp = Mathf.RoundToInt((score == 3 ? 60 : score == 2 ? 30 : 0) * tier * rewardFactor);
+            float studyShare = (score == 3 ? 1f : .5f) * (tier + 1) * rewardFactor / members.Length;
+            for (int i = 0; i < members.Length; i++)
             {
-                string oldCap = line.cap, oldRank = line.rank;
-                float oldProgress = line.progress;
-                int capXp = Mathf.RoundToInt((score == 3 ? 60 : score == 2 ? 30 : 0) * tier * rewardFactor);
+                string id = members[i];
+                var line = state.RewardLine(run.realm.line, id);
                 if (capXp > 0)
                 {
-                    string ceiling = worker == GameState.HeroId ? RankSystem.NormalMaxCap : RankSystem.CreationMaxCap;
-                    float gained = capXp - RankSystem.AddCapProgress(line, capXp, RankSystem.Index(ceiling));
-                    lines.Add(gained > 0 ? $"{category}潛力上限經驗 +{gained:0.##}。" : $"{category}潛力上限經驗 +0（已達上限）。");
+                    int share = capXp / members.Length + (i == 0 ? capXp % members.Length : 0);
+                    string ceiling = id == GameState.HeroId ? RankSystem.NormalMaxCap : RankSystem.CreationMaxCap;
+                    string oldCap = line?.cap;
+                    float gained = line == null ? 0 : share - RankSystem.AddCapProgress(line, share, RankSystem.Index(ceiling));
+                    string cap = line?.cap != oldCap ? $"（{category}潛力上限提升至 {line.cap}）" : "";
+                    lines.Add($"{state.SparName(id)}・{category}潛力上限經驗 +{gained:0.##}{cap}。");
                 }
-                GameState.TrainLine(line, (score == 3 ? 1f : .5f) * (tier + 1) * rewardFactor);
-                if (line.cap != oldCap) lines.Add($"{category}潛力上限提升至 {line.cap}。");
-                if (line.rank != oldRank) lines.Add($"{category}修習進階至 {line.rank}。");
-                else if (line.progress > oldProgress)
-                    lines.Add($"{category}修習進度 +{line.progress - oldProgress:0.##}。");
-                else lines.Add($"{category}修習已達上限。");
+                // The original solo secret-realm grant used raw XP. Party shares use the hero's study bonus.
+                lines.Add(state.GrantRealmStudy(run.realm.line, studyShare, id, applyStudyMultiplier: members.Length > 1));
             }
             if (upgraded)
-                lines.Add($"幸運加成：裝備升階判定成功（領隊幸運 {luck}，約 {upgradeChance:P0}）。");
+                lines.Add($"幸運加成：裝備升階判定成功（隊伍平均幸運 {luck:0.#}，約 {upgradeChance:P0}）。");
             if (rewardFactor != 1f)
-                lines.Add($"幸運加成：獎勵 ×{rewardFactor:0.00}（領隊幸運 {luck}）。");
+                lines.Add($"幸運加成：獎勵 ×{rewardFactor:0.00}（隊伍平均幸運 {luck:0.#}）。");
             state.Story.realmsCleared++;
             return lines;
         }

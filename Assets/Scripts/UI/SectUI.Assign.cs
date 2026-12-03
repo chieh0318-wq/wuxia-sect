@@ -38,7 +38,7 @@ namespace Wuxia
                     keepLinesWhole: actionId == "campaign" && previewLines.Length > 1);
                 var ids = AssignmentMembers(state, townTravel);
                 float width = PickerWidth();
-                AssignmentOutcomeTable(state, actionId, lead, outcomes?.Invoke(lead));
+                AssignmentOutcomeTable(state, actionId, lead, outcomes?.Invoke(lead), picked);
                 PickerHeader(CreationRow("門人欄目", 42), width, sort, Draw, false, combatPower: powerSort);
                 var rows = ids.Select(id =>
                 {

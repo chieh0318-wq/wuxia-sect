@@ -26,6 +26,8 @@ namespace Wuxia
                 Debug.Log("REALMTIER PASS");
                 RealmLuck(data);
                 Debug.Log("REALMLUCK PASS");
+                RealmParty(data);
+                Debug.Log("REALMPARTY PASS");
             }
             finally
             {
@@ -200,6 +202,147 @@ namespace Wuxia
                     Check(repeat[0].Contains("已現世，改得精品") && state.Story.armoury.Last().grade == "精品",
                         "luck upgrade cannot duplicate a relic");
                 }
+            }
+        }
+
+        private static void RealmParty(GameData data)
+        {
+            const string hero = GameState.HeroId;
+            var tomb = SecretRealms.All.Single(realm => realm.id == "sword_tomb");
+            int luckIndex = AttributeSystem.Index("luk");
+            var party = new[] { "realm_party_leader", hero, "realm_party_companion" };
+            GameState Fixture(RealmData realm, int leaderLuck, int heroLuck, int companionLuck)
+            {
+                var state = new GameState(data);
+                state.Protagonist.gear = Array.Empty<GearItem>();
+                state.Protagonist.attributeBonuses = new int[AttributeSystem.Count];
+                state.Protagonist.attributeBonuses[luckIndex] = heroLuck - AssignmentSystem.Attribute(state, hero, "luk");
+                state.Protagonist.study = new[] { new StoryValue { id = realm.line, value = 50 } };
+                var heroLine = state.RewardLine(realm.line, hero);
+                heroLine.rank = "B";
+                heroLine.cap = "A";
+                heroLine.progress = heroLine.capProgress = 0;
+                foreach (var (id, name, luck) in new[] { (party[0], "羅小滿", leaderLuck), (party[2], "杜衡", companionLuck) })
+                {
+                    var member = new DiscipleData { id = id, name = name, attributeBonuses = new int[AttributeSystem.Count],
+                        lines = new[] { new SkillLine { id = realm.line, rank = "B", cap = "A" } } };
+                    member.attributeBonuses[luckIndex] = luck - AttributeSystem.Base;
+                    state.Disciples.Add(member);
+                }
+                return state;
+            }
+
+            var state = Fixture(tomb, 10, 10, 10);
+            int silver = state.Silver, fame = state.Reputation;
+            var run = new RealmRun { realm = tomb, score = 3 };
+            var result = SecretRealms.Claim(state, run, party[0], gearRoll: .5f, party: party);
+            foreach (string id in party)
+            {
+                var line = state.RewardLine(tomb.line, id);
+                float expected = GameState.ProgressFor(line, id == hero ? state.StudyMultiplier(line.id) : 1f);
+                Check(line.capProgress == 40 && Mathf.Approximately(line.progress, expected), $"equal XP share for {id}");
+                Check(result.Any(text => text.StartsWith(state.SparName(id) + "・") && text.Contains("上限經驗 +40")) &&
+                    result.Any(text => text.StartsWith(state.SparName(id) + "・") && text.Contains("修習進度 +")),
+                    $"named XP shares for {id}");
+            }
+            Check(state.Silver == silver + 60 && state.Reputation == fame + state.ReputationEffect(8) &&
+                state.Equipped(tomb.gearSlot, state.Disciples.Single(member => member.id == party[0]))?.grade == "精品" &&
+                state.Equipped(tomb.gearSlot, state.Disciples.Single(member => member.id == party[2])) == null && state.Equipped(tomb.gearSlot) == null &&
+                result.All(text => !text.Contains("幸運加成")), "neutral luck, sect totals and leader gear");
+
+            float mean = 40f / 3f;
+            float factor = Mathf.Pow(1.04f, mean - 10);
+            float chance = Mathf.Clamp(factor - 1, 0, .50f);
+            foreach (bool upgraded in new[] { false, true })
+            {
+                var mixed = Fixture(tomb, 10, 10, 20);
+                silver = mixed.Silver;
+                var picks = party.Concat(new[] { party[2], "unknown", null }).ToArray();
+                Check(Mathf.Approximately(mixed.RealmPartyLuck(picks, party[0]), mean) &&
+                    mixed.RealmPartyLuck(new[] { "unknown" }, party[0]) == 10, "unique readable members and fallback");
+                result = SecretRealms.Claim(mixed, run, party[0], gearRoll: .5f,
+                    upgradeRoll: chance + (upgraded ? -.0001f : .0001f), party: picks);
+                Check(mixed.Equipped(tomb.gearSlot, mixed.Disciples.Single(member => member.id == party[0]))?.grade == (upgraded ? "神兵" : "精品") &&
+                    mixed.Silver == silver + Mathf.RoundToInt(60 * factor) &&
+                    result.Any(text => text.Contains("隊伍平均幸運")) &&
+                    result.Any(text => text.Contains("裝備升階判定成功")) == upgraded, "fractional luck and upgrade boundary");
+                Check(party.Select(id => mixed.RewardLine(tomb.line, id).capProgress).SequenceEqual(new[] { 47f, 45f, 45f }),
+                    "integer XP remainder goes to the leader");
+                if (upgraded)
+                    Check(SecretRealms.Claim(mixed, run, party[0], gearRoll: 0, party: party)[0]
+                        .Contains("已現世，改得精品"), "party cannot duplicate a relic");
+            }
+
+            foreach (int tier in new[] { 0, 1 })
+            {
+                var realm = SecretRealms.All.First(entry => entry.tier == tier);
+                var lucky = Fixture(realm, 20, 20, 20);
+                SecretRealms.Claim(lucky, new RealmRun { realm = realm, score = 3 }, party[0], gearRoll: 0,
+                    upgradeRoll: 0, party: party);
+                Check(lucky.Equipped(realm.gearSlot, lucky.Disciples.Single(member => member.id == party[0]))?.grade == GameState.GearGrades[tier + 1],
+                    $"party luck respects grade ceiling for tier {tier}");
+            }
+
+            var allLucky = Fixture(tomb, 20, 20, 20);
+            const float rumor = .08f;
+            float discovery = Mathf.Clamp((.22f + rumor) * Mathf.Pow(1.04f, 10), .05f, .9f);
+            allLucky.Story.rumorBonus = rumor;
+            var preview = allLucky.AssignmentOutcomes("explore", party[0], party);
+            Check(Mathf.Approximately(allLucky.PatrolRealmChance(party[0], rumor, party), discovery) &&
+                Mathf.Approximately(preview.Single(entry => entry.Label == "秘境入口").Chance, discovery) &&
+                discovery > state.PatrolRealmChance(party[0], rumor, party), "party discovery and preview");
+
+            var roadState = Fixture(tomb, 10, 10, 20);
+            roadState.Protagonist.major = tomb.line;
+            var ownLine = new SkillLine { id = "neigong", rank = "A", cap = "A+" };
+            roadState.Disciples.Single(member => member.id == party[2]).lines = new[] { roadState.RewardLine(tomb.line, party[2]), ownLine };
+            var effects = new[]
+            {
+                new GameEffect { key = "progress", @ref = "martial", value = 3 },
+                new GameEffect { key = "cap", @ref = tomb.line, value = 1 },
+                new GameEffect { key = "qi", value = 2 },
+                new GameEffect { key = "injury", value = 1 },
+                new GameEffect { key = "art", @ref = "wuming_gujian" },
+                new GameEffect { key = "silver", value = 15 },
+                new GameEffect { key = "gear", @ref = "護腕", value = 1 }
+            };
+            int qi = AssignmentSystem.Attribute(roadState, party[0], "qi");
+            silver = roadState.Silver;
+            int gear = roadState.Story.armoury?.Length ?? 0;
+            result = roadState.ResolveRoad(new RoadChoice { successEffects = effects }, true, party[0], party);
+            foreach (string id in party)
+            {
+                var line = roadState.RewardLine("martial", id);
+                float expected = GameState.ProgressFor(line, id == hero ? roadState.StudyMultiplier(line.id) : 1);
+                Check(Mathf.Approximately(line.progress, expected) &&
+                    result.Any(text => text.StartsWith(roadState.SparName(id) + "・") && text.Contains("修習進度 +")),
+                    $"road trains each member's own line and reports their share for {id}");
+            }
+            Check(roadState.RewardLine(tomb.line, party[2]).progress == 0 && ownLine.progress > 0 &&
+                roadState.RewardLine(tomb.line, party[0]).cap == "A+" && roadState.RewardLine(tomb.line, hero).cap == "A" &&
+                AssignmentSystem.Attribute(roadState, party[0], "qi") == qi + 2 &&
+                roadState.Disciples.Single(member => member.id == party[0]).injury == 1 && roadState.Disciples.Single(member => member.id == party[2]).injury == 0 && roadState.Protagonist.injury == 0 &&
+                roadState.Silver == silver + 15 && roadState.Story.armoury.Length == gear + 1 &&
+                LegacySystem.GetInventory(roadState.Story, GameState.StoredManualPrefix + "wuming_gujian") == 1,
+                "road direct cap, attribute, injury, manual, silver and gear retain ownership");
+
+            var treasureState = Fixture(tomb, 10, 10, 10);
+            treasureState.ClaimTreasure(new TreasureSite { id = "party_audit", rewards = new[] { effects[0] } }, party[0], party);
+            Check(party.All(id => treasureState.RewardLine("martial", id).progress > 0), "treasure shares XP");
+
+            string path = Path.Combine(Application.temporaryCachePath, $"wuxia-realmparty-{Guid.NewGuid():N}.json");
+            try
+            {
+                File.WriteAllText(path, "{\"version\":1,\"year\":1,\"month\":1,\"silver\":300," +
+                    "\"buildings\":[],\"disciples\":[],\"protagonist\":{\"name\":\"舊存檔掌門\"}}");
+                var loaded = GameState.LoadSave(data, path);
+                Check(loaded != null && loaded.Protagonist.name == "舊存檔掌門" && loaded.Silver == 300 &&
+                    Mathf.Approximately(loaded.RealmChance, loaded.PatrolRealmChance(hero, loaded.Story.rumorBonus)),
+                    "old save loads with hero fallback");
+            }
+            finally
+            {
+                File.Delete(path);
             }
         }
 

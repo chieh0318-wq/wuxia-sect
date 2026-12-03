@@ -334,9 +334,9 @@ namespace Wuxia
         }
 
         private void AssignmentOutcomeTable(GameState state, string action, string member,
-            (string Label, float Chance, string Success, string Failure)[] outcomes)
+            (string Label, float Chance, string Success, string Failure)[] outcomes, IReadOnlyList<string> party)
         {
-            outcomes ??= state.AssignmentOutcomes(action, member);
+            outcomes ??= state.AssignmentOutcomes(action, member, party);
             if (outcomes.Length == 0) return;
             float w = PickerWidth();
             string note = action switch

@@ -137,7 +137,7 @@ namespace Wuxia
         internal static float Scale(int value, float rate) => Mathf.Max(.25f, 1 + rate * (value - Base));
 
         /// <summary>幸運: relative qi-yu factor, ×1.04 per point above (÷ below) the base.</summary>
-        internal static float FortuneFactor(int luck) => Mathf.Pow(FortuneGrowth, luck - Base);
+        internal static float FortuneFactor(float luck) => Mathf.Pow(FortuneGrowth, luck - Base);
 
         /// <summary>Training speed from 悟性 (the only attribute that speeds up training).</summary>
         internal static float StudyFactor(int wit) => Mathf.Max(.5f, 1 + StudyPerPoint * (wit - Base));

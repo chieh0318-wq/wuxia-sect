@@ -531,7 +531,10 @@ namespace Wuxia
         }
 
         /// <summary>Chance that 山道巡訪 stumbles on a secret realm (幸運 / 身法 and gathered rumours help).</summary>
-        internal float RealmChance => Mathf.Clamp((.22f + Story.rumorBonus) * AdventureFactor, .05f, .9f);
+        internal float RealmChance => RealmChanceFor(null, Story.rumorBonus);
+
+        internal float RealmChanceFor(IEnumerable<string> party, float rumor, string worker = HeroId) =>
+            Mathf.Clamp((.22f + rumor) * AdventureFactorFor(party, worker), .05f, .9f);
 
         internal float ConsumeRumors()
         {

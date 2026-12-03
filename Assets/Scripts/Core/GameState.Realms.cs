@@ -194,9 +194,9 @@ namespace Wuxia
         }
 
         /// <summary>Marks the site taken and grants its rewards; returns the reward lines.</summary>
-        internal List<string> ClaimTreasure(TreasureSite site, string worker = HeroId)
+        internal List<string> ClaimTreasure(TreasureSite site, string worker = HeroId, IEnumerable<string> party = null)
         {
-            var lines = GrantRealmRewards(site.rewards, worker);
+            var lines = GrantRealmRewards(site.rewards, worker, party);
             SetValue(ref Story.flags, TreasureFlag(site.id), 1, false);
             Story.realmsCleared++;
             return lines;
@@ -233,16 +233,26 @@ namespace Wuxia
         }
 
         /// <summary>Applies a road outcome (cost already paid) and returns the reward lines.</summary>
-        internal List<string> ResolveRoad(RoadChoice choice, bool success, string worker = HeroId) =>
-            GrantRealmRewards(success ? choice.successEffects : choice.failureEffects, worker);
+        internal List<string> ResolveRoad(RoadChoice choice, bool success, string worker = HeroId,
+            IEnumerable<string> party = null) =>
+            GrantRealmRewards(success ? choice.successEffects : choice.failureEffects, worker, party);
 
         /// <summary>Applies reward effects one by one and returns one readable line per effect.</summary>
-        internal List<string> GrantRealmRewards(IEnumerable<GameEffect> effects, string worker = HeroId)
+        internal List<string> GrantRealmRewards(IEnumerable<GameEffect> effects, string worker = HeroId,
+            IEnumerable<string> party = null)
         {
             var lines = new List<string>();
+            var members = RealmPartyMembers(party, worker);
             foreach (var effect in effects ?? Array.Empty<GameEffect>())
             {
                 if (effect == null) continue;
+                if (effect.key == "progress")
+                {
+                    float share = effect.value / members.Length;
+                    foreach (string id in members)
+                        lines.Add(GrantRealmStudy(effect.@ref, share, id));
+                    continue;
+                }
                 string text = effect.key switch
                 {
                     "art" => StoreRealmManual(effect.@ref),
@@ -258,6 +268,27 @@ namespace Wuxia
                 if (!string.IsNullOrEmpty(text)) lines.Add(text);
             }
             return lines;
+        }
+
+        internal string[] RealmPartyMembers(IEnumerable<string> party, string worker)
+        {
+            var members = party?.Where(id => !string.IsNullOrEmpty(id) &&
+                (id == HeroId || Disciples.Exists(member => member?.id == id))).Distinct().ToArray();
+            return members is { Length: > 0 } ? members : new[] { worker };
+        }
+
+        internal float RealmPartyLuck(IEnumerable<string> party, string worker) =>
+            (float)RealmPartyMembers(party, worker).Average(id => AssignmentSystem.Attribute(this, id, "luk"));
+
+        internal string GrantRealmStudy(string lineId, float share, string worker, bool applyStudyMultiplier = true)
+        {
+            var line = RewardLine(string.IsNullOrEmpty(lineId) ? "martial" : lineId, worker);
+            float experience = share * (worker == HeroId && line != null && applyStudyMultiplier ? StudyMultiplier(line.id) : 1f);
+            string oldRank = line?.rank;
+            float gained = TrainLine(line, experience);
+            string category = EffectText.LineName(line?.id ?? lineId);
+            string rank = line?.rank != oldRank ? $"（進階至 {line.rank}）" : "";
+            return $"{SparName(worker)}・{category}修習進度 +{gained:0.##}{rank}。";
         }
 
         private string CapLine(GameEffect effect, string worker)

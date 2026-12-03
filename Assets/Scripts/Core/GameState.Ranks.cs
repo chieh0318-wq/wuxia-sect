@@ -167,10 +167,11 @@ namespace Wuxia
         internal static int ProgressMax => MartialProgressMax;
         internal static int ProgressMaxFor(SkillLine line) => BalanceV1126c.ProgressMaxFor(RankSystem.Index(line?.rank));
 
-        internal static void TrainLine(SkillLine line, float experience)
+        internal static float TrainLine(SkillLine line, float experience)
         {
             if (line == null || RankSystem.Index(line.rank) >= RankSystem.Index(line.cap))
-                return;
+                return 0;
+            float gained = 0;
             // Each tier needs ProgressMaxFor(tier) points; higher tiers require substantially more XP.
             float left = experience;
             while (left > 0 && RankSystem.Index(line.rank) < RankSystem.Index(line.cap))
@@ -180,13 +181,20 @@ namespace Wuxia
                 int tierMax = ProgressMaxFor(line);
                 float need = tierMax - line.progress;
                 float gain = left * perUnit;
-                if (gain < need) { line.progress += gain; break; }
+                if (gain < need)
+                {
+                    line.progress += gain;
+                    gained += gain;
+                    break;
+                }
+                gained += need;
                 left -= need / perUnit;
                 line.progress = 0;
                 RankSystem.Shift(line, 1, false);
             }
             if (RankSystem.Index(line.rank) >= RankSystem.Index(line.cap))
                 line.progress = Mathf.Min(line.progress, ProgressMaxFor(line) - 1);
+            return gained;
         }
 
         internal string TryBreakthrough(string id, float bonus, float fortune = 1, string worker = HeroId)

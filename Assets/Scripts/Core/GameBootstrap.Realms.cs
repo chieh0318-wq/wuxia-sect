@@ -145,7 +145,7 @@ namespace Wuxia
             float fortune = state.PatrolFortune(ExpeditionLeader);
             float rumor = state.ConsumeRumors();
             string breakthrough = state.TryBreakthrough(GameState.PatrolBreakthrough, state.Story.insightChance + rumor, fortune, ExpeditionLeader);
-            bool realm = UnityEngine.Random.value < state.PatrolRealmChance(ExpeditionLeader, rumor);
+            bool realm = UnityEngine.Random.value < state.PatrolRealmChance(ExpeditionLeader, rumor, expeditionParty);
             state.Apply(action.effect);
             var road = RealmContent.PickRoadEvent();
             if (road == null)
@@ -206,7 +206,7 @@ namespace Wuxia
             {
                 AudioManager.Play(success ? "complete" : "page");
                 var effects = success ? choice.successEffects : choice.failureEffects;
-                var gains = state.ResolveRoad(choice, success, ExpeditionLeader);
+                var gains = state.ResolveRoad(choice, success, ExpeditionLeader, expeditionParty);
                 string story = Fill(success ? choice.success : choice.failure);
                 ui.Scene.Say(new[] { Narration(story) }, () =>
                 {
@@ -339,7 +339,7 @@ namespace Wuxia
         {
             var run = realmRun;
             if (run == null) return;
-            var rewards = SecretRealms.Claim(state, run, ExpeditionLeader);
+            var rewards = SecretRealms.Claim(state, run, ExpeditionLeader, party: expeditionParty);
             realmRun = null;
             AudioManager.Play("coin");
             var rows = rewards.Select(text => (text.StartsWith("秘寶", StringComparison.Ordinal) ? UiKit.SlotIcon(run.realm.gearSlot)
@@ -485,7 +485,7 @@ namespace Wuxia
             var run = treasureRun;
             if (run == null) return;
             treasureRun = null;
-            var rewards = state.ClaimTreasure(run.site, ExpeditionLeader);
+            var rewards = state.ClaimTreasure(run.site, ExpeditionLeader, expeditionParty);
             AudioManager.Play("coin");
             var log = new List<string>(run.log) { $"{run.site.name}的秘寶已歸{state.SectLabel}所有，地圖上的標記將改為「已取」。" };
             if (state.TryRareInsight(ExpeditionLeader, run.site.name, "realm") is { Length: > 0 } insight) log.Add(insight);

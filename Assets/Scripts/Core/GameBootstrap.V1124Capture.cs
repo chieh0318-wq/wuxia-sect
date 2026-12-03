@@ -79,7 +79,7 @@ namespace Wuxia
                 CaptureClick("結果確定");
                 EnterSecretRealm("循著江湖傳聞");
                 realmRun.realm = SecretRealms.All.First(realm => realm.id == "sword_tomb");
-                ui.Scene.Begin(realmRun.realm.name, "江湖秘境", realmRun.realm.scene, HeroFigure());
+                ui.Scene.Begin(realmRun.realm.name, realmRun.realm.Heading, realmRun.realm.scene, HeroFigure());
                 realmRun.stage = 2;
                 ShowRealmStage();
                 if (!ui.Canvas.GetComponentsInChildren<Button>().Any(button => button.name.StartsWith("場景選項:拔劍一戰", StringComparison.Ordinal)))

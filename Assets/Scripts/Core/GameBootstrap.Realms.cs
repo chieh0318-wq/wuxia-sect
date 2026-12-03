@@ -246,7 +246,7 @@ namespace Wuxia
 
         private void EnterSecretRealm(string source)
         {
-            var realm = SecretRealms.Pick();
+            var realm = SecretRealms.Pick(state);
             if (expeditionParty == null && !capturing)
             {
                 ui.ChooseAssignment(state, "秘境探尋", "secret_realm", 3, party =>
@@ -268,7 +268,7 @@ namespace Wuxia
             ui.CloseModal(force: true);
             realmRun = new RealmRun { realm = realm };
             realmRun.log.Clear();
-            ui.Scene.Begin(realmRun.realm.name, "江湖秘境", realmRun.realm.scene, ExpeditionFigure(), null);
+            ui.Scene.Begin(realmRun.realm.name, realmRun.realm.Heading, realmRun.realm.scene, ExpeditionFigure(), null);
             AudioManager.Play("page");
             ui.Scene.Say(new[] { Narration(Fill($"{source}，你來到{realmRun.realm.name}。{realmRun.realm.intro}\n{RealmRanks(realm.boss)}")) }, () => ShowRealmStage());
         }
@@ -284,7 +284,7 @@ namespace Wuxia
             var cards = stage.choices.Select(choice => new SceneChoice
             {
                 label = Fill(choice.label), desc = Fill(choice.text), icon = UiKit.AttrIcon(AttributeSystem.Index(choice.attr)),
-                tags = AttrTag(state, choice.attr, SecretRealms.Chance(state, choice, run.stage, ExpeditionLeader)),
+                tags = AttrTag(state, choice.attr, SecretRealms.Chance(state, choice, run.stage, ExpeditionLeader, run.realm.tier)),
                 impact = $"成功　闖關成績 +1／失手　{state.SparName(ExpeditionLeader)}傷勢 +1",
                 run = () => ResolveRealm(choice)
             }).ToList();

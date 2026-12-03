@@ -21,6 +21,8 @@ namespace Wuxia
     internal sealed class RealmData
     {
         public string id, name, intro, gearSlot, line, mythicName;
+        public int tier;
+        public string Heading => (tier == 0 ? "低階" : tier == 1 ? "中階" : "高階") + "江湖秘境";
         public RealmStage[] stages;
         /// <summary>v1124 C15: realms.json scene id (background) and the floor whose guardian can be fought for real.</summary>
         public string scene;
@@ -50,7 +52,7 @@ namespace Wuxia
         {
             new()
             {
-                id = "sword_tomb", mythicName = "太阿古劍", name = "《前朝藏劍古塚》", gearSlot = "武器", line = "sword", scene = "realm_sword_tomb", bossStage = 2,
+                id = "sword_tomb", mythicName = "太阿古劍", tier = 2, name = "《前朝藏劍古塚》", gearSlot = "武器", line = "sword", scene = "realm_sword_tomb", bossStage = 2,
                 boss = new RealmBattle { lead = "披甲劍俑", rank = "A", escortRank = "B", line = "sword", portrait = "npc_am01", standee = "Realms/guardian_sword_figure", count = 3, difficulty = 1.15f, boss = true, minions = new[] { "石俑", "石俑" } },
                 intro = "崤函古道旁的荒塚，傳說埋著前朝劍聖的佩劍。塚口的石碑上刻著八個字：「劍在人在，劍亡人亡」。",
                 stages = new[]
@@ -77,7 +79,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "jade_cave", mythicName = "鳳凰銜珠佩", name = "《太白寒玉洞窟》", gearSlot = "飾品", line = "neigong", scene = "realm_ice_cave", bossStage = 1,
+                id = "jade_cave", mythicName = "鳳凰銜珠佩", tier = 2, name = "《太白寒玉洞窟》", gearSlot = "飾品", line = "neigong", scene = "realm_ice_cave", bossStage = 1,
                 boss = new RealmBattle { lead = "雪白冰蟒", rank = "A+", line = "neigong", portrait = "beast_ice_python", standee = "Realms/beast_ice_python", count = 1, difficulty = 1.1f, boss = true },
                 intro = "太白山積雪終年不化，獵戶說山腹裡有一座冰洞，洞中寒玉能讓習武之人內力倍增，可進去的人多半沒再出來。",
                 stages = new[]
@@ -104,7 +106,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "black_wind", mythicName = "金絲寶甲", name = "《黑風嶺密庫》", gearSlot = "衣袍", line = "fist", scene = "realm_bandit_vault", bossStage = 2,
+                id = "black_wind", mythicName = "金絲寶甲", tier = 2, name = "《黑風嶺密庫》", gearSlot = "衣袍", line = "fist", scene = "realm_bandit_vault", bossStage = 2,
                 boss = new RealmBattle { lead = "黑風老寨主", rank = "B", escortRank = "D", line = "blade", portrait = "npc_am03", count = 3, difficulty = 1.1f, boss = true, minions = new[] { "黑風殘匪", "黑風殘匪" } },
                 intro = "黑風嶺的山賊被官軍剿滅之後，他們十年劫掠來的財寶卻始終沒找著。有人說，密庫就在嶺後的斷崖底下。",
                 stages = new[]
@@ -131,7 +133,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "immortal_go", mythicName = "天蠶星冠", name = "《仙人弈棋殘局》", gearSlot = "冠帽", line = "qinggong", scene = "realm_immortal_go", bossStage = 1,
+                id = "immortal_go", mythicName = "天蠶星冠", tier = 2, name = "《仙人弈棋殘局》", gearSlot = "冠帽", line = "qinggong", scene = "realm_immortal_go", bossStage = 1,
                 boss = new RealmBattle { lead = "終南白猿", rank = "B", line = "fist", portrait = "beast_white_ape", standee = "Realms/beast_white_ape", count = 1, difficulty = 1.0f },
                 intro = "終南山深處有一塊石坪，坪上刻著一局殘棋。樵夫說每逢月圓，便有兩位白衣老者在此對弈，破局者可得仙緣。",
                 stages = new[]
@@ -158,7 +160,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "salt_camp", mythicName = "瀚海沉鐵鞲", name = "《鹽澤折戟營》", gearSlot = "護腕", line = "blade", scene = "realm_desert_grotto", bossStage = 2,
+                id = "salt_camp", mythicName = "瀚海沉鐵鞲", tier = 2, name = "《鹽澤折戟營》", gearSlot = "護腕", line = "blade", scene = "realm_desert_grotto", bossStage = 2,
                 boss = new RealmBattle { lead = "折戟營守將", rank = "A", line = "blade", portrait = "npc_am03", count = 1, difficulty = 1.1f, boss = true },
                 intro = "河西鹽澤中有座廢營，風沙掩門。傳聞營將的護腕還埋在旗桿底下。",
                 stages = new[]
@@ -185,7 +187,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "xiang_rain", mythicName = "瀟湘踏煙履", name = "《瀟湘煙雨樓》", gearSlot = "履靴", line = "hidden", scene = "realm_garden_villa", bossStage = 2,
+                id = "xiang_rain", mythicName = "瀟湘踏煙履", tier = 2, name = "《瀟湘煙雨樓》", gearSlot = "履靴", line = "hidden", scene = "realm_garden_villa", bossStage = 2,
                 boss = new RealmBattle { lead = "聽雨樓守", rank = "B", line = "hidden", portrait = "npc_am01", count = 1, difficulty = 1.05f, boss = true },
                 intro = "洞庭以南有座水上樓閣，雨聲晝夜不歇，樓梯間藏著成排暗器。",
                 stages = new[]
@@ -212,7 +214,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "longmen_tune", mythicName = "龍門水調珮", name = "《龍門水調窟》", gearSlot = "飾品", line = "music", scene = "realm_dragon_cave", bossStage = 1,
+                id = "longmen_tune", mythicName = "龍門水調珮", tier = 2, name = "《龍門水調窟》", gearSlot = "飾品", line = "music", scene = "realm_dragon_cave", bossStage = 1,
                 boss = new RealmBattle { lead = "石窟琴客", rank = "A", line = "music", portrait = "npc_am02", count = 1, difficulty = 1.1f, boss = true },
                 intro = "伊闕石壁後有一處水窟，風過石孔便有琴聲，昔年曾有人循聲入窟習曲。",
                 stages = new[]
@@ -239,7 +241,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "qinjin_ferry", mythicName = "沁津斷索槊", name = "《沁津斷索渡》", gearSlot = "武器", line = "polearm", scene = "realm_battlefield", bossStage = 2,
+                id = "qinjin_ferry", mythicName = "沁津斷索槊", tier = 2, name = "《沁津斷索渡》", gearSlot = "武器", line = "polearm", scene = "realm_battlefield", bossStage = 2,
                 boss = new RealmBattle { lead = "斷索渡把頭", rank = "B", line = "polearm", portrait = "npc_am03", count = 1, difficulty = 1.05f, boss = true },
                 intro = "沁水古津只餘幾根渡樁，舊索已斷。舟子說，昔日護渡人的長槊沉在渡口之下。",
                 stages = new[]
@@ -263,10 +265,392 @@ namespace Wuxia
                             C("問舊渡規矩", "cha", "說明來意，請教祭槊的舊俗", "你守禮相詢，把頭親指沉槊處。", "你說得唐突，被把頭一桿掃下水。")
                         } }
                 }
+            },
+            new()
+            {
+                id = "reed_ferry", name = "《蘆汀野渡》", tier = 0, gearSlot = "武器", line = "sword",
+                scene = "realm_mountain_road", bossStage = 2,
+                boss = new RealmBattle { lead = "攔渡劍客", rank = "D", line = "sword", portrait = "npc_am01", count = 1, difficulty = .80f, boss = true },
+                intro = "你沿著蘆岸走到一座野渡，舟底藏著前任渡工留下的鐵劍。",
+                stages = new[]
+                {
+                    new RealmStage
+                    {
+                        text = "浮橋只剩半截，橋下水勢正急。",
+                        choices = new[]
+                        {
+                            C("踏浮木", "agi", "踩著露出水面的浮木過河", "你借木頭一沉一浮，跳上岸。", "你一腳踩空，濕著衣裳爬上岸。"),
+                            C("拉舟靠岸", "str", "把纜繩繞在渡樁上", "你拉來小舟，平穩渡河。", "你拉斷朽繩，只得涉水過河。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "你在船棚裡看見一塊刻著水位的木牌。",
+                        choices = new[]
+                        {
+                            C("辨水痕", "wit", "對照木牌和岸邊泥線", "你找出藏在乾處的船鑰。", "你找錯了樁，掏出一手淤泥。"),
+                            C("探棚底", "con", "屏息蹚過船棚底下", "你在水中摸到木箱的提環。", "你碰上水下的斷釘，縮回了手。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "一名劍客守在舊舟旁，提議以一招定輸贏。",
+                        choices = new[]
+                        {
+                            C("架劍", "str", "接住對方劈來的一劍", "你架開劍鋒，劍客讓你登舟。", "你手腕一麻，劍險些脫手。"),
+                            C("請教渡規", "cha", "先問前任渡工如何待客", "你聽完渡工的故事，劍客開了箱。", "你問得太急，劍客拂袖擋路。")
+                        }
+                    }
+                }
+            },
+            new()
+            {
+                id = "clay_kiln", name = "《黃土陶窯》", tier = 0, gearSlot = "護腕", line = "fist",
+                scene = "realm_village_edge", bossStage = 2,
+                boss = new RealmBattle { lead = "守窯拳師", rank = "D", line = "fist", portrait = "npc_am01", count = 1, difficulty = .80f, boss = true },
+                intro = "你聞著柴煙找到一口舊陶窯。有人見過窯工把一對護腕藏進陶甕。",
+                stages = new[]
+                {
+                    new RealmStage
+                    {
+                        text = "窯門前堆著濕重的泥坯。",
+                        choices = new[]
+                        {
+                            C("搬開泥坯", "str", "搬出一條可走的窄道", "你將泥坯挪到棚下，順利進門。", "你失手摔碎泥坯，碎片劃傷手背。"),
+                            C("繞進側窗", "agi", "踏矮牆翻入側窗", "你踩著窗沿落進窯房。", "你踩碎瓦片，落地時扭了腳。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "裡頭的陶甕看來一模一樣，只是敲起來聲音不同。",
+                        choices = new[]
+                        {
+                            C("敲甕聽音", "wit", "循著沉響尋找夾層", "你敲到了有夾層的一隻甕。", "你敲錯了甕，灰土嗆得你直咳。"),
+                            C("耐熱探窯", "con", "趁窯火將息探一探窯尾", "你找到甕底暗記。", "你被熱氣逼退，手背燙紅。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "守窯拳師拿起長凳，叫你試試能否守住下盤。",
+                        choices = new[]
+                        {
+                            C("穩住馬步", "con", "沉肩接下推撞", "你腳跟站穩，拳師點頭。", "你被推得後退，腰撞上窯沿。"),
+                            C("借力推手", "qi", "順著來勁卸開長凳", "你化開力道，拳師把甕推給你。", "你卸勁慢了，讓長凳撞中肩頭。")
+                        }
+                    }
+                }
+            },
+            new()
+            {
+                id = "fox_shrine", name = "《孤燈土地祠》", tier = 0, gearSlot = "飾品", line = "neigong",
+                scene = "realm_ancient_stele", bossStage = 2,
+                boss = new RealmBattle { lead = "看祠行腳僧", rank = "C", line = "neigong", portrait = "npc_am01", count = 1, difficulty = .80f, boss = true },
+                intro = "你在山腳看見一座土地祠，雨夜裡只有祠前那盞燈還亮著。",
+                stages = new[]
+                {
+                    new RealmStage
+                    {
+                        text = "祠前溝水漫過石階，燈火照不到落腳處。",
+                        choices = new[]
+                        {
+                            C("摸石過溝", "con", "踩穩溝底再換腳", "你扶著石階走到祠門。", "你踩著青苔滑了一跤。"),
+                            C("抄過矮牆", "agi", "從牆頭跳到乾地", "你落在簷下，避過積水。", "你碰鬆牆磚，手肘撞得發麻。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "供桌後有道風吹出來，燈焰往門外倒。",
+                        choices = new[]
+                        {
+                            C("尋風口", "wit", "順著燈焰找活動磚", "你推開暗格，望見一枚舊墜。", "你按錯磚，灰塵落進眼裡。"),
+                            C("運氣護燈", "qi", "以掌風護住燈焰照牆", "你照出石縫旁的指印。", "你催勁太急，反把燈吹熄。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "行腳僧攔在供桌前，請你接他一掌。",
+                        choices = new[]
+                        {
+                            C("以氣接掌", "qi", "吐氣時沉腕卸力", "你順勢接住來掌，僧人合十。", "你氣息亂了，掌心疼得握不住。"),
+                            C("報明來意", "cha", "說明你為何沿雨路而來", "你說得坦白，僧人取出舊墜。", "你說得含糊，僧人閉門送客。")
+                        }
+                    }
+                }
+            },
+            new()
+            {
+                id = "bamboo_wharf", name = "《竹港漁磯》", tier = 0, gearSlot = "履靴", line = "qinggong",
+                scene = "realm_cloud_tea", bossStage = 2,
+                boss = new RealmBattle { lead = "竹筏漁師", rank = "D", line = "qinggong", portrait = "npc_am01", count = 1, difficulty = .80f, boss = true },
+                intro = "你沿著竹籬走到漁磯，聽說這裡曾有人穿著一雙輕靴走遍溪灘。",
+                stages = new[]
+                {
+                    new RealmStage
+                    {
+                        text = "幾排竹筏隨浪分開又撞在一起。",
+                        choices = new[]
+                        {
+                            C("踏筏借力", "agi", "趁兩筏靠近時越過", "你踩準竹節，一步躍上漁棚。", "你落在兩筏中間，膝頭擦破了。"),
+                            C("撐篙靠岸", "str", "頂住水勢將竹筏推向岸邊", "你穩住竹筏，走上石磯。", "你一篙插進軟泥，整個人栽了出去。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "曬網上掛著木籌，漁人拿它們記潮。",
+                        choices = new[]
+                        {
+                            C("按籌算潮", "wit", "對照各籌上的水線", "你算準退水，找到晾靴的石架。", "你算早了一刻，褲腿讓浪打透。"),
+                            C("沿架翻過", "agi", "攀著曬網的橫竿走", "你蕩過網架，跳上乾石。", "你踩鬆麻結，摔進網裡。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "漁師踩在筏尾，請你追上他的竹篙。",
+                        choices = new[]
+                        {
+                            C("輕踏筏頭", "agi", "等筏尾浮起才發力", "你搶先碰到篙頭，漁師笑著收篙。", "你踩沉筏頭，腳跟碰上石角。"),
+                            C("聽浪候步", "wit", "算準筏子回擺的一刻", "你看準回擺，順勢追上漁師。", "你誤了回擺，讓竹篙攔在身前。")
+                        }
+                    }
+                }
+            },
+            new()
+            {
+                id = "mulberry_dike", name = "《桑園舊堤》", tier = 0, gearSlot = "冠帽", line = "blade",
+                scene = "realm_village_edge", bossStage = 2,
+                boss = new RealmBattle { lead = "守堤刀客", rank = "C", line = "blade", portrait = "npc_am01", count = 1, difficulty = .80f, boss = true },
+                intro = "你穿過一片桑園，聽見舊堤上的石屋裡有人磨刀。",
+                stages = new[]
+                {
+                    new RealmStage
+                    {
+                        text = "一株倒桑橫在堤頂，堤坡還在漏水。",
+                        choices = new[]
+                        {
+                            C("拖走倒桑", "str", "攀住粗枝，把樹拖向園裡", "你挪出路，順手把枝條塞進缺口。", "你拖斷枝條，尖木擦過手掌。"),
+                            C("走乾堤脊", "wit", "用杖先探堤土鬆緊", "你沿硬土走過，堤面沒有鬆動。", "你踩進泥坑，費力拔出腳。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "舊石屋的門閂卡死，門底露出半條布帶。",
+                        choices = new[]
+                        {
+                            C("從窗挑閂", "agi", "踩上窗前石墩伸手探閂", "你挑開門閂，走進石屋。", "你扒住窗框時滑了手。"),
+                            C("拆下門楔", "wit", "找出卡死門閂的木楔", "你拔對木楔，門扇慢慢打開。", "你抽錯木楔，門板倒下擦過肩。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "刀客把護堤人留下的冠帽掛上門檻，向你比出起手式。",
+                        choices = new[]
+                        {
+                            C("橫刀守門", "str", "架住掃向門檻的刀", "你接穩一刀，刀客取下冠帽。", "你守得太窄，刀背撞上臂彎。"),
+                            C("問護堤舊事", "cha", "請刀客說說這頂冠帽的來歷", "你聽完舊事，刀客將冠帽託付給你。", "你打斷他的話，刀客又舉起了刀。")
+                        }
+                    }
+                }
+            },
+            new()
+            {
+                id = "iron_plank", name = "《鐵棧風箱谷》", tier = 1, gearSlot = "武器", line = "blade",
+                scene = "realm_old_forge", bossStage = 2,
+                boss = new RealmBattle { lead = "斷爐刀匠", rank = "B", line = "blade", portrait = "npc_am02", count = 1, difficulty = .95f, boss = true },
+                intro = "你順著鐵屑找到一座廢爐，谷風一吹，空風箱又呼呼作響。",
+                stages = new[]
+                {
+                    new RealmStage
+                    {
+                        text = "鑄爐外的鐵棧只剩兩道發燙的橫梁。",
+                        choices = new[]
+                        {
+                            C("踏冷梁", "agi", "趁風轉時踏過背風一側", "你趕在熱風回捲前跳進爐房。", "你讓熱風逼偏，手掌擦過鐵梁。"),
+                            C("扳開風道", "str", "扳動鐵桿，把熱風引出谷外", "你扳正風門，鐵棧漸漸冷下。", "你被反彈的鐵桿打中手腕。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "風箱留下一排刻度，爐後的鐵匣和它連在一起。",
+                        choices = new[]
+                        {
+                            C("對準刻度", "wit", "按風箱舊痕排出開匣次序", "你讓齒輪順轉，鐵匣彈開。", "你錯了一格，齒輪夾痛了手指。"),
+                            C("運勁壓風箱", "qi", "穩住風柄，等匣扣鬆動", "你慢慢卸去氣壓，釋開匣扣。", "你壓得過猛，風柄抽中手肘。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "刀匠拿出一把缺口刀，要你接他最後一式。",
+                        choices = new[]
+                        {
+                            C("以刀迎招", "str", "用刀根接住沉重的劈勢", "你震開來刀，刀匠把爐中兵刃交給你。", "你硬接失勢，退到冷爐旁。"),
+                            C("看灰辨步", "wit", "循地上灰印猜他下一步", "你讓開刀路，逼得刀匠先收式。", "你錯認腳印，讓刀背掃到腰間。")
+                        }
+                    }
+                }
+            },
+            new()
+            {
+                id = "dark_well", name = "《陰山凍井》", tier = 1, gearSlot = "衣袍", line = "neigong",
+                scene = "realm_ice_cave", bossStage = 2,
+                boss = new RealmBattle { lead = "凍井守人", rank = "C", line = "neigong", portrait = "npc_am02", count = 1, difficulty = .95f, boss = true },
+                intro = "你從凍井井沿望下去，見粗繩上掛著霜，一件舊袍擱在井下石室。",
+                stages = new[]
+                {
+                    new RealmStage
+                    {
+                        text = "井繩凍得僵硬，收繩的木輪還能轉。",
+                        choices = new[]
+                        {
+                            C("暖繩下井", "qi", "以真氣暖開握手處的冰霜", "你握住軟下來的井繩，踩上石沿。", "你暖得太急，手滑蹭破了皮。"),
+                            C("踏井磚下探", "agi", "借凸出的井磚逐層下降", "你踩穩最後一塊井磚，踏入石室。", "你踩碎一塊磚，落地震痛腳底。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "井室裡白霧貼地流動，石門上有兩道排氣槽。",
+                        choices = new[]
+                        {
+                            C("引氣出槽", "qi", "借掌風把冷霧送進側槽", "你驅開霧氣，看清門栓。", "你讓冷霧撲了一臉，胸口發緊。"),
+                            C("辨霜開門", "wit", "找出未結霜的活動石條", "你推開石條，讓出一條乾路。", "你碰錯石條，冰屑落進衣領。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "守井人披著薄褐衣，抬掌試你的吐納。",
+                        choices = new[]
+                        {
+                            C("對掌換息", "qi", "吐納換氣後再卸掌力", "你一口氣接到底，守井人移開掌。", "你換氣太早，臂膀讓寒勁震麻。"),
+                            C("紮步耐寒", "con", "守住下盤，等他的勁道用盡", "你撐過冷勁，守井人讓開石架。", "你腿腳一僵，半跪在冰地上。")
+                        }
+                    }
+                }
+            },
+            new()
+            {
+                id = "lantern_reef", name = "《燈影暗礁》", tier = 1, gearSlot = "飾品", line = "hidden",
+                scene = "realm_cliff_carving", bossStage = 2,
+                boss = new RealmBattle { lead = "照礁鏢客", rank = "B", line = "hidden", portrait = "npc_am02", count = 1, difficulty = .95f, boss = true },
+                intro = "你沿海邊石磴去尋一盞舊航燈，潮退時，燈下露出一排暗礁。",
+                stages = new[]
+                {
+                    new RealmStage
+                    {
+                        text = "潮水把幾道石背照得一樣亮，兩側卻深淺不同。",
+                        choices = new[]
+                        {
+                            C("辨浪口", "wit", "看哪一處泡沫回流得慢", "你挑對石背，走到航燈下。", "你誤踩薄石，浪把你推回岸邊。"),
+                            C("踏礁躍過", "agi", "在下一道浪打來前跨過水縫", "你連躍兩步，攀上石磴。", "你讓浪拍偏，前臂刮過礁面。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "燈柱附近繫著銅線，一有人踩近就會發出響聲。",
+                        choices = new[]
+                        {
+                            C("解線卸鈴", "wit", "循銅線找藏在背光處的扣", "你卸下鈴扣，順利探到石龕。", "你碰響銅鈴，飛石擦過肩。"),
+                            C("從背光處繞", "agi", "沿石壁縫隙跨過銅線", "你貼壁過去，銅鈴紋絲不動。", "你袖角勾了線，忙翻身避開飛石。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "鏢客坐在燈後，彈起銅錢借燈光遮住手勢。",
+                        choices = new[]
+                        {
+                            C("聽聲捉鏢", "agi", "等銅錢落地再循聲接鏢", "你接住鏢尾，鏢客推來一隻小盒。", "你錯抓銅錢，鏢尖擦痛掌心。"),
+                            C("移燈破招", "wit", "轉動燈罩，照出對方的手", "你照亮鏢客的指尖，他笑著停手。", "你轉得太晚，燈罩被飛鏢震歪。")
+                        }
+                    }
+                }
+            },
+            new()
+            {
+                id = "stone_mirror", name = "《石鏡試兵坪》", tier = 1, gearSlot = "冠帽", line = "polearm",
+                scene = "realm_sword_mound", bossStage = 2,
+                boss = new RealmBattle { lead = "試兵教頭", rank = "B", line = "polearm", portrait = "npc_am02", count = 1, difficulty = .95f, boss = true },
+                intro = "你來到一處練兵石坪，磨平的石壁照得出你的身影。",
+                stages = new[]
+                {
+                    new RealmStage
+                    {
+                        text = "石坪入口放著一排沉重的拒馬。",
+                        choices = new[]
+                        {
+                            C("移開拒馬", "str", "抬起橫木讓尖樁離地", "你轉開拒馬，清出一條路。", "你被橫木帶倒，肩膀撞在地上。"),
+                            C("穿過樁間", "agi", "側身找最寬的空隙", "你收肩穿過，衣袖也沒碰到樁尖。", "你袖口遭尖樁扯住，蹭傷了肘。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "石壁倒影裡似乎有兩條路，腳下的白線只通向其中一條。",
+                        choices = new[]
+                        {
+                            C("細辨倒影", "wit", "看白線接到哪塊實石", "你據倒影找到真正的兵架。", "你直奔倒影，額角撞疼了。"),
+                            C("以桿探路", "str", "握住試槍逐一敲探前路", "你敲出空響，避過鬆動的石板。", "你將桿卡入石縫，抽回時打中膝頭。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "教頭持槍站在圓圈中央，要你守到他收槍。",
+                        choices = new[]
+                        {
+                            C("架桿守圈", "str", "以前手挑開下掃的槍桿", "你穩穩守在圈內，教頭放下槍。", "你架得太高，被掃出圈外。"),
+                            C("看影換步", "wit", "從石鏡中看清槍尖落點", "你提前換步，讓出半尺空地。", "你看的是舊影，槍桿撞在肩頭。")
+                        }
+                    }
+                }
+            },
+            new()
+            {
+                id = "post_house", name = "《驛路廢鋪》", tier = 1, gearSlot = "履靴", line = "qinggong",
+                scene = "realm_mountain_road", bossStage = 2,
+                boss = new RealmBattle { lead = "退役驛卒", rank = "C", line = "qinggong", portrait = "npc_am02", count = 1, difficulty = .95f, boss = true },
+                intro = "你在一條荒驛道旁找到廢鋪，老腳夫說裡頭還有一雙耐走的靴。",
+                stages = new[]
+                {
+                    new RealmStage
+                    {
+                        text = "閣樓底下塌了半面牆，只剩幾根椽子。",
+                        choices = new[]
+                        {
+                            C("借椽過屋", "agi", "踩靠牆的椽子跳到樓梯旁", "你掠過缺口，攀上樓梯。", "你踩斷椽尾，摔回下層。"),
+                            C("墊木作橋", "str", "把舊門板橫架在缺口上", "你把門板卡穩，過了斷處。", "你未卡住門板，讓它滑下砸疼腳趾。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "桌上攤著幾張殘驛票，牆上掛著編號木牌。",
+                        choices = new[]
+                        {
+                            C("對票尋櫃", "wit", "比對殘票邊角的驛號", "你認出靴櫃的木牌。", "你翻錯櫃子，讓落板劃過手背。"),
+                            C("攀梁察看", "agi", "從梁上看看櫃頂是否藏著暗箱", "你看見櫃頂的銅鎖，摸到暗箱。", "你一手扣空，攀下時撞痛肋邊。")
+                        }
+                    },
+                    new RealmStage
+                    {
+                        text = "老驛卒攔在廊尾，請你跟他跑一趟樓梯。",
+                        choices = new[]
+                        {
+                            C("貼欄趕步", "agi", "轉角借欄杆連躍兩級", "你先一步踏上廊尾，驛卒取出了靴。", "你搶得太急，小腿磕中階沿。"),
+                            C("調息長跑", "con", "在直道趕步，轉角收勁", "你跑完全程還能說話，驛卒點頭。", "你前半程耗力過多，落在他身後。")
+                        }
+                    }
+                }
             }
         };
 
-        internal static RealmData Pick() => All[UnityEngine.Random.Range(0, All.Length)];
+        // 累計權重：先抽階級，再從該階均勻抽一座。
+        private static readonly int[] LowCutoffs = { 70, 45, 25, 15 };
+        private static readonly int[] MidCutoffs = { 95, 85, 70, 55 };
+        private static readonly RealmData[][] ByTier = Enumerable.Range(0, 3)
+            .Select(tier => All.Where(realm => realm.tier == tier).ToArray()).ToArray();
+
+        internal static RealmData Pick(GameState state, int? tierRoll = null)
+        {
+            int scale = state.SectScale;
+            int roll = tierRoll ?? UnityEngine.Random.Range(0, 100);
+            var pool = ByTier[roll < LowCutoffs[scale] ? 0 : roll < MidCutoffs[scale] ? 1 : 2];
+            return pool[UnityEngine.Random.Range(0, pool.Length)];
+        }
 
         internal static string AttrName(string key)
         {
@@ -275,19 +659,19 @@ namespace Wuxia
         }
 
         /// <summary>Check odds: higher attribute and a stronger best martial line help; deeper floors are harder.</summary>
-        internal static float Chance(GameState state, RealmChoice choice, int stage, string worker = GameState.HeroId)
+        internal static float Chance(GameState state, RealmChoice choice, int stage, string worker = GameState.HeroId, int tier = 1)
         {
             int value = AssignmentSystem.Attribute(state, worker, choice.attr);
             var lines = worker == GameState.HeroId ? state.Protagonist.lines : state.Disciples.Find(member => member.id == worker)?.lines;
             int martial = RankSystem.Index(RankSystem.Martial(lines ?? Array.Empty<SkillLine>()));
             return Mathf.Clamp(.48f + AttributeSystem.CheckBonus(value) + martial * .02f - stage * .06f +
-                state.Story.insightChance, .1f, .95f);
+                state.Story.insightChance + (1 - tier) * .06f, .1f, .95f);
         }
 
         /// <summary>Resolves a floor: success adds to the score, failure costs a wound.</summary>
         internal static bool Resolve(GameState state, RealmRun run, RealmChoice choice, string worker = GameState.HeroId)
         {
-            bool success = UnityEngine.Random.value < Chance(state, choice, run.stage, worker);
+            bool success = UnityEngine.Random.value < Chance(state, choice, run.stage, worker, run.realm.tier);
             if (success) run.score++;
             else state.InjureWorker(worker);
             run.log.Add($"{StageTitles[run.stage]}　{choice.label}（{AttrName(choice.attr)}）{(success ? "成功" : "失手")}：" +
@@ -302,15 +686,23 @@ namespace Wuxia
         {
             var lines = new List<string>();
             int score = run.score;
-            int grade = Mathf.Clamp(score, 0, 2);
-            if (score == 3)
+            int tier = run.realm.tier;
+            int grade = tier switch
+            {
+                0 => Mathf.Clamp(score, 0, 1),
+                1 => score == 3 ? 2 : Mathf.Clamp(score, 0, 1),
+                _ => Mathf.Clamp(score, 0, 2)
+            };
+            if (score == 3 && tier == 2)
             {
                 float roll = gearRoll ?? UnityEngine.Random.value;
                 grade = roll < .25f ? 3 : roll < .75f ? 2 : 1;
             }
             var gear = GameState.MakeGear(run.realm.gearSlot, grade, name: grade == 3 ? run.realm.mythicName : null);
             lines.Add("秘寶：" + state.EquipFreshGear(gear, worker));
-            int silver = 15 + 15 * score, reputation = 2 + 2 * score;
+            float rewardScale = (tier + 1) / 3f;
+            int silver = Mathf.RoundToInt((15 + 15 * score) * rewardScale);
+            int reputation = Mathf.RoundToInt((2 + 2 * score) * rewardScale);
             state.ApplyEffects(new[]
             {
                 new GameEffect { key = "silver", value = silver }, new GameEffect { key = "reputation", value = reputation }
@@ -322,14 +714,14 @@ namespace Wuxia
             {
                 string oldCap = line.cap, oldRank = line.rank;
                 float oldProgress = line.progress;
-                int capXp = score == 3 ? 120 : score == 2 ? 60 : 0;
+                int capXp = (score == 3 ? 60 : score == 2 ? 30 : 0) * tier;
                 if (capXp > 0)
                 {
                     string ceiling = worker == GameState.HeroId ? RankSystem.NormalMaxCap : RankSystem.CreationMaxCap;
                     float gained = capXp - RankSystem.AddCapProgress(line, capXp, RankSystem.Index(ceiling));
                     lines.Add(gained > 0 ? $"{category}潛力上限經驗 +{gained:0.##}。" : $"{category}潛力上限經驗 +0（已達上限）。");
                 }
-                GameState.TrainLine(line, score == 3 ? 3f : 1.5f);
+                GameState.TrainLine(line, (score == 3 ? 1f : .5f) * (tier + 1));
                 if (line.cap != oldCap) lines.Add($"{category}潛力上限提升至 {line.cap}。");
                 if (line.rank != oldRank) lines.Add($"{category}修習進階至 {line.rank}。");
                 else if (line.progress > oldProgress)

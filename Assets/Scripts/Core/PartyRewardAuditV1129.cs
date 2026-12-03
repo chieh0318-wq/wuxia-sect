@@ -95,10 +95,11 @@ namespace Wuxia
             int swordRank = RankSystem.Index(sword.rank), swordCap = RankSystem.Index(sword.cap);
             var realm = SecretRealms.All.First(value => value.line == "sword");
             sword.progress = 0;
+            sword.capProgress = 0;
             float gain = GameState.ProgressFor(sword, 3f);
-            SecretRealms.Claim(state, new RealmRun { realm = realm, score = 3 }, worker, capRoll: 1f, gearRoll: .5f);
+            SecretRealms.Claim(state, new RealmRun { realm = realm, score = 3 }, worker, gearRoll: .5f);
             Check(RankSystem.Index(sword.rank) == swordRank && RankSystem.Index(sword.cap) == swordCap &&
-                Mathf.Approximately(sword.progress, gain) &&
+                Mathf.Approximately(sword.progress, gain) && sword.capProgress == 120 &&
                 JsonUtility.ToJson(state.RewardLine("sword", hero)) == heroSword, "secret realm trains leader's line");
 
             var heroState = new GameState(data);

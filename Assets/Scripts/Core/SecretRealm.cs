@@ -20,7 +20,7 @@ namespace Wuxia
     /// <summary>A themed three-floor 江湖秘境 (qi-yu dungeon) with its signature treasure slot and martial line.</summary>
     internal sealed class RealmData
     {
-        public string id, name, intro, gearSlot, line;
+        public string id, name, intro, gearSlot, line, mythicName;
         public RealmStage[] stages;
         /// <summary>v1124 C15: realms.json scene id (background) and the floor whose guardian can be fought for real.</summary>
         public string scene;
@@ -50,7 +50,7 @@ namespace Wuxia
         {
             new()
             {
-                id = "sword_tomb", name = "《前朝藏劍古塚》", gearSlot = "武器", line = "sword", scene = "realm_sword_tomb", bossStage = 2,
+                id = "sword_tomb", mythicName = "太阿古劍", name = "《前朝藏劍古塚》", gearSlot = "武器", line = "sword", scene = "realm_sword_tomb", bossStage = 2,
                 boss = new RealmBattle { lead = "披甲劍俑", rank = "A", escortRank = "B", line = "sword", portrait = "npc_am01", standee = "Realms/guardian_sword_figure", count = 3, difficulty = 1.15f, boss = true, minions = new[] { "石俑", "石俑" } },
                 intro = "崤函古道旁的荒塚，傳說埋著前朝劍聖的佩劍。塚口的石碑上刻著八個字：「劍在人在，劍亡人亡」。",
                 stages = new[]
@@ -77,7 +77,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "jade_cave", name = "《太白寒玉洞窟》", gearSlot = "飾品", line = "neigong", scene = "realm_ice_cave", bossStage = 1,
+                id = "jade_cave", mythicName = "鳳凰銜珠佩", name = "《太白寒玉洞窟》", gearSlot = "飾品", line = "neigong", scene = "realm_ice_cave", bossStage = 1,
                 boss = new RealmBattle { lead = "雪白冰蟒", rank = "A+", line = "neigong", portrait = "beast_ice_python", standee = "Realms/beast_ice_python", count = 1, difficulty = 1.1f, boss = true },
                 intro = "太白山積雪終年不化，獵戶說山腹裡有一座冰洞，洞中寒玉能讓習武之人內力倍增，可進去的人多半沒再出來。",
                 stages = new[]
@@ -104,7 +104,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "black_wind", name = "《黑風嶺密庫》", gearSlot = "衣袍", line = "fist", scene = "realm_bandit_vault", bossStage = 2,
+                id = "black_wind", mythicName = "金絲寶甲", name = "《黑風嶺密庫》", gearSlot = "衣袍", line = "fist", scene = "realm_bandit_vault", bossStage = 2,
                 boss = new RealmBattle { lead = "黑風老寨主", rank = "B", escortRank = "D", line = "blade", portrait = "npc_am03", count = 3, difficulty = 1.1f, boss = true, minions = new[] { "黑風殘匪", "黑風殘匪" } },
                 intro = "黑風嶺的山賊被官軍剿滅之後，他們十年劫掠來的財寶卻始終沒找著。有人說，密庫就在嶺後的斷崖底下。",
                 stages = new[]
@@ -131,7 +131,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "immortal_go", name = "《仙人弈棋殘局》", gearSlot = "冠帽", line = "qinggong", scene = "realm_immortal_go", bossStage = 1,
+                id = "immortal_go", mythicName = "天蠶星冠", name = "《仙人弈棋殘局》", gearSlot = "冠帽", line = "qinggong", scene = "realm_immortal_go", bossStage = 1,
                 boss = new RealmBattle { lead = "終南白猿", rank = "B", line = "fist", portrait = "beast_white_ape", standee = "Realms/beast_white_ape", count = 1, difficulty = 1.0f },
                 intro = "終南山深處有一塊石坪，坪上刻著一局殘棋。樵夫說每逢月圓，便有兩位白衣老者在此對弈，破局者可得仙緣。",
                 stages = new[]
@@ -158,7 +158,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "salt_camp", name = "《鹽澤折戟營》", gearSlot = "護腕", line = "blade", scene = "realm_desert_grotto", bossStage = 2,
+                id = "salt_camp", mythicName = "瀚海沉鐵鞲", name = "《鹽澤折戟營》", gearSlot = "護腕", line = "blade", scene = "realm_desert_grotto", bossStage = 2,
                 boss = new RealmBattle { lead = "折戟營守將", rank = "A", line = "blade", portrait = "npc_am03", count = 1, difficulty = 1.1f, boss = true },
                 intro = "河西鹽澤中有座廢營，風沙掩門。傳聞營將的護腕還埋在旗桿底下。",
                 stages = new[]
@@ -185,7 +185,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "xiang_rain", name = "《瀟湘煙雨樓》", gearSlot = "履靴", line = "hidden", scene = "realm_garden_villa", bossStage = 2,
+                id = "xiang_rain", mythicName = "瀟湘踏煙履", name = "《瀟湘煙雨樓》", gearSlot = "履靴", line = "hidden", scene = "realm_garden_villa", bossStage = 2,
                 boss = new RealmBattle { lead = "聽雨樓守", rank = "B", line = "hidden", portrait = "npc_am01", count = 1, difficulty = 1.05f, boss = true },
                 intro = "洞庭以南有座水上樓閣，雨聲晝夜不歇，樓梯間藏著成排暗器。",
                 stages = new[]
@@ -212,7 +212,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "longmen_tune", name = "《龍門水調窟》", gearSlot = "飾品", line = "music", scene = "realm_dragon_cave", bossStage = 1,
+                id = "longmen_tune", mythicName = "龍門水調珮", name = "《龍門水調窟》", gearSlot = "飾品", line = "music", scene = "realm_dragon_cave", bossStage = 1,
                 boss = new RealmBattle { lead = "石窟琴客", rank = "A", line = "music", portrait = "npc_am02", count = 1, difficulty = 1.1f, boss = true },
                 intro = "伊闕石壁後有一處水窟，風過石孔便有琴聲，昔年曾有人循聲入窟習曲。",
                 stages = new[]
@@ -239,7 +239,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "qinjin_ferry", name = "《沁津斷索渡》", gearSlot = "武器", line = "polearm", scene = "realm_battlefield", bossStage = 2,
+                id = "qinjin_ferry", mythicName = "沁津斷索槊", name = "《沁津斷索渡》", gearSlot = "武器", line = "polearm", scene = "realm_battlefield", bossStage = 2,
                 boss = new RealmBattle { lead = "斷索渡把頭", rank = "B", line = "polearm", portrait = "npc_am03", count = 1, difficulty = 1.05f, boss = true },
                 intro = "沁水古津只餘幾根渡樁，舊索已斷。舟子說，昔日護渡人的長槊沉在渡口之下。",
                 stages = new[]
@@ -298,7 +298,7 @@ namespace Wuxia
 
         /// <summary>Grants the treasure: gear graded by the score, silver, reputation and martial progress.</summary>
         internal static List<string> Claim(GameState state, RealmRun run, string worker = GameState.HeroId,
-            float? capRoll = null, float? gearRoll = null)
+            float? gearRoll = null)
         {
             var lines = new List<string>();
             int score = run.score;
@@ -308,7 +308,7 @@ namespace Wuxia
                 float roll = gearRoll ?? UnityEngine.Random.value;
                 grade = roll < .25f ? 3 : roll < .75f ? 2 : 1;
             }
-            var gear = GameState.MakeGear(run.realm.gearSlot, grade);
+            var gear = GameState.MakeGear(run.realm.gearSlot, grade, name: grade == 3 ? run.realm.mythicName : null);
             lines.Add("秘寶：" + state.EquipFreshGear(gear, worker));
             int silver = 15 + 15 * score, reputation = 2 + 2 * score;
             state.ApplyEffects(new[]
@@ -322,8 +322,13 @@ namespace Wuxia
             {
                 string oldCap = line.cap, oldRank = line.rank;
                 float oldProgress = line.progress;
-                if (score == 3 && (capRoll ?? UnityEngine.Random.value) < .25f)
-                    RankSystem.Raise(line, 0, 1);
+                int capXp = score == 3 ? 120 : score == 2 ? 60 : 0;
+                if (capXp > 0)
+                {
+                    string ceiling = worker == GameState.HeroId ? RankSystem.NormalMaxCap : RankSystem.CreationMaxCap;
+                    float gained = capXp - RankSystem.AddCapProgress(line, capXp, RankSystem.Index(ceiling));
+                    lines.Add(gained > 0 ? $"{category}潛力上限經驗 +{gained:0.##}。" : $"{category}潛力上限經驗 +0（已達上限）。");
+                }
                 GameState.TrainLine(line, score == 3 ? 3f : 1.5f);
                 if (line.cap != oldCap) lines.Add($"{category}潛力上限提升至 {line.cap}。");
                 if (line.rank != oldRank) lines.Add($"{category}修習進階至 {line.rank}。");

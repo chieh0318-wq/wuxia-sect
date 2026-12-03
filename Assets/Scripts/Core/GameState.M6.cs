@@ -379,12 +379,12 @@ namespace Wuxia
             new[] { "麻鞋", "快靴", "踏雲靴", "凌波仙履" }
         };
 
-        internal static GearItem MakeGear(string slot, int grade)
+        internal static GearItem MakeGear(string slot, int grade, string name = null)
         {
             int index = Mathf.Max(0, Array.IndexOf(GearSlots, slot));
             grade = Mathf.Clamp(grade, 0, GearGrades.Length - 1);
             int scale = grade + 1;
-            var item = new GearItem { slot = GearSlots[index], name = GearNames[index][grade], grade = GearGrades[grade] };
+            var item = new GearItem { slot = GearSlots[index], name = name ?? GearNames[index][grade], grade = GearGrades[grade] };
             item.attribute = new[] { "str", "con", "qi", "wit", "con", "agi" }[index];
             item.attributeBonus = grade;
             switch (index)

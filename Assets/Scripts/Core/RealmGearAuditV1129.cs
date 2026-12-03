@@ -87,11 +87,11 @@ namespace Wuxia
                     realm.boss != null && RankSystem.IsCombat(line)), "realm roster: " + id);
 
             var realm = SecretRealms.All.Single(entry => entry.id == "sword_tomb");
-            foreach (var (score, capRoll, gearRoll, grade) in new[]
+            foreach (var (score, gearRoll, grade) in new[]
             {
-                (0, 0f, 0f, 0), (1, 0f, 0f, 1), (2, 0f, 0f, 2),
-                (3, 0f, 0f, 3), (3, .25f, .249f, 3), (3, 1f, .25f, 2),
-                (3, 1f, .749f, 2), (3, 1f, .75f, 1), (3, 1f, 1f, 1)
+                (0, 0f, 0), (1, 0f, 1), (2, 0f, 2),
+                (3, 0f, 3), (3, .249f, 3), (3, .25f, 2),
+                (3, .749f, 2), (3, .75f, 1), (3, 1f, 1)
             })
             {
                 var state = new GameState(data);
@@ -102,11 +102,12 @@ namespace Wuxia
                 line.progress = 0;
                 int silver = state.Silver, reputation = state.Reputation;
                 var reward = SecretRealms.Claim(state, new RealmRun { realm = realm, score = score },
-                    capRoll: capRoll, gearRoll: gearRoll);
-                bool raised = score == 3 && capRoll < .25f;
-                Check(line.rank == "B" && line.cap == (raised ? "A+" : "A") &&
+                    gearRoll: gearRoll);
+                int capXp = score == 3 ? 120 : score == 2 ? 60 : 0;
+                Check(line.rank == "B" && line.cap == "A" && line.capProgress == capXp &&
                     Mathf.Approximately(line.progress, GameState.ProgressFor(line, score == 3 ? 3f : 1.5f)) &&
-                    reward.Any(text => text.Contains("潛力上限提升")) == raised, "realm progress and cap roll");
+                    !reward.Any(text => text.Contains("潛力上限提升")) &&
+                    (capXp == 0 || reward.Any(text => text.Contains($"潛力上限經驗 +{capXp}"))), "realm progress and cap XP");
                 Check(state.Equipped(realm.gearSlot).grade == GameState.GearGrades[grade] &&
                     state.Silver == silver + 15 + 15 * score &&
                     state.Reputation == reputation + state.ReputationEffect(2 + 2 * score),
@@ -135,7 +136,7 @@ namespace Wuxia
                     heroOwns ? "{}" : "{\"armoury\":[{" + legacyMythic + "}]}");
                 old.Story.armoury = legacyStory.armoury;
                 old.Story.mythicGearSeen = legacyStory.mythicGearSeen;
-                var reward = SecretRealms.Claim(old, new RealmRun { realm = realm, score = 3 }, capRoll: 1, gearRoll: 0);
+                var reward = SecretRealms.Claim(old, new RealmRun { realm = realm, score = 3 }, gearRoll: 0);
                 Check(reward[0].Contains("已現世，改得精品") && old.Story.mythicGearSeen.Contains("太阿古劍") &&
                     old.Protagonist.gear.Concat(old.Story.armoury ?? Array.Empty<GearItem>())
                         .Count(item => item.grade == "神兵") == 1,
@@ -170,7 +171,7 @@ namespace Wuxia
 
             var realm = SecretRealms.All.Single(entry => entry.id == "black_wind");
             state.Story.mythicGearSeen = Array.Empty<string>();
-            var reward = SecretRealms.Claim(state, new RealmRun { realm = realm, score = 3 }, leader.id, 1, 0);
+            var reward = SecretRealms.Claim(state, new RealmRun { realm = realm, score = 3 }, leader.id, gearRoll: 0);
             Check(reward[0].Contains("改得精品") && state.Equipped("衣袍", leader) == robe &&
                 state.Story.armoury.Any(item => item.slot == "衣袍" && item.grade == "精品"), "disciple mythic scan and weaker loot");
 

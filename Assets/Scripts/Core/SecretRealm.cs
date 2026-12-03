@@ -682,7 +682,7 @@ namespace Wuxia
 
         /// <summary>Grants the treasure: gear graded by the score, silver, reputation and martial progress.</summary>
         internal static List<string> Claim(GameState state, RealmRun run, string worker = GameState.HeroId,
-            float? gearRoll = null)
+            float? gearRoll = null, float? upgradeRoll = null)
         {
             var lines = new List<string>();
             int score = run.score;
@@ -698,11 +698,20 @@ namespace Wuxia
                 float roll = gearRoll ?? UnityEngine.Random.value;
                 grade = roll < .25f ? 3 : roll < .75f ? 2 : 1;
             }
+            int luck = AssignmentSystem.Attribute(state, worker, "luk");
+            float factor = AttributeSystem.FortuneFactor(luck);
+            float upgradeChance = Mathf.Clamp(factor - 1f, 0f, .50f);
+            float rewardFactor = Mathf.Clamp(factor, AttributeSystem.FortuneFactor(AttributeSystem.Min),
+                AttributeSystem.FortuneFactor(AttributeSystem.Max));
+            int tierMax = tier + 1;
+            bool upgraded = grade < tierMax && upgradeChance > 0f &&
+                (upgradeRoll ?? UnityEngine.Random.value) < upgradeChance;
+            if (upgraded) grade++;
             var gear = GameState.MakeGear(run.realm.gearSlot, grade, name: grade == 3 ? run.realm.mythicName : null);
             lines.Add("秘寶：" + state.EquipFreshGear(gear, worker));
             float rewardScale = (tier + 1) / 3f;
-            int silver = Mathf.RoundToInt((15 + 15 * score) * rewardScale);
-            int reputation = Mathf.RoundToInt((2 + 2 * score) * rewardScale);
+            int silver = Mathf.RoundToInt((15 + 15 * score) * rewardScale * rewardFactor);
+            int reputation = Mathf.RoundToInt((2 + 2 * score) * rewardScale * rewardFactor);
             state.ApplyEffects(new[]
             {
                 new GameEffect { key = "silver", value = silver }, new GameEffect { key = "reputation", value = reputation }
@@ -714,20 +723,24 @@ namespace Wuxia
             {
                 string oldCap = line.cap, oldRank = line.rank;
                 float oldProgress = line.progress;
-                int capXp = (score == 3 ? 60 : score == 2 ? 30 : 0) * tier;
+                int capXp = Mathf.RoundToInt((score == 3 ? 60 : score == 2 ? 30 : 0) * tier * rewardFactor);
                 if (capXp > 0)
                 {
                     string ceiling = worker == GameState.HeroId ? RankSystem.NormalMaxCap : RankSystem.CreationMaxCap;
                     float gained = capXp - RankSystem.AddCapProgress(line, capXp, RankSystem.Index(ceiling));
                     lines.Add(gained > 0 ? $"{category}潛力上限經驗 +{gained:0.##}。" : $"{category}潛力上限經驗 +0（已達上限）。");
                 }
-                GameState.TrainLine(line, (score == 3 ? 1f : .5f) * (tier + 1));
+                GameState.TrainLine(line, (score == 3 ? 1f : .5f) * (tier + 1) * rewardFactor);
                 if (line.cap != oldCap) lines.Add($"{category}潛力上限提升至 {line.cap}。");
                 if (line.rank != oldRank) lines.Add($"{category}修習進階至 {line.rank}。");
                 else if (line.progress > oldProgress)
                     lines.Add($"{category}修習進度 +{line.progress - oldProgress:0.##}。");
                 else lines.Add($"{category}修習已達上限。");
             }
+            if (upgraded)
+                lines.Add($"幸運加成：裝備升階判定成功（領隊幸運 {luck}，約 {upgradeChance:P0}）。");
+            if (rewardFactor != 1f)
+                lines.Add($"幸運加成：獎勵 ×{rewardFactor:0.00}（領隊幸運 {luck}）。");
             state.Story.realmsCleared++;
             return lines;
         }

@@ -24,6 +24,8 @@ namespace Wuxia
                 Debug.Log("REALMGEAR PASS");
                 RealmTiers(data);
                 Debug.Log("REALMTIER PASS");
+                RealmLuck(data);
+                Debug.Log("REALMLUCK PASS");
             }
             finally
             {
@@ -149,6 +151,58 @@ namespace Wuxia
             }
         }
 
+        private static void RealmLuck(GameData data)
+        {
+            var tomb = SecretRealms.All.Single(realm => realm.id == "sword_tomb");
+            var mid = SecretRealms.All.First(realm => realm.tier == 1);
+            var low = SecretRealms.All.First(realm => realm.tier == 0);
+            int luckIndex = AttributeSystem.Index("luk");
+            foreach (var (realm, score, luck, roll, grade, baseSilver, baseFame, baseCap, baseStudy) in new[]
+            {
+                (tomb, 3, 10, 0f, 2, 60, 8f, 120, 3f),
+                (mid, 2, 15, .216f, 2, 30, 4f, 30, 1f),
+                (mid, 2, 15, .217f, 1, 30, 4f, 30, 1f),
+                (mid, 2, 15, .30f, 1, 30, 4f, 30, 1f),
+                (tomb, 3, 20, .480f, 3, 60, 8f, 120, 3f),
+                (tomb, 3, 20, .481f, 2, 60, 8f, 120, 3f),
+                (tomb, 3, 25, .499f, 3, 60, 8f, 120, 3f),
+                (tomb, 3, 25, .50f, 2, 60, 8f, 120, 3f),
+                (low, 3, 20, 0f, 1, 20, 8f / 3f, 0, 1f),
+                (mid, 3, 20, 0f, 2, 40, 16f / 3f, 60, 2f),
+                (tomb, 3, 5, 0f, 2, 60, 8f, 120, 3f),
+                (tomb, 3, 2, 0f, 2, 60, 8f, 120, 3f)
+            })
+            {
+                var state = new GameState(data);
+                var leader = new DiscipleData { id = "realm_luck_leader", name = "羅小滿",
+                    attributeBonuses = new int[AttributeSystem.Count],
+                    lines = new[] { new SkillLine { id = realm.line, rank = "B", cap = "A" } } };
+                leader.attributeBonuses[luckIndex] = luck - AttributeSystem.Base;
+                state.Disciples.Add(leader);
+                Check(AssignmentSystem.Attribute(state, leader.id, "luk") == luck, "leader luck fixture");
+                var line = state.RewardLine(realm.line, leader.id);
+                int silver = state.Silver, fame = state.Reputation;
+                float factor = AttributeSystem.FortuneFactor(Mathf.Clamp(luck, 5, 20));
+                float study = GameState.ProgressFor(line, baseStudy * factor);
+                var run = new RealmRun { realm = realm, score = score };
+                var reward = SecretRealms.Claim(state, run, leader.id, gearRoll: .5f, upgradeRoll: roll);
+                string scenario = $"{realm.id}, score {score}, luck {luck}, roll {roll}";
+                Check(state.Equipped(realm.gearSlot, leader)?.grade == GameState.GearGrades[grade],
+                    $"luck grade for {scenario}");
+                Check(state.Silver == silver + Mathf.RoundToInt(baseSilver * factor) &&
+                    state.Reputation == fame + state.ReputationEffect(Mathf.RoundToInt(baseFame * factor)) &&
+                    line.capProgress == Mathf.RoundToInt(baseCap * factor) && Mathf.Approximately(line.progress, study),
+                    $"luck reward amounts for {scenario}");
+                Check(reward.Any(entry => entry.Contains("幸運加成")) == (luck != 10), $"luck result text for {scenario}");
+                if (grade == 3)
+                {
+                    var repeat = SecretRealms.Claim(state, run, leader.id, gearRoll: .5f, upgradeRoll: 0);
+                    Check(repeat[0].Contains("已現世，改得精品") && state.Story.armoury.Last().grade == "精品",
+                        "luck upgrade cannot duplicate a relic");
+                }
+            }
+        }
+
         private static void RealmTiers(GameData data)
         {
             var realms = SecretRealms.All;
@@ -177,13 +231,22 @@ namespace Wuxia
             }
 
             var picker = new GameState(data);
+            picker.Protagonist.attributeBonuses = new int[AttributeSystem.Count];
             var weights = new[] { new[] { 70, 25, 5 }, new[] { 45, 40, 15 }, new[] { 25, 45, 30 }, new[] { 15, 40, 45 } };
             for (int scale = 0; scale < weights.Length; scale++)
             {
                 picker.Story.sectScale = scale;
-                var picks = Enumerable.Range(0, 100).Select(roll => SecretRealms.Pick(picker, tierRoll: roll)).ToArray();
-                var counts = Enumerable.Range(0, 3).Select(tier => picks.Count(realm => realm.tier == tier));
-                Check(counts.SequenceEqual(weights[scale]), $"weights for sect scale {scale}");
+                foreach (int luck in new[] { 10, 20 })
+                {
+                    picker.Protagonist.attributeBonuses[AttributeSystem.Index("luk")] = luck - AttributeSystem.Base;
+                    for (int roll = 0; roll < 100; roll++)
+                    {
+                        int lowCutoff = weights[scale][0], highCutoff = lowCutoff + weights[scale][1];
+                        int expectedTier = roll < lowCutoff ? 0 : roll < highCutoff ? 1 : 2;
+                        Check(SecretRealms.Pick(picker, tierRoll: roll).tier == expectedTier,
+                            $"tier at sect scale {scale}, luck {luck}, roll {roll}");
+                    }
+                }
             }
 
             foreach (var realm in realms.Where(entry => entry.tier < 2))
@@ -239,7 +302,10 @@ namespace Wuxia
                     ""story"":{}}");
                 var legacy = GameState.LoadSave(data, path);
                 Check(legacy?.Equipped("武器")?.name == "太阿古劍", "legacy save loads with its original relic");
-                var repeated = SecretRealms.Claim(legacy, new RealmRun { realm = tomb, score = 3 }, gearRoll: 0);
+                legacy.Protagonist.attributeBonuses = new int[AttributeSystem.Count];
+                legacy.Protagonist.attributeBonuses[AttributeSystem.Index("luk")] = 10;
+                var repeated = SecretRealms.Claim(legacy, new RealmRun { realm = tomb, score = 3 },
+                    gearRoll: .5f, upgradeRoll: 0);
                 Check(repeated[0].Contains("改得精品") && legacy.Equipped("武器").name == "太阿古劍",
                     "legacy save blocks a second copy");
             }

@@ -381,7 +381,8 @@ namespace Wuxia
             }
             if (action.id == "trade") extra += $"每月銀兩 +{TradeIncomeOf(faction)}，自{TradeFirstDate(faction)}月底入帳。";
             ShiftAttitude(faction, gain);
-            return $"【{action.name}成功】{Diplomacy.Fill(action.success, faction)}\n（使者 {envoy}；態度 {gain:+0;-0}）{extra}";
+            return $"【{action.name}成功】{Diplomacy.Fill(action.success, faction)}\n（使者 {envoy}；態度 {gain:+0;-0}）{extra}" +
+                FactionUltimateNews(); // v1129 T42
         }
 
         // ---- Victory ---------------------------------------------------------------------------
@@ -508,7 +509,8 @@ namespace Wuxia
             if (silver > 0) parts.Insert(0, $"銀兩 −{silver}");
             if (ap > 0) parts.Insert(0, $"行動力 −{ap}");
             Story.diploEvent = Story.diploEventTarget = null;
-            return Diplomacy.Fill(option.result, faction) + (parts.Count > 0 ? "\n（" + string.Join("，", parts) + "）" : "");
+            return Diplomacy.Fill(option.result, faction) + (parts.Count > 0 ? "\n（" + string.Join("，", parts) + "）" : "") +
+                FactionUltimateNews(); // v1129 T42
         }
 
         // ---- Month end AI ----------------------------------------------------------------------

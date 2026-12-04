@@ -270,6 +270,7 @@ namespace Wuxia
                 if (ValueOf(state.Story.flags, "henan_registered") > 0 && state.Story.monthlyFood == 0)
                     state.Story.monthlyFood = 12;
                 state.MigrateMartialProgress();
+                state.MigrateT42Arts(); // v1129 T42: old saves that already earned faction 鎮派絕學
                 state.MigrateHeroTalentEffects();
                 _ = state.HeroTalentCap;
                 state.ActionPoints = Mathf.Clamp(snapshot.actionPoints, 0, state.ApMax);

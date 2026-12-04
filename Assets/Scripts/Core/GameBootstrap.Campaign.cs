@@ -283,7 +283,7 @@ namespace Wuxia
                 req.onComplete = won =>
                     {
                         int fameBefore = state.Reputation;
-                        string leagueNews = null;
+                        string leagueNews = null, ultimateNews = "";
                         if (won)
                         {
                             state.KeqingEmployerFell(foe.id, "總舵失守"); // v1129 S2ECON
@@ -294,6 +294,7 @@ namespace Wuxia
                             state.Apply(new Yield { reputation = GameState.CampaignWinReputation, silver = 35, food = 25 });
                             foreach (string id in party) AssignmentSystem.Credit(state, id, 3);
                             leagueNews = state.PopLeagueNotice(); // v1129 S2C: e.g. a member's seat fell → league dwindles
+                            ultimateNews = state.FactionUltimateNews(); // v1129 T42: taking a seat opens its 鎮派絕學
                         }
                         else
                         {
@@ -306,6 +307,7 @@ namespace Wuxia
                               (state.Story.siegeReadyXun > state.XunStamp ? $"新地須安撫 {state.Story.siegeReadyXun - state.XunStamp} 旬，方可再攻山。" : "")
                             : $"攻山失利，{foe.Label}守山高手頑強，眾人負傷撤回（聲望 −2）。")
                             + (leagueNews != null ? "\n" + leagueNews : "")
+                            + ultimateNews
                             + (!string.IsNullOrEmpty(prisonerReport) ? "\n" + prisonerReport : "")
                             + (refusals.Count > 0 ? "\n" + string.Join("\n", refusals) : "")
                             + (!string.IsNullOrEmpty(prisonerReport) && state.GatePrisoners.Any(p => p.Available)

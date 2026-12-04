@@ -221,8 +221,28 @@ namespace Wuxia
                     Protagonist.breakthroughs = (Protagonist.breakthroughs ?? Array.Empty<string>()).Append(id).ToArray();
             }
             string rare = TryRareInsight(worker, entry.name, id == "mentor_master_return" ? "mentor" : null);
-            return $"突破：{entry.name}　{xp}" + RecordArt(entry.art, worker) + (string.IsNullOrEmpty(rare) ? "" : "　" + rare);
+            return $"突破：{entry.name}　{xp}" + RecordArt(BreakthroughArt(entry, worker), worker) +
+                (string.IsNullOrEmpty(rare) ? "" : "　" + rare);
         }
+
+        /// <summary>
+        /// v1129 T40: the art a breakthrough teaches <paramref name="worker"/>. A pooled entry (斷崖古洞) draws uniformly
+        /// from the arts in its pool the recipient does not know yet — never from their 主修 — and returns null once
+        /// they know them all (the cap XP is still granted). Entries without a pool keep their fixed art.
+        /// </summary>
+        internal string BreakthroughArt(Breakthrough entry, string worker = HeroId)
+        {
+            if (entry?.artPool == null || entry.artPool.Length == 0)
+                return entry?.art;
+            var member = worker == HeroId ? null : Disciples.Find(d => d.id == worker);
+            var unknown = BreakthroughArtPool(entry).Where(art => worker == HeroId ? !KnowsArt(art.id) :
+                member != null && !ArtsOf(member).Contains(art)).ToArray();
+            return unknown.Length == 0 ? null : unknown[UnityEngine.Random.Range(0, unknown.Length)].id;
+        }
+
+        /// <summary>The existing martial arts named by a breakthrough's pool (unknown ids are dropped).</summary>
+        internal static MartialArt[] BreakthroughArtPool(Breakthrough entry) =>
+            (entry?.artPool ?? Array.Empty<string>()).Select(MartialArts.Find).Where(art => art != null).Distinct().ToArray();
 
         private string CheckMartialPath(bool monthEnd)
         {

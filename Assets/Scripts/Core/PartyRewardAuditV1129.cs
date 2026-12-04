@@ -32,8 +32,16 @@ namespace Wuxia
             const string hero = GameState.HeroId, cave = GameState.PatrolBreakthrough, art = "wuming_gujian";
             var state = new GameState(data);
             // The fixture deliberately gives the leader a stronger non-sword line.
-            var leader = JsonUtility.FromJson<DiscipleData>(
+            DiscipleData NewLeader() => JsonUtility.FromJson<DiscipleData>(
                 @"{""id"":""party_audit_leader"",""name"":""羅小滿"",""lines"":[{""id"":""neigong"",""rank"":""B"",""cap"":""A""},{""id"":""sword"",""rank"":""C"",""cap"":""A""}]}");
+            var leader = NewLeader();
+            var caveEntry = RankSystem.Catalog.breakthroughs.Single(entry => entry.id == cave);
+            var pool = GameState.BreakthroughArtPool(caveEntry).Select(value => value.id).ToArray();
+            Check(pool.Length >= 8 && pool.Contains(art) && caveEntry.artPool.Length == pool.Length &&
+                !pool.Contains("xiaoshan13_true") && GameState.BreakthroughArtPool(caveEntry).All(value => value.source != "faction" &&
+                    value.source != "mentor" && value.Combat) &&
+                GameState.BreakthroughArtPool(caveEntry).Select(value => value.category).Distinct().Count() >= 6,
+                "cave pool: existing non-faction arts across categories, 無名古劍訣 kept");
             var companion = new DiscipleData { id = "party_audit_companion", name = "杜衡" };
             state.Disciples.AddRange(new[] { leader, companion });
             string worker = new[] { leader.id, companion.id }.First();
@@ -47,11 +55,47 @@ namespace Wuxia
             line.cap = RankSystem.At(cap);
             Check(state.TryBreakthrough(cave, 1, worker: worker).Length > 0, "disciple cave applied");
             Check(RankSystem.Index(line.cap) == cap && line.capProgress == 120 && sword.cap == "A" && line.rank == "B" &&
-                leader.learnedArts.SequenceEqual(new[] { art }), "cave granted cap XP and recorded art once");
+                leader.learnedArts.Length == 1 && pool.Contains(leader.learnedArts[0]), "cave granted cap XP and recorded one pooled art");
             Check(JsonUtility.ToJson(state.Protagonist) == heroBefore, "cave left absent hero unchanged");
             Check(state.Story.flags.Any(flag => flag.id == "breakthrough_" + cave && flag.value == 1), "sect flag stored");
             Check(state.TryBreakthrough(cave, 1, worker: worker) == "" && state.BreakthroughChance(cave, 1, 1, hero) == 0,
                 "repeat cave blocked across recipients");
+            // The road/treasure/realm checks below study a known sword manual; pin the fixture to 無名古劍訣 so they stay
+            // independent of which pooled art the random cave draw produced.
+            leader.learnedArts = new[] { art };
+
+            // T40: the pick is random over the pool, not forced to the leader's 主修 (內功 B) or best line.
+            var drawn = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < 60; i++)
+            {
+                var trial = new GameState(data);
+                var trialLeader = NewLeader();
+                trial.Disciples.Add(trialLeader);
+                Check(trial.TryBreakthrough(cave, 1, worker: trialLeader.id).Contains("習得《") &&
+                    trial.RewardLine("martial", trialLeader.id).capProgress == 120 &&
+                    trialLeader.learnedArts.Length == 1 && pool.Contains(trialLeader.learnedArts[0]), "trial cave grants one pooled art");
+                drawn.Add(trialLeader.learnedArts[0]);
+            }
+            var drawnCategories = drawn.Select(id => MartialArts.Find(id).category).Distinct().ToArray();
+            Check(drawn.Distinct().Count() >= 5 && drawnCategories.Length >= 4 && drawn.Any(id => MartialArts.Find(id).category != "neigong") &&
+                drawn.Count(id => MartialArts.Find(id).category == "neigong") < drawn.Count / 2,
+                $"cave pick varies and is not tied to 主修 ({string.Join("、", drawn.Distinct())})");
+
+            var known = new GameState(data);
+            var knower = NewLeader();
+            string missing = pool.Last(id => id != art);
+            knower.learnedArts = pool.Where(id => id != missing).ToArray();
+            known.Disciples.Add(knower);
+            Check(known.TryBreakthrough(cave, 1, worker: knower.id).Contains(MartialArts.Find(missing).name) &&
+                knower.learnedArts.Length == pool.Length && knower.learnedArts.Last() == missing, "already-known pool arts are skipped");
+            var master = new GameState(data);
+            var allKnown = NewLeader();
+            allKnown.learnedArts = pool.ToArray();
+            master.Disciples.Add(allKnown);
+            string full = master.TryBreakthrough(cave, 1, worker: allKnown.id);
+            Check(full.Length > 0 && !full.Contains("習得《") && allKnown.learnedArts.SequenceEqual(pool) &&
+                master.RewardLine("martial", allKnown.id).capProgress == 120 &&
+                master.TryBreakthrough(cave, 1, worker: allKnown.id) == "", "whole pool known still grants cap XP once");
 
             var legacy = new GameState(data);
             legacy.Protagonist.breakthroughs = new[] { cave };
@@ -111,7 +155,7 @@ namespace Wuxia
             heroLine.cap = "A";
             Check(heroState.TryBreakthrough(cave, 1, worker: hero).Length > 0 &&
                 heroLine.cap == "A" && heroLine.capProgress == 120 &&
-                heroState.Protagonist.breakthroughs.Contains(cave) && heroState.KnowsArt(art), "hero leader keeps major and learns art");
+                heroState.Protagonist.breakthroughs.Contains(cave) && pool.Count(heroState.KnowsArt) == 1, "hero leader keeps major and learns a pooled art");
 
             const string prose = "你和老秦一起滑下半丈。你的劍還在。你們祖師認得你師父。";
             Check(state.ExpeditionText(prose, worker) == "羅小滿和老秦一起滑下半丈。羅小滿的劍還在。你們祖師認得你師父。" &&

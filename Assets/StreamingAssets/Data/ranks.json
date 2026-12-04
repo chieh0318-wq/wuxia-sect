@@ -12,7 +12,7 @@
   ],
   "martialFormula": "武學總階 = 最高的戰鬥技能線階位（神兵 effectiveRankDelta 加在有效階位上，不改變上限）；次高戰鬥線達 A／A+／S／SS 時額外提供雙修融通攻擊與內功威力 +4%／+6%／+9%／+12%。",
   "breakthroughs": [
-    { "id": "qiyu_cliff_cave", "art": "wuming_gujian", "name": "斷崖古洞", "type": "qiyu", "desc": "失足墜崖，掛在一株老松上，崖壁裂縫裡竟有前人刻下的劍痕與運氣圖。", "target": "martial", "capDelta": 1, "effectiveRankDelta": 0, "requirement": "外出遊歷途經山險之地（山、關隘）", "chance": 0.02, "oneTime": true },
+    { "id": "qiyu_cliff_cave", "art": "wuming_gujian", "artPool": ["wuming_gujian", "yufeng_jian", "longquan_qixing", "yinglong_zhang", "lanhua_fuxue", "chunyang_wuji", "qianshou_biao", "bawang_ji", "tiedan_dao", "shuishang_piao"], "name": "斷崖古洞", "type": "qiyu", "desc": "失足墜崖，掛在一株老松上。崖洞深處堆著前人遺下的殘譜與刻痕，拳、掌、刀、劍、槍、鏢、身法、運氣，不知出自誰手；能悟到哪一門，全看機緣。", "target": "martial", "capDelta": 1, "effectiveRankDelta": 0, "requirement": "外出遊歷途經山險之地（山、關隘）", "chance": 0.02, "oneTime": true },
     { "id": "qiyu_thunder_pine", "art": "leisong_jianyi", "name": "雷雨觀松", "type": "qiyu", "desc": "夏夜驟雨，雷劈古松。看松枝在狂風中起伏不折，忽然想通了劍招的收放。", "target": "sword", "capDelta": 1, "effectiveRankDelta": 0, "requirement": "劍線達 B 以上，夏季於山門練功", "chance": 0.03, "oneTime": true },
     { "id": "qiyu_old_monk", "art": "zhoutian_banyun", "name": "破廟老僧", "type": "qiyu", "desc": "替一位病倒在破廟裡的老僧煎了三天藥。臨別時，他在你掌心點了三處穴道，說：「氣不在多，在通。」", "target": "neigong", "capDelta": 1, "effectiveRankDelta": 0, "requirement": "醫術線達 B 以上，遊歷時施藥救人", "chance": 0.03, "oneTime": true },
     { "id": "qiyu_huxuan", "art": "tiyun_zong", "name": "觀胡旋舞", "type": "qiyu", "desc": "西市酒肆裡，康國舞姬旋轉如風，裙裾不沾地。你看了一整夜，回去便改了步法。", "target": "qinggong", "capDelta": 1, "effectiveRankDelta": 0, "requirement": "身在長安或涼州", "chance": 0.04, "oneTime": true },

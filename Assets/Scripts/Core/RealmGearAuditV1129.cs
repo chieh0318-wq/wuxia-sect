@@ -456,7 +456,8 @@ namespace Wuxia
             result = new List<string> { cave.TryBreakthrough(GameState.PatrolBreakthrough, 1, worker: party[0], party: party) };
             Check(party.All(id => cave.RewardLine("martial", id).capProgress == 40 && cavePreview.Contains(cave.SparName(id) + "・")) &&
                 result[0].Contains("上限經驗 +40") && cavePreview.Contains("上限經驗 +40") &&
-                cave.Disciples.Single(member => member.id == party[0]).learnedArts.Contains("wuming_gujian") &&
+                cave.Disciples.Single(member => member.id == party[0]).learnedArts.Count(id =>
+                    RankSystem.Catalog.breakthroughs.Single(entry => entry.id == GameState.PatrolBreakthrough).artPool.Contains(id)) == 1 &&
                 cave.TryBreakthrough(GameState.PatrolBreakthrough, 1, worker: party[0], party: party) == "",
                 "cave party split, preview, art and one-time flag");
 

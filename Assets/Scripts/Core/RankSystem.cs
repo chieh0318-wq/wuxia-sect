@@ -17,6 +17,11 @@ namespace Wuxia
         public string id, name, type, target, requirement, desc;
         /// <summary>v1124 C14: the martial art (martial_arts.json id) this breakthrough teaches.</summary>
         public string art;
+        /// <summary>
+        /// v1129 T40: when set, the breakthrough teaches one art drawn uniformly at random (game RNG) from this pool
+        /// instead of always <see cref="art"/>; arts the recipient already knows are skipped.
+        /// </summary>
+        public string[] artPool;
         public int capDelta, effectiveRankDelta;
         public float chance;
         public bool oneTime;

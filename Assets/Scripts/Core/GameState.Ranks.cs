@@ -49,17 +49,7 @@ namespace Wuxia
 
             float experience = fixedGain ?? TrainingGain(worker, line, art);
             string practice = PracticeMartialLine(worker, line, experience);
-            if (art != null)
-            {
-                string id = worker + ":" + art.id;
-                var record = (Story.manualTraining ??= Array.Empty<ManualPractice>()).FirstOrDefault(entry => entry.id == id);
-                if (record == null)
-                {
-                    record = new ManualPractice { id = id };
-                    Story.manualTraining = Story.manualTraining.Append(record).ToArray();
-                }
-                record.experience += experience;
-            }
+            if (art != null) AddManualExperience(worker, art, experience);
             if (!hero) return practice;
             string skillNotice = AdvanceHeroSkillLevel(line.id, experience);
             Protagonist.martialTraining++;
@@ -94,8 +84,26 @@ namespace Wuxia
                 .FirstOrDefault();
             if (target.prog == null) return "";
 
-            var prog = target.prog;
-            var opt = target.opt;
+            return AdvanceSkillLevel(target.prog, target.opt, experience);
+        }
+
+        internal ManualPractice ManualExperience(string worker, MartialArt art) =>
+            Story.manualTraining?.FirstOrDefault(entry => entry?.id == worker + ":" + art.id);
+
+        private void AddManualExperience(string worker, MartialArt art, float experience)
+        {
+            var record = ManualExperience(worker, art);
+            if (record == null)
+            {
+                record = new ManualPractice { id = worker + ":" + art.id };
+                Story.manualTraining = (Story.manualTraining ?? Array.Empty<ManualPractice>()).Append(record).ToArray();
+            }
+            record.experience += experience;
+        }
+
+        private string AdvanceSkillLevel(SkillProgress prog, CreationOption opt, float experience)
+        {
+            if (prog == null || opt == null || prog.level >= SkillMastery.MaxLevel || experience <= 0f) return "";
             int before = prog.level;
             // v1129: experience is already ~35-60 per session; scale cleanly (~1.1x) so 1-10 leveling spans multiple turns.
             prog.xp += experience * BalanceV1126c.Martial.skillXpPerExp;
@@ -204,7 +212,7 @@ namespace Wuxia
             if (chance <= 0 || (chance < 1 && UnityEngine.Random.value >= chance))
                 return "";
             var entry = RankSystem.Catalog.breakthroughs.First(value => value.id == id);
-            string xp = string.Join("　", OutingCapRewards(entry.target, entry.capDelta * OutingCapXp,
+            string xp = string.Join("　", OutingCapRewards(entry.capDelta * OutingCapXp,
                 worker, RealmPartyMembers(party, worker)));
             if (entry.oneTime)
             {

@@ -309,22 +309,22 @@ namespace Wuxia
         {
             var lines = new List<string>();
             var members = RealmPartyMembers(party, worker);
+            var manuals = members.ToDictionary(id => id, id => CurrentStudy(id, out _));
             foreach (var effect in effects ?? Array.Empty<GameEffect>())
             {
                 if (effect == null) continue;
                 int amount = Mathf.RoundToInt(effect.value);
                 if (effect.key == "cap")
                 {
-                    lines.AddRange(OutingCapRewards(effect.@ref, amount * OutingCapXp, worker, members));
+                    lines.AddRange(OutingCapRewards(amount * OutingCapXp, worker, members));
                     continue;
                 }
                 if (effect.key is "progress" or "rank" or "lineRank")
                 {
                     float total = effect.key == "progress" ? effect.value : amount * OutingRankXp;
                     foreach (string id in members)
-                        lines.Add(GrantRealmStudy(effect.@ref, total / members.Length, id,
-                            applyStudyMultiplier: effect.key == "progress" || members.Length > 1,
-                            showExperience: effect.key != "progress"));
+                        lines.Add(GrantRealmStudy(manuals[id], total / members.Length, id,
+                            applyStudyMultiplier: effect.key == "progress" || members.Length > 1));
                     continue;
                 }
                 if (effect.key == "injury" && amount > 0)
@@ -357,18 +357,18 @@ namespace Wuxia
             return lines;
         }
 
-        internal IEnumerable<string> OutingCapRewards(string lineId, int total, string worker,
+        internal IEnumerable<string> OutingCapRewards(int total, string worker,
             string[] members, bool preview = false)
         {
             string remainderRecipient = members.Contains(worker) ? worker : members[0];
             foreach (string id in members)
             {
                 int share = total / members.Length + (id == remainderRecipient ? total % members.Length : 0);
-                var line = RewardLine(lineId, id);
-                string category = EffectText.LineName(line?.id ?? lineId);
+                var line = RewardLine("martial", id);
+                string category = line == null ? "" : EffectText.LineName(line.id);
                 if (preview)
                 {
-                    yield return $"{SparName(id)}・{category}潛力上限經驗 +{share}";
+                    yield return $"{SparName(id)}・主修{category}潛力上限經驗 +{share}";
                     continue;
                 }
                 string ceiling = id == HeroId ? RankSystem.NormalMaxCap : RankSystem.CreationMaxCap;
@@ -376,12 +376,9 @@ namespace Wuxia
                 float gained = line == null ? 0 : share - RankSystem.AddCapProgress(line, share, RankSystem.Index(ceiling));
                 string cap = line?.cap != oldCap ? $"（潛力上限提升至 {line.cap}）" : "";
                 string unused = gained < share ? $"（可用 {gained:0.##}）" : "";
-                yield return $"{SparName(id)}・{category}潛力上限經驗 +{share}{unused}{cap}。";
+                yield return $"{SparName(id)}・主修{category}潛力上限經驗 +{share}{unused}{cap}。";
             }
         }
-
-        internal float RealmStudyExperience(SkillLine line, float share, string id, bool applyStudyMultiplier) =>
-            share * (id == HeroId && line != null && applyStudyMultiplier ? StudyMultiplier(line.id) : 1f);
 
         internal string[] RealmPartyMembers(IEnumerable<string> party, string worker)
         {
@@ -393,17 +390,33 @@ namespace Wuxia
         internal float RealmPartyLuck(IEnumerable<string> party, string worker) =>
             (float)RealmPartyMembers(party, worker).Average(id => AssignmentSystem.Attribute(this, id, "luk"));
 
-        internal string GrantRealmStudy(string lineId, float share, string worker, bool applyStudyMultiplier = true,
-            bool showExperience = false)
+        internal string GrantRealmStudy(MartialArt art, float share, string worker, bool applyStudyMultiplier,
+            bool preview = false)
         {
-            var line = RewardLine(string.IsNullOrEmpty(lineId) ? "martial" : lineId, worker);
-            float experience = RealmStudyExperience(line, share, worker, applyStudyMultiplier);
-            string oldRank = line?.rank;
-            float gained = TrainLine(line, experience);
-            string category = EffectText.LineName(line?.id ?? lineId);
-            string rank = line?.rank != oldRank ? $"（進階至 {line.rank}）" : "";
-            string xp = showExperience ? $"修習經驗 +{experience:0.##}，" : "";
-            return $"{SparName(worker)}・{category}{xp}修習進度 +{gained:0.##}{rank}。";
+            string name = SparName(worker);
+            if (art == null) return $"{name}・未在修練秘笈";
+            float experience = share * (worker == HeroId && applyStudyMultiplier ? StudyMultiplier(art.category) : 1f);
+            var option = worker == HeroId ? SkillMastery.Find(art.id) : null;
+            SkillProgress skill = null;
+            if (option != null)
+            {
+                var levels = Protagonist.skillLevels;
+                if (levels == null || levels.Length == 0)
+                {
+                    levels = SkillMastery.InitCreationLevels(Protagonist.skills);
+                    if (!preview) Protagonist.skillLevels = levels;
+                }
+                skill = levels.FirstOrDefault(entry => entry?.id == art.id);
+            }
+            string notice = "";
+            if (!preview && experience > 0f)
+            {
+                AddManualExperience(worker, art, experience);
+                notice = AdvanceSkillLevel(skill, option, experience);
+            }
+            string level = skill == null ? "" : $"（第 {skill.level}／{SkillMastery.MaxLevel} 級）";
+            return $"{name}・《{art.name}》經驗 +{experience:0.##}{level}" +
+                (notice.Length == 0 ? "" : "　" + notice);
         }
 
         internal SkillLine RewardLine(string id, string worker)

@@ -83,7 +83,7 @@ namespace Wuxia
                 var entry = RankSystem.Catalog.breakthroughs?.FirstOrDefault(value => value.id == PatrolBreakthrough);
                 return new[]
                 {
-                    ("武學奇遇", PatrolInsightChance(worker), string.Join("、", OutingCapRewards(entry?.target ?? "martial", (entry?.capDelta ?? 0) * OutingCapXp,
+                    ("武學奇遇", PatrolInsightChance(worker), string.Join("、", OutingCapRewards((entry?.capDelta ?? 0) * OutingCapXp,
                         worker, RealmPartyMembers(party, worker), preview: true)), "無上限經驗"),
                     ("秘境入口", PatrolRealmChance(worker, Story.rumorBonus, party), "發現 1 處，可選擇進入", "未發現入口")
                 };

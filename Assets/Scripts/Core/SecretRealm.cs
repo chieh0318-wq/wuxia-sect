@@ -719,25 +719,12 @@ namespace Wuxia
                 new GameEffect { key = "silver", value = silver }, new GameEffect { key = "reputation", value = reputation }
             });
             lines.Add($"銀兩 +{silver}、聲望 +{reputation}");
-            string category = EffectText.LineName(run.realm.line);
+            var manuals = members.Select(id => state.CurrentStudy(id, out _)).ToArray();
             int capXp = Mathf.RoundToInt((score == 3 ? 60 : score == 2 ? 30 : 0) * tier * rewardFactor);
             float studyShare = (score == 3 ? 1f : .5f) * (tier + 1) * rewardFactor / members.Length;
+            if (capXp > 0) lines.AddRange(state.OutingCapRewards(capXp, worker, members));
             for (int i = 0; i < members.Length; i++)
-            {
-                string id = members[i];
-                var line = state.RewardLine(run.realm.line, id);
-                if (capXp > 0)
-                {
-                    int share = capXp / members.Length + (i == 0 ? capXp % members.Length : 0);
-                    string ceiling = id == GameState.HeroId ? RankSystem.NormalMaxCap : RankSystem.CreationMaxCap;
-                    string oldCap = line?.cap;
-                    float gained = line == null ? 0 : share - RankSystem.AddCapProgress(line, share, RankSystem.Index(ceiling));
-                    string cap = line?.cap != oldCap ? $"（{category}潛力上限提升至 {line.cap}）" : "";
-                    lines.Add($"{state.SparName(id)}・{category}潛力上限經驗 +{gained:0.##}{cap}。");
-                }
-                // The original solo secret-realm grant used raw XP. Party shares use the hero's study bonus.
-                lines.Add(state.GrantRealmStudy(run.realm.line, studyShare, id, applyStudyMultiplier: members.Length > 1));
-            }
+                lines.Add(state.GrantRealmStudy(manuals[i], studyShare, members[i], applyStudyMultiplier: members.Length > 1));
             if (upgraded)
                 lines.Add($"幸運加成：裝備升階判定成功（隊伍平均幸運 {luck:0.#}，約 {upgradeChance:P0}）。");
             if (rewardFactor != 1f)

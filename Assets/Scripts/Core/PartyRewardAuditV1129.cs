@@ -66,11 +66,13 @@ namespace Wuxia
             Check(leader.injury == 1 && companion.injury == 0 && JsonUtility.ToJson(state.Protagonist) == heroBefore &&
                 LegacySystem.GetInventory(state.Story, "item_jinchuang") == medicine + 1, "herbalist injury and sect medicine");
             var training = herbalist.choices.Single(choice => choice.successEffects?.Any(e => e.key == "progress") == true);
-            float expected = GameState.ProgressFor(line, training.successEffects.Single(e => e.key == "progress").value);
+            var manual = MartialArts.Find(art);
+            float expected = training.successEffects.Single(e => e.key == "progress").value;
             state.ResolveRoad(training, true, worker);
-            Check(Mathf.Approximately(line.progress, expected) && JsonUtility.ToJson(state.Protagonist) == heroBefore,
+            Check(line.progress == 0 && Mathf.Approximately(state.ManualExperience(worker, manual).experience, expected) && JsonUtility.ToJson(state.Protagonist) == heroBefore,
                 "road progress trains the leader without the hero multiplier");
 
+            line.capProgress = 0;
             int qi = AttributeSystem.Index("qi"), baseQi = state.DiscipleAttributes(leader)[qi];
             string allocation = JsonUtility.ToJson(new DiscipleData { attrs = leader.attrs });
             int gear = state.Story.armoury?.Length ?? 0, silver = state.Silver;
@@ -84,7 +86,7 @@ namespace Wuxia
             }};
             state.ClaimTreasure(treasure, worker);
             var loaded = JsonUtility.FromJson<DiscipleData>(JsonUtility.ToJson(leader));
-            Check(sword.cap == "A" && sword.capProgress == 120 &&
+            Check(sword.cap == "A" && sword.capProgress == 0 && line.capProgress == 120 &&
                 state.DiscipleAttributes(loaded)[qi] == baseQi + 2 &&
                 JsonUtility.ToJson(new DiscipleData { attrs = loaded.attrs }) == allocation, "treasure cap and saved attribute bonus");
             Check(LegacySystem.GetInventory(state.Story, GameState.StoredManualPrefix + art) == 1 &&
@@ -96,11 +98,12 @@ namespace Wuxia
             var realm = SecretRealms.All.First(value => value.line == "sword");
             sword.progress = 0;
             sword.capProgress = 0;
-            float gain = GameState.ProgressFor(sword, 3f);
+            line.capProgress = 0;
             SecretRealms.Claim(state, new RealmRun { realm = realm, score = 3 }, worker, gearRoll: .5f);
             Check(RankSystem.Index(sword.rank) == swordRank && RankSystem.Index(sword.cap) == swordCap &&
-                Mathf.Approximately(sword.progress, gain) && sword.capProgress == 120 &&
-                JsonUtility.ToJson(state.RewardLine("sword", hero)) == heroSword, "secret realm trains leader's line");
+                sword.progress == 0 && sword.capProgress == 0 && line.capProgress == 120 &&
+                Mathf.Approximately(state.ManualExperience(worker, manual).experience, expected + 3f) &&
+                JsonUtility.ToJson(state.RewardLine("sword", hero)) == heroSword, "secret realm rewards the leader’s manual and major");
 
             var heroState = new GameState(data);
             heroState.Protagonist.major = "neigong";

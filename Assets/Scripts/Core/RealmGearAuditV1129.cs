@@ -152,6 +152,7 @@ namespace Wuxia
             {
                 var state = new GameState(data);
                 state.Protagonist.gear = Array.Empty<GearItem>();
+                state.Protagonist.major = realm.line;
                 var line = state.RewardLine(realm.line, GameState.HeroId);
                 line.rank = "B";
                 line.cap = "A";
@@ -161,7 +162,7 @@ namespace Wuxia
                     gearRoll: gearRoll);
                 int capXp = score == 3 ? 120 : score == 2 ? 60 : 0;
                 Check(line.rank == "B" && line.cap == "A" && line.capProgress == capXp &&
-                    Mathf.Approximately(line.progress, GameState.ProgressFor(line, score == 3 ? 3f : 1.5f)) &&
+                    line.progress == 0 &&
                     !reward.Any(text => text.Contains("潛力上限提升")) &&
                     (capXp == 0 || reward.Any(text => text.Contains($"潛力上限經驗 +{capXp}"))), "realm progress and cap XP");
                 Check(state.Equipped(realm.gearSlot).grade == GameState.GearGrades[grade] &&
@@ -169,17 +170,6 @@ namespace Wuxia
                     state.Reputation == reputation + state.ReputationEffect(2 + 2 * score),
                     $"realm grade, silver and reputation at score {score}, gear roll {gearRoll}");
             }
-
-            var nearRank = new GameState(data);
-            var trained = nearRank.RewardLine(realm.line, GameState.HeroId);
-            trained.rank = "B";
-            trained.cap = "A";
-            trained.progress = GameState.ProgressMaxFor(trained) - 1;
-            var run = new RealmRun { realm = realm, score = 2 };
-            SecretRealms.Claim(nearRank, run);
-            Check(trained.rank == "A" && trained.progress == 0, "full progress naturally reaches cap");
-            SecretRealms.Claim(nearRank, run);
-            Check(trained.rank == "A" && trained.progress == 0, "capped progress does not overflow");
 
             const string legacyMythic = "\"slot\":\"武器\",\"grade\":\"神兵\",\"name\":\"太阿古劍\",\"attack\":32";
             foreach (bool heroOwns in new[] { true, false })
@@ -208,20 +198,20 @@ namespace Wuxia
             var mid = SecretRealms.All.First(realm => realm.tier == 1);
             var low = SecretRealms.All.First(realm => realm.tier == 0);
             int luckIndex = AttributeSystem.Index("luk");
-            foreach (var (realm, score, luck, roll, grade, baseSilver, baseFame, baseCap, baseStudy) in new[]
+            foreach (var (realm, score, luck, roll, grade, baseSilver, baseFame, baseCap) in new[]
             {
-                (tomb, 3, 10, 0f, 2, 60, 8f, 120, 3f),
-                (mid, 2, 15, .216f, 2, 30, 4f, 30, 1f),
-                (mid, 2, 15, .217f, 1, 30, 4f, 30, 1f),
-                (mid, 2, 15, .30f, 1, 30, 4f, 30, 1f),
-                (tomb, 3, 20, .480f, 3, 60, 8f, 120, 3f),
-                (tomb, 3, 20, .481f, 2, 60, 8f, 120, 3f),
-                (tomb, 3, 25, .499f, 3, 60, 8f, 120, 3f),
-                (tomb, 3, 25, .50f, 2, 60, 8f, 120, 3f),
-                (low, 3, 20, 0f, 1, 20, 8f / 3f, 0, 1f),
-                (mid, 3, 20, 0f, 2, 40, 16f / 3f, 60, 2f),
-                (tomb, 3, 5, 0f, 2, 60, 8f, 120, 3f),
-                (tomb, 3, 2, 0f, 2, 60, 8f, 120, 3f)
+                (tomb, 3, 10, 0f, 2, 60, 8f, 120),
+                (mid, 2, 15, .216f, 2, 30, 4f, 30),
+                (mid, 2, 15, .217f, 1, 30, 4f, 30),
+                (mid, 2, 15, .30f, 1, 30, 4f, 30),
+                (tomb, 3, 20, .480f, 3, 60, 8f, 120),
+                (tomb, 3, 20, .481f, 2, 60, 8f, 120),
+                (tomb, 3, 25, .499f, 3, 60, 8f, 120),
+                (tomb, 3, 25, .50f, 2, 60, 8f, 120),
+                (low, 3, 20, 0f, 1, 20, 8f / 3f, 0),
+                (mid, 3, 20, 0f, 2, 40, 16f / 3f, 60),
+                (tomb, 3, 5, 0f, 2, 60, 8f, 120),
+                (tomb, 3, 2, 0f, 2, 60, 8f, 120)
             })
             {
                 var state = new GameState(data);
@@ -234,7 +224,6 @@ namespace Wuxia
                 var line = state.RewardLine(realm.line, leader.id);
                 int silver = state.Silver, fame = state.Reputation;
                 float factor = AttributeSystem.FortuneFactor(Mathf.Clamp(luck, 5, 20));
-                float study = GameState.ProgressFor(line, baseStudy * factor);
                 var run = new RealmRun { realm = realm, score = score };
                 var reward = SecretRealms.Claim(state, run, leader.id, gearRoll: .5f, upgradeRoll: roll);
                 string scenario = $"{realm.id}, score {score}, luck {luck}, roll {roll}";
@@ -242,7 +231,7 @@ namespace Wuxia
                     $"luck grade for {scenario}");
                 Check(state.Silver == silver + Mathf.RoundToInt(baseSilver * factor) &&
                     state.Reputation == fame + state.ReputationEffect(Mathf.RoundToInt(baseFame * factor)) &&
-                    line.capProgress == Mathf.RoundToInt(baseCap * factor) && Mathf.Approximately(line.progress, study),
+                    line.capProgress == Mathf.RoundToInt(baseCap * factor) && line.progress == 0,
                     $"luck reward amounts for {scenario}");
                 Check(reward.Any(entry => entry.Contains("幸運加成")) == (luck != 10), $"luck result text for {scenario}");
                 if (grade == 3)
@@ -260,13 +249,26 @@ namespace Wuxia
             var tomb = SecretRealms.All.Single(realm => realm.id == "sword_tomb");
             int luckIndex = AttributeSystem.Index("luk");
             var party = new[] { "realm_party_leader", hero, "realm_party_companion" };
+            var manual = MartialArts.All.First(art => art.category == "qinggong" &&
+                SkillMastery.Find(art.id)?.cost == 1);
+            var competing = MartialArts.All.First(art => art.category == manual.category &&
+                SkillMastery.Find(art.id)?.cost == 2);
             GameState Fixture(RealmData realm, int leaderLuck, int heroLuck, int companionLuck)
             {
                 var state = new GameState(data);
                 state.Protagonist.gear = Array.Empty<GearItem>();
                 state.Protagonist.attributeBonuses = new int[AttributeSystem.Count];
                 state.Protagonist.attributeBonuses[luckIndex] = heroLuck - AssignmentSystem.Attribute(state, hero, "luk");
-                state.Protagonist.study = new[] { new StoryValue { id = realm.line, value = 50 } };
+                state.Protagonist.major = realm.line;
+                state.Protagonist.study = new[] { new StoryValue { id = manual.category, value = 50 } };
+                state.Protagonist.skills = new[] { manual.id, competing.id };
+                state.Protagonist.arts = Array.Empty<string>();
+                state.Protagonist.skillLevels = new[] { new SkillProgress { id = manual.id, level = 1 },
+                    new SkillProgress { id = competing.id, level = 1 } };
+                var manualLine = state.RewardLine(manual.category, hero);
+                manualLine.rank = "B";
+                manualLine.cap = "A";
+                Check(state.AssignStudy(hero, manual.id), "hero studies the selected lower-cost manual");
                 var heroLine = state.RewardLine(realm.line, hero);
                 heroLine.rank = "B";
                 heroLine.cap = "A";
@@ -278,6 +280,11 @@ namespace Wuxia
                     member.attributeBonuses[luckIndex] = luck - AttributeSystem.Base;
                     state.Disciples.Add(member);
                 }
+                var leader = state.Disciples.Single(member => member.id == party[0]);
+                leader.lines[0].rank = "C";
+                leader.lines = leader.lines.Append(new SkillLine { id = manual.category, rank = "B", cap = "A" }).ToArray();
+                leader.learnedArts = new[] { manual.id };
+                Check(state.AssignStudy(leader.id, manual.id), "disciple manual fixture");
                 return state;
             }
 
@@ -287,12 +294,31 @@ namespace Wuxia
             var result = SecretRealms.Claim(state, run, party[0], gearRoll: .5f, party: party);
             foreach (string id in party)
             {
-                var line = state.RewardLine(tomb.line, id);
-                float expected = GameState.ProgressFor(line, id == hero ? state.StudyMultiplier(line.id) : 1f);
-                Check(line.capProgress == 40 && Mathf.Approximately(line.progress, expected), $"equal XP share for {id}");
-                Check(result.Any(text => text.StartsWith(state.SparName(id) + "・") && text.Contains("上限經驗 +40")) &&
-                    result.Any(text => text.StartsWith(state.SparName(id) + "・") && text.Contains("修習進度 +")),
-                    $"named XP shares for {id}");
+                var major = state.RewardLine("martial", id);
+                Check(major.capProgress == 40 && state.RewardLine(tomb.line, id).progress == 0,
+                    $"major cap and no realm line progress for {id}");
+                Check(result.Any(value => value.StartsWith(state.SparName(id) + "・主修") &&
+                    value.Contains("上限經驗 +40")), $"named cap share for {id}");
+                CheckManual(state, result, id, id == hero ? state.StudyMultiplier(manual.category) : 1f);
+            }
+            Check(state.RewardLine(tomb.line, party[0]).capProgress == 0 &&
+                Mathf.Approximately(state.Protagonist.skillLevels[0].xp,
+                    state.StudyMultiplier(manual.category) * BalanceV1126c.Martial.skillXpPerExp) &&
+                state.Protagonist.skillLevels[1].xp == 0, $"realm level XP targets exactly the selected manual " +
+                    $"(realm cap {state.RewardLine(tomb.line, party[0]).capProgress}, " +
+                    $"skills {string.Join(", ", state.Protagonist.skillLevels.Select(skill => $"{skill.id} {skill.xp}"))})");
+
+            void CheckManual(GameState sample, List<string> text, string id, float expected)
+            {
+                var practice = sample.ManualExperience(id, manual);
+                string name = sample.SparName(id);
+                if (id == party[2])
+                    Check(practice == null && !sample.Story.manualTraining.Any(record => record.id.StartsWith(id + ":")) &&
+                        text.Contains(name + "・未在修練秘笈"), "cap recipient without a studying manual receives no manual XP");
+                else
+                    Check(practice != null && Mathf.Approximately(practice.experience, expected) &&
+                        text.Any(line => line.StartsWith($"{name}・《{manual.name}》經驗 +{expected:0.##}")),
+                        $"manual share and title for {id}");
             }
             Check(state.Silver == silver + 60 && state.Reputation == fame + state.ReputationEffect(8) &&
                 state.Equipped(tomb.gearSlot, state.Disciples.Single(member => member.id == party[0]))?.grade == "精品" &&
@@ -315,8 +341,10 @@ namespace Wuxia
                     mixed.Silver == silver + Mathf.RoundToInt(60 * factor) &&
                     result.Any(text => text.Contains("隊伍平均幸運")) &&
                     result.Any(text => text.Contains("裝備升階判定成功")) == upgraded, "fractional luck and upgrade boundary");
-                Check(party.Select(id => mixed.RewardLine(tomb.line, id).capProgress).SequenceEqual(new[] { 47f, 45f, 45f }),
+                Check(party.Select(id => mixed.RewardLine("martial", id).capProgress).SequenceEqual(new[] { 47f, 45f, 45f }),
                     "integer XP remainder goes to the leader");
+                foreach (string id in party)
+                    CheckManual(mixed, result, id, factor * (id == hero ? mixed.StudyMultiplier(manual.category) : 1f));
                 if (upgraded)
                     Check(SecretRealms.Claim(mixed, run, party[0], gearRoll: 0, party: party)[0]
                         .Contains("已現世，改得精品"), "party cannot duplicate a relic");
@@ -343,7 +371,8 @@ namespace Wuxia
 
             var roadState = Fixture(tomb, 10, 10, 20);
             roadState.Protagonist.major = tomb.line;
-            var ownLine = new SkillLine { id = "neigong", rank = "A", cap = "A+" };
+            var ownLine = new SkillLine { id = "neigong", rank = "B", cap = "A" };
+            roadState.RewardLine(tomb.line, party[2]).rank = "C";
             roadState.Disciples.Single(member => member.id == party[2]).lines = new[] { roadState.RewardLine(tomb.line, party[2]), ownLine };
             var effects = new[]
             {
@@ -360,16 +389,10 @@ namespace Wuxia
             int gear = roadState.Story.armoury?.Length ?? 0;
             result = roadState.ResolveRoad(new RoadChoice { successEffects = effects }, true, party[0], party, injuryRoll: 1);
             foreach (string id in party)
-            {
-                var line = roadState.RewardLine("martial", id);
-                float expected = GameState.ProgressFor(line, id == hero ? roadState.StudyMultiplier(line.id) : 1);
-                Check(Mathf.Approximately(line.progress, expected) &&
-                    result.Any(text => text.StartsWith(roadState.SparName(id) + "・") && text.Contains("修習進度 +")),
-                    $"road trains each member's own line and reports their share for {id}");
-            }
-            Check(roadState.RewardLine(tomb.line, party[2]).progress == 0 && ownLine.progress > 0 &&
-                party.All(id => roadState.RewardLine(tomb.line, id).cap == "A" &&
-                    roadState.RewardLine(tomb.line, id).capProgress == 40) &&
+                CheckManual(roadState, result, id, id == hero ? roadState.StudyMultiplier(manual.category) : 1f);
+            Check(party.All(id => roadState.RewardLine(tomb.line, id).progress == 0 &&
+                    roadState.RewardLine("martial", id).capProgress == 40) && ownLine.progress == 0 &&
+                roadState.RewardLine(tomb.line, party[2]).capProgress == 0 &&
                 AssignmentSystem.Attribute(roadState, party[0], "qi") == qi + 2 &&
                 roadState.Disciples.Single(member => member.id == party[0]).injury == 0 && roadState.Disciples.Single(member => member.id == party[2]).injury == 0 && roadState.Protagonist.injury == 0 &&
                 roadState.Silver == silver + 15 && roadState.Story.armoury.Length == gear + 1 &&
@@ -377,8 +400,9 @@ namespace Wuxia
                 "road cap split, guaranteed leader attribute, missed wounds and sect loot");
 
             var treasureState = Fixture(tomb, 10, 10, 10);
-            treasureState.ClaimTreasure(new TreasureSite { id = "party_audit", rewards = new[] { effects[0] } }, party[0], party);
-            Check(party.All(id => treasureState.RewardLine("martial", id).progress > 0), "treasure shares XP");
+            result = treasureState.ClaimTreasure(new TreasureSite { id = "party_audit", rewards = new[] { effects[0] } }, party[0], party);
+            foreach (string id in party)
+                CheckManual(treasureState, result, id, id == hero ? treasureState.StudyMultiplier(manual.category) : 1f);
 
             var riskSite = new TreasureSite { id = "risk_audit", rewards = new[] { effects[1], effects[2] } };
             var solo = Fixture(tomb, 10, 10, 10);
@@ -392,7 +416,7 @@ namespace Wuxia
             var risk = Fixture(tomb, 20, 20, 10);
             var originalQi = party.Select(id => AssignmentSystem.Attribute(risk, id, "qi")).ToArray();
             result = risk.ClaimTreasure(riskSite, party[0], party, id => id == hero ? .49f : .50f);
-            Check(party.All(id => risk.RewardLine(tomb.line, id).capProgress == 40 &&
+            Check(party.All(id => risk.RewardLine("martial", id).capProgress == 40 &&
                     result.Any(text => text.StartsWith(risk.SparName(id) + "・") && text.Contains("上限經驗 +40"))) &&
                 party.Select(id => AssignmentSystem.Attribute(risk, id, "qi")).SequenceEqual(
                     new[] { originalQi[0] + 2, originalQi[1] + 2, originalQi[2] }), "three cap shares and companion attribute boundary");
@@ -401,8 +425,7 @@ namespace Wuxia
             cave.Protagonist.major = tomb.line;
             var cavePreview = cave.AssignmentOutcomes("explore", party[0], party).Single(entry => entry.Label == "武學奇遇").Success;
             result = new List<string> { cave.TryBreakthrough(GameState.PatrolBreakthrough, 1, worker: party[0], party: party) };
-            Check(party.All(id => cave.RewardLine("martial", id).cap == "A" &&
-                    cave.RewardLine("martial", id).capProgress == 40 && cavePreview.Contains(cave.SparName(id) + "・")) &&
+            Check(party.All(id => cave.RewardLine("martial", id).capProgress == 40 && cavePreview.Contains(cave.SparName(id) + "・")) &&
                 result[0].Contains("上限經驗 +40") && cavePreview.Contains("上限經驗 +40") &&
                 cave.Disciples.Single(member => member.id == party[0]).learnedArts.Contains("wuming_gujian") &&
                 cave.TryBreakthrough(GameState.PatrolBreakthrough, 1, worker: party[0], party: party) == "",
@@ -412,29 +435,23 @@ namespace Wuxia
                 .Single(choice => choice.type == "battle");
             var rankReward = new GameEffect { key = "lineRank", @ref = tomb.line, value = 1 };
             var studyState = Fixture(tomb, 10, 10, 10);
-            float expectedHeroXp = 50 * studyState.StudyMultiplier(tomb.line);
+            float expectedHeroXp = 50 * studyState.StudyMultiplier(manual.category);
             string impact = studyState.RoadImpact(new RoadChoice { type = "battle",
                 successEffects = new[] { effects[1], effects[2], rankReward }, failureEffects = tiger.failureEffects }, party[0], party);
-            Check(party.All(id => impact.Contains($"{studyState.SparName(id)}・{EffectText.LineName(tomb.line)}潛力上限經驗 +40") &&
-                    impact.Contains($"{studyState.SparName(id)}・{EffectText.LineName(tomb.line)}修習經驗 +{(id == hero ? expectedHeroXp : 50):0.##}")) &&
+            Check(party.All(id => impact.Contains($"{studyState.SparName(id)}・主修" +
+                    $"{EffectText.LineName(studyState.RewardLine("martial", id).id)}潛力上限經驗 +40")) &&
+                impact.Contains($"《{manual.name}》經驗 +{expectedHeroXp:0.##}") && impact.Contains("未在修練秘笈") &&
                 impact.Contains("35%") && impact.Contains("可能重傷") && impact.Contains("領隊必得") && impact.Contains("50%"),
-                "three-person impact previews show named XP shares and both chances");
-            var expectedLines = party.Select(id =>
-            {
-                var line = JsonUtility.FromJson<SkillLine>(JsonUtility.ToJson(studyState.RewardLine(tomb.line, id)));
-                GameState.TrainLine(line, id == hero ? expectedHeroXp : 50);
-                return line;
-            }).ToArray();
+                "three-person impact previews show the manual, major and both chances");
             result = studyState.GrantRealmRewards(new[] { rankReward }, party[0], party);
-            for (int i = 0; i < party.Length; i++)
-            {
-                var line = studyState.RewardLine(tomb.line, party[i]);
-                Check(line.rank == expectedLines[i].rank && Mathf.Approximately(line.progress, expectedLines[i].progress),
-                    $"lineRank grants study XP on the tier curve for {party[i]}");
-            }
+            foreach (string id in party)
+                CheckManual(studyState, result, id, id == hero ? expectedHeroXp : 50);
+            Check(studyState.Protagonist.skillLevels[0].level > 1 && studyState.Protagonist.skillLevels[1].level == 1,
+                "level-ups apply only to the selected manual");
             var soloStudy = Fixture(tomb, 10, 10, 10);
             result = soloStudy.GrantRealmRewards(new[] { new GameEffect { key = "rank", @ref = tomb.line, value = 1 } });
-            Check(result.Single().Contains("修習經驗 +150"), "solo rank effect grants 150 XP before the tier curve");
+            CheckManual(soloStudy, result, hero, 150);
+            Debug.Log("STUDYXP PASS");
 
             var floorChoice = new RealmChoice { label = "探路", attr = "str" };
             var soloFloor = new RealmRun { realm = tomb };
@@ -541,17 +558,17 @@ namespace Wuxia
                 {
                     var state = new GameState(data);
                     state.Protagonist.gear = Array.Empty<GearItem>();
-                    var line = state.RewardLine(realm.line, GameState.HeroId);
+                    state.Protagonist.major = realm.line;
+                var line = state.RewardLine(realm.line, GameState.HeroId);
                     line.rank = "B";
                     line.cap = "A";
                     line.progress = line.capProgress = 0;
-                    float study = GameState.ProgressFor(line, (mid ? 1f : .5f) * (score == 3 ? 2 : 1));
                     int silver = state.Silver, fame = state.Reputation;
                     int capXp = mid && score >= 2 ? (score == 3 ? 60 : 30) : 0;
                     string grade = score == 0 ? "凡品" : mid && score == 3 ? "精品" : "良品";
                     SecretRealms.Claim(state, new RealmRun { realm = realm, score = score }, gearRoll: 0);
                     Check(state.Equipped(realm.gearSlot)?.grade == grade && line.cap == "A" &&
-                        line.capProgress == capXp && Mathf.Approximately(line.progress, study) &&
+                        line.capProgress == capXp && line.progress == 0 &&
                         state.Silver == silver + silverByScore[score] &&
                         state.Reputation == fame + state.ReputationEffect(fameByScore[score]), $"rewards for {realm.id}, score {score}");
                     if (score != 3) continue;
@@ -564,6 +581,7 @@ namespace Wuxia
 
             var tomb = high.Single(realm => realm.id == "sword_tomb");
             var nearCap = new GameState(data);
+            nearCap.Protagonist.major = tomb.line;
             var sword = nearCap.RewardLine(tomb.line, GameState.HeroId);
             sword.cap = "A";
             sword.capProgress = 200;

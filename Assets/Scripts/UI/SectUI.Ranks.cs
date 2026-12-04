@@ -62,6 +62,12 @@ namespace Wuxia
                 Fill(label.rectTransform);
                 if (!string.IsNullOrEmpty(memberId)) CharacterTalentRow(progressState.TalentsOf(memberId), memberId == GameState.HeroId); // v1126e #3
             }
+            if (progressState != null && !string.IsNullOrEmpty(memberId))
+            {
+                var arts = (memberId == GameState.HeroId ? progressState.ProtagonistArts : progressState.ArtsOf(member)).ToArray();
+                if (arts.Length > 0) AddLine(modalList, "已習武學", 22);
+                foreach (var art in arts) MartialArtListEntry(modalList, art.id, lines, progressState, memberId);
+            }
             SkillColumns(lines, progressState: progressState, memberId: memberId);
         }
 

@@ -49,7 +49,8 @@ namespace Wuxia
                     var art = MartialArts.Find(artId);
                     if (art == null) continue;
                     ui.CreationChoice($"《{art.name}》 ×{entry.value}", art.desc, null,
-                        () => ChooseManualReader(artId, art.name), icon: UiKit.SkillIcon(art.category));
+                        () => ChooseManualReader(artId, art.name), icon: UiKit.SkillIcon(art.category),
+                        hoverTip: () => ui.MartialArtTip(art, null));
                 }
             }
             else ui.CreationChoice($"作坊材料 ×{state.Story.materials}", "用於營造與坊間工事。", null, null, icon: "skill_construction");

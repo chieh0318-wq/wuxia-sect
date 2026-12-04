@@ -387,7 +387,7 @@ namespace Wuxia
             selected.Count < limit && Spent + option.cost <= budget && TalentRules.Compatible(option, selected)
             && (!RankSystem.IsHighTierSkill(option) || !selected.Any(RankSystem.IsHighTierSkill));
 
-        private void ShowPick(CreationOption option, string group, int budget, int limit, Action redraw)
+        private void ShowPick(CreationOption option, string group, int budget, int limit, Action redraw, SkillLine[] skillLines = null)
         {
             bool picked = selected.Contains(option);
             bool laterOnly = option.legendClass == "laterOnly";
@@ -396,13 +396,15 @@ namespace Wuxia
             string description = option.rarity == "legendary"
                 ? option.desc + (laterOnly ? $"｜創角不可選・{option.unlockHint}" : available || picked ? "｜創角可選" : "｜創角目前不可選")
                 : option.heroSummary ?? option.desc;
+            var martialArt = skillLines != null && RankSystem.IsCombat(option.category) ? MartialArts.Find(option.id) : null;
             ui.CreationChoice(label, description, null, available ? () =>
             {
                 if (picked) selected.Remove(option);
                 else selected.Add(option);
                 redraw();
             } : null, option.rarity ?? "common", picked, option.cost, tags: Details(option),
-                icon: UiKit.TalentIcon(option));
+                icon: UiKit.TalentIcon(option), hoverTip: martialArt == null ? null :
+                    () => ui.MartialArtTip(martialArt, skillLines, creation: true));
         }
 
         /// <summary>Gameplay effects of an option as a compact tag line (「武力 +2・身法 +2」).</summary>
@@ -562,7 +564,7 @@ namespace Wuxia
             var production = arts.Where(art => !RankSystem.IsCombat(art.category)).ToArray();
             ui.CreationArts(combat, production, scrollPosition, option =>
                 ShowPick(option, RankSystem.Categories.FirstOrDefault(category => category.id == option.category)?.name,
-                    skills.budget, int.MaxValue, () => ShowSkills(ui.ArtsScrollPosition)));
+                    skills.budget, int.MaxValue, () => ShowSkills(ui.ArtsScrollPosition), sheet.lines));
         }
 
         private void CompleteSkills()

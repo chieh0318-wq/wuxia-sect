@@ -11,6 +11,8 @@ namespace Wuxia
     {
         public StoryCharacter person;
         public string faction, stance, arts, biography, bond, talents, study;
+        public string[] artIds;
+        public GameState artState;
         public string[] talentIds; // v1126e #3: hover / click the 天賦 lines for exact effects
         public SkillLine[] lines;
         public SkillProgress[] skillLevels;
@@ -324,6 +326,8 @@ namespace Wuxia
             var bio = ScrollList(sheet, new Vector2(pad, 84), new Vector2(-pad - 14, lower - 8));
             if (!string.IsNullOrEmpty(info.study)) BioLine(info.study, 21, CardGold);
             BioLine("拿手武學與技藝（移入或點擊看升級／潛力所需經驗）", 22, CardGold);
+            foreach (string id in info.artIds ?? Array.Empty<string>())
+                MartialArtListEntry(bio, id, info.lines, info.artState, info.person.id);
             var artsLine = BioLine(string.IsNullOrEmpty(info.arts) ? "尚無記載" : info.arts, 18, CardText);
             if (info.lines?.Length > 0)
             {
@@ -478,7 +482,10 @@ namespace Wuxia
             Field("與主角的關係", person.relation);
             Field("好感", $"{relation:+0;-0;0}");
             if (person.signatureSkills?.Length > 0)
-                Field("拿手絕藝", string.Join("、", person.signatureSkills));
+            {
+                AddLine(modalList, "拿手絕藝");
+                foreach (string id in person.signatureSkills) MartialArtListEntry(modalList, id, person.lines);
+            }
             foreach (var quest in quests)
             {
                 AddLine(modalList, quest.title ?? "人物逸事", 28);

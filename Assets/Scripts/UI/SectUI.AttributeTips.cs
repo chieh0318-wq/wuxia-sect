@@ -36,7 +36,7 @@ namespace Wuxia
         {
             var canvas = target != null ? target.GetComponentInParent<Canvas>() : null;
             if (canvas == null || string.IsNullOrEmpty(text)) return;
-            var root = target.IsChildOf(modal) ? modal : (RectTransform)canvas.rootCanvas.transform;
+            var root = modal != null && target.IsChildOf(modal) ? modal : (RectTransform)canvas.rootCanvas.transform;
             if (attributeTip == null || attributeTip.parent != root)
             {
                 if (attributeTip != null) UnityEngine.Object.Destroy(attributeTip.gameObject);
@@ -51,11 +51,23 @@ namespace Wuxia
                 Fill(attributeTipText.rectTransform, 12);
             }
             attributeTipText.text = text;
-            int lines = text.Split('\n').Length;
-            // v1126c PC3 #3: long formula lines wrap, so size the box from the wrapped text height.
-            float width = text.Length > 150 ? 600 : 440;
-            attributeTip.sizeDelta = new Vector2(width, 200);
-            var size = new Vector2(width, Mathf.Max(lines * 25, attributeTipText.preferredHeight) + 26);
+            var bounds = root.rect;
+            const float margin = 8f;
+            float width = Mathf.Min(text.Length > 150 ? 600 : 440, bounds.width - 2 * margin);
+            float maxHeight = bounds.height - 2 * margin;
+            if (width <= 0 || maxHeight <= 0) return;
+            attributeTip.sizeDelta = new Vector2(width, maxHeight);
+            attributeTipText.resizeTextForBestFit = false;
+            attributeTipText.verticalOverflow = VerticalWrapMode.Overflow;
+            float height = Mathf.Max(text.Split('\n').Length * 25, attributeTipText.preferredHeight) + 26;
+            if (height > maxHeight)
+            {
+                attributeTipText.verticalOverflow = VerticalWrapMode.Truncate;
+                attributeTipText.resizeTextMinSize = 12;
+                attributeTipText.resizeTextMaxSize = 18;
+                attributeTipText.resizeTextForBestFit = true;
+            }
+            var size = new Vector2(width, Mathf.Min(height, maxHeight));
             attributeTip.pivot = new Vector2(0, 1);
             attributeTip.anchorMin = attributeTip.anchorMax = new Vector2(.5f, .5f);
             attributeTip.sizeDelta = size;
@@ -63,11 +75,10 @@ namespace Wuxia
             target.GetWorldCorners(corners);
             Vector2 below = root.InverseTransformPoint(corners[0]);
             Vector2 above = root.InverseTransformPoint(corners[1]);
-            var bounds = root.rect;
-            float x = Mathf.Clamp(below.x, bounds.xMin + 8, bounds.xMax - size.x - 8);
+            float x = Mathf.Clamp(below.x, bounds.xMin + margin, bounds.xMax - size.x - margin);
             float y = below.y - 6;
-            if (y - size.y < bounds.yMin + 8) y = above.y + size.y + 6;
-            y = Mathf.Clamp(y, bounds.yMin + size.y + 8, bounds.yMax - 8);
+            if (y - size.y < bounds.yMin + margin) y = above.y + size.y + 6;
+            y = Mathf.Clamp(y, bounds.yMin + size.y + margin, bounds.yMax - margin);
             attributeTip.anchoredPosition = new Vector2(x, y) - bounds.center;
             attributeTip.SetAsLastSibling();
             attributeTip.gameObject.SetActive(true);

@@ -185,7 +185,8 @@ namespace Wuxia
             {
                 var line = state.MemberLines(member).FirstOrDefault(entry => entry.id == art.category);
                 Action run = GameState.CanAdvance(line) ? () => Select(art.id) : null;
-                ui.CreationChoice(art.name, GameState.MartialLineProgress(line), null, run, icon: UiKit.SkillIcon(art.category));
+                ui.CreationChoice(art.name, GameState.MartialLineProgress(line), null, run, icon: UiKit.SkillIcon(art.category),
+                    hoverTip: () => ui.MartialArtTip(art, state.MemberLines(member), state, member));
             }
             void Select(string id)
             {
@@ -194,5 +195,65 @@ namespace Wuxia
                 back();
             }
         }
+#if UNITY_EDITOR
+        public static void AuditMartialArtTips()
+        {
+            var host = new GameObject("ARTTIP Bootstrap");
+            host.SetActive(false);
+            var game = host.AddComponent<GameBootstrap>();
+            game.state = new GameState(GameData.Load());
+            game.ui = new SectUI(() => { });
+            var root = GameObject.Find("Sect UI");
+            try
+            {
+                var state = game.state;
+                var hero = state.Protagonist;
+                var art = MartialArts.All.First(entry => entry.Combat && SkillMastery.Find(entry.id)?.cost == 1);
+                hero.skills = new[] { art.id };
+                hero.skillLevels = SkillMastery.InitCreationLevels(hero.skills);
+                var line = state.MemberLines(GameState.HeroId).Single(entry => entry.id == art.category);
+                line.rank = "B";
+                line.cap = "A";
+                LegacySystem.AddInventory(state.Story, GameState.StoredManualPrefix + art.id, 1);
+
+                game.OpenStudyOrders(GameState.HeroId, () => { });
+                Hover("study orders");
+                game.ShowProtagonist();
+                Hover("character page");
+                game.ShowSectInventory(2);
+                Hover("inventory");
+                Debug.Log("ARTTIP PASS");
+
+                void Hover(string page)
+                {
+                    Canvas.ForceUpdateCanvases();
+                    var card = root.GetComponentsInChildren<TalentTipHover>()
+                        .First(chip => chip.Text().StartsWith("【" + art.name + "】"));
+                    card.OnPointerEnter(null);
+                    var panel = root.GetComponentsInChildren<RectTransform>()
+                        .Single(rect => rect.name == "屬性提示");
+                    var text = panel.GetComponentInChildren<UnityEngine.UI.Text>().text;
+                    var canvas = (RectTransform)panel.GetComponentInParent<Canvas>().rootCanvas.transform;
+                    var corners = new Vector3[4];
+                    panel.GetWorldCorners(corners);
+                    if (!new[] { "效果：", "品階：", "下階：", "招式：" }.All(text.Contains) ||
+                        !text.Contains(art.desc) ||
+                        (page != "inventory" && (!text.Contains("目前第 3／10 級") || !text.Contains("下級："))) ||
+                        panel.rect.width <= 0 || panel.rect.height <= 0 ||
+                        panel.GetSiblingIndex() != panel.parent.childCount - 1 ||
+                        corners.Any(corner => !canvas.rect.Contains(canvas.InverseTransformPoint(corner))))
+                        throw new InvalidOperationException("ARTTIP " + page + " " + text);
+                    card.OnPointerExit(null);
+                    if (panel.gameObject.activeSelf) throw new InvalidOperationException("ARTTIP hover exit");
+                }
+            }
+            finally
+            {
+                game.ui.CloseModal(force: true);
+                DestroyImmediate(root);
+                DestroyImmediate(host);
+            }
+        }
+#endif
     }
 }

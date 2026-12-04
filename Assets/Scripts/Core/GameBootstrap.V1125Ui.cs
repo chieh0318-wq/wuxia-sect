@@ -362,12 +362,8 @@ namespace Wuxia
         {
             var hero = state.Protagonist;
             var lines = new List<string> { "已參悟的秘笈與武學：" };
-            foreach (string id in hero.arts ?? Array.Empty<string>())
-            {
-                var art = MartialArts.Find(id);
-                if (art != null) lines.Add($"【{art.name}】{EffectText.LineName(art.category)}・{art.tier}　{art.desc}");
-            }
-            if (lines.Count == 1) lines.Add("尚未參悟秘笈。秘笈可從奇遇、秘境與師承取得，取得時立即參悟。");
+            var arts = state.ProtagonistArts.ToArray();
+            if (arts.Length == 0) lines.Add("尚未參悟秘笈。秘笈可從奇遇、秘境與師承取得。");
             int jin = LegacySystem.GetInventory(state.Story, "item_jinchuang"), jiu = LegacySystem.GetInventory(state.Story, "item_jiuzhuan");
             lines.Add($"丹藥：金創靈藥 {jin}　九轉回元丹 {jiu}（戰鬥中亦可服用）。");
             lines.Add(hero.injury > 0 ? $"目前傷勢 {hero.injury}，服藥可療傷。" : "目前無傷。");
@@ -377,7 +373,11 @@ namespace Wuxia
                 ("服用九轉回元丹\n傷勢全癒", jiu > 0 && hero.injury > 0 ? () => UsePill("item_jiuzhuan", 99) : null),
                 ("‹ 返回主角頁", ShowProtagonist)
             };
-            ui.ShowModal("秘笈與丹藥", lines, buttons);
+            ui.ShowCreation("秘笈與丹藥", lines, buttons, null);
+            foreach (var art in arts)
+                ui.CreationChoice(art.name, $"{EffectText.LineName(art.category)}・{art.tier}", null, null,
+                    icon: UiKit.SkillIcon(art.category),
+                    hoverTip: () => ui.MartialArtTip(art, hero.lines, state, GameState.HeroId));
             ui.SizeModal(1300, 680);
             ui.FitModalButtons(1300);
         }

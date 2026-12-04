@@ -76,6 +76,8 @@ namespace Wuxia
             }
             var biography = ScrollList(card, new Vector2(20, 59), new Vector2(-20, -361));
             AddLine(biography, candidate.blurb ?? "", 20);
+            foreach (string id in candidate.signatureSkills ?? Array.Empty<string>())
+                MartialArtListEntry(biography, id, candidate.lines, member: candidate.id);
             var acceptButton = Button(card, accept == null ? reason : $"收為弟子　銀 {silver}", accept);
             Anchor(acceptButton, Vector2.zero, Vector2.right, new(18, 12), new(-18, 53));
             acceptButton.GetComponent<Button>().interactable = accept != null;
@@ -293,7 +295,11 @@ namespace Wuxia
             if (!string.IsNullOrEmpty(knownLines))
                 InfoLine($"專長武學　{knownLines}");
             if (person.signatureSkills?.Length > 0)
-                InfoLine($"拿手絕藝　{string.Join("、", person.signatureSkills)}");
+            {
+                InfoLine("拿手絕藝");
+                foreach (string id in person.signatureSkills)
+                    MartialArtListEntry(modalList, id, person.lines, member: person.id);
+            }
             if (!string.IsNullOrWhiteSpace(person.background))
                 InfoLine($"身世　{person.background}", KoeiUiKit.IvoryMuted);
             if (!string.IsNullOrWhiteSpace(person.relation))

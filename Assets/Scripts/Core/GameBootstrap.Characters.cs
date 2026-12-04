@@ -365,12 +365,12 @@ namespace Wuxia
                 .OrderByDescending(line => RankSystem.Index(line.rank))
                 .Select(line => (RankSystem.Categories.FirstOrDefault(category => category.id == line.id)?.name ?? line.id) +
                     " " + RankSystem.FormatKnown(line.rank, line.cap));
-            string arts = string.Join("　", (person.signatureSkills ?? Array.Empty<string>()).Select(skill => "【" + skill + "】"));
+            var artIds = (hero ? state.ProtagonistArts.Select(art => art.id)
+                : disciple != null ? state.ArtsOf(disciple).Select(art => art.id)
+                : person.signatureSkills ?? Array.Empty<string>()).ToArray();
             string tiers = string.Join("　", lines);
-            if (!string.IsNullOrEmpty(tiers)) arts = string.IsNullOrEmpty(arts) ? "武學　" + tiers : arts + "\n武學　" + tiers;
-            // v1125 #18: life skills (醫術、鍛造、經商…) sit beside the martial lines for comparing who to send.
             string life = LifeSkillSummary(DirectorySkillLines(person), int.MaxValue);
-            arts = string.IsNullOrEmpty(arts) ? "生活　" + life : arts + "\n生活　" + life;
+            string arts = (string.IsNullOrEmpty(tiers) ? "" : "武學　" + tiers + "\n") + "生活　" + life;
             string biography = string.Join("\n", new[]
             {
                 string.IsNullOrWhiteSpace(person.personality) ? null : "性情　" + person.personality,
@@ -420,6 +420,7 @@ namespace Wuxia
                 talentIds = state.TalentsOf(hero ? GameState.HeroId : person.id),
                 lines = DirectorySkillLines(person),
                 skillLevels = hero ? state.Protagonist.skillLevels : null,
+                artIds = artIds, artState = hero || disciple != null ? state : null,
                 relation = relation, attrs = person.attrs ?? disciple?.attrs ?? EstimateAttributes(person),
                 estimated = person.attrs == null && disciple?.attrs == null, arts = arts, biography = biography,
                 study = hero || disciple != null ? state.StudyLabel(person.id) : null,

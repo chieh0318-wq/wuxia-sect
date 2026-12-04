@@ -475,10 +475,11 @@ namespace Wuxia
 
         internal void CreationChoice(string label, string description, string image, Action run,
             string rarity = null, bool picked = false, int? cost = null, bool banner = false, string tags = null, bool wideDescription = false, string icon = null,
-            bool reserveEffect = false, string effect = null)
+            bool reserveEffect = false, string effect = null, Func<string> hoverTip = null)
         {
             var item = Button(creationGrid == null ? modalList : creationGrid, label, run);
             item.GetComponent<Button>().interactable = run != null;
+            if (hoverTip != null) TalentChip(item, hoverTip, clickable: false);
             var layout = item.GetComponent<LayoutElement>();
             var caption = item.GetComponentInChildren<Text>();
             var art = string.IsNullOrEmpty(image) ? null : PortraitService.Story(image);

@@ -34,6 +34,23 @@ namespace Wuxia
         };
         private static readonly float[] PickerShares = { .16f, .085f, .065f, .145f, .105f, .085f, .20f, .155f };
 
+        private static readonly float[] OutingPickerShares = { .15f, .08f, .06f, .135f, .18f, .08f, .17f, .14f };
+
+        private static bool IsOutingPicker(string action) => action is "explore" or "secret_realm" or "map_party";
+
+        internal static string OutingCheckStats(GameState state, string member, bool splitLines)
+        {
+            var stats = AttributeSystem.Keys.Select((key, index) =>
+                $"{AttributeSystem.Glyphs[index]}{AssignmentSystem.Attribute(state, member, key)}").ToArray();
+            return splitLines ? string.Join(" ", stats.Take(4)) + "\n" + string.Join(" ", stats.Skip(4))
+                : string.Join(" ", stats);
+        }
+
+        internal static string OutingPartySummary(GameState state, IReadOnlyList<string> party, string leader) =>
+            (party.Count == 0 ? "目前隊伍　尚未選人（預覽）" :
+                FormattableString.Invariant($"目前隊伍　隊伍平均幸運 {state.RealmPartyLuck(party, leader):0.0}（發現秘境與結算）")) +
+            $"\n檢定用領隊（{state.SparName(leader)}）　{OutingCheckStats(state, leader, splitLines: false)}";
+
         private float PickerWidth()
         {
             Canvas.ForceUpdateCanvases();
@@ -78,7 +95,7 @@ namespace Wuxia
             var (matchedText, talentTip, talentBonus) = MatchedTalents(state, id, talentKey);
             int buildQuality = GameState.ConstructionQuality(prediction.Quality);
             float success = chance ?? prediction.Success;
-            bool adventure = action is "explore" or "secret_realm" or "map_party";
+            bool adventure = IsOutingPicker(action);
             float power = combatPower || spar ? state.SparPower(id) : 0;
             string quality = action == "build_plot" ? PickerBuildQuality(state, id, buildQuality)
                 : spar ? state.StudyLabel(id, compact: true)
@@ -100,7 +117,7 @@ namespace Wuxia
                 id = id,
                 cells = new[] { (prefix.Length > 0 ? prefix + "\n" : "") + state.SparName(id) +
                     (blocked == null ? "" : "\n" + blocked), rank.Name, $"{remaining}／{AssignmentSystem.Limit(state, id)}",
-                    skillText, spar ? $"戰力 {power:0}" : $"{attrName} {attr}",
+                    skillText, adventure ? OutingCheckStats(state, id, splitLines: true) : spar ? $"戰力 {power:0}" : $"{attrName} {attr}",
                     blocked != null || (spar || campaign || action == "secret_realm") && !variableOdds ? "—" : $"{success:P0}",
                     quality, matchedText },
                 keys = new IComparable[] { state.SparName(id), AssignmentSystem.Grade(state, id), remaining,
@@ -190,14 +207,14 @@ namespace Wuxia
         }
 
         private static void PickerHeader(RectTransform parent, float width, PickerSort sort, Action redraw, bool spar,
-            string[] headings = null, bool combatPower = false)
+            string[] headings = null, bool combatPower = false, bool outing = false)
         {
             float x = 0;
             for (int column = 0; column < PickerColumns.Length; column++)
             {
                 int index = column;
-                float cellWidth = width * PickerShares[column];
-                string label = headings?[column] ?? (column == 6 && combatPower ? "戰力" :
+                float cellWidth = width * (outing ? OutingPickerShares : PickerShares)[column];
+                string label = headings?[column] ?? (column == 4 && outing ? "檢定屬性" : column == 6 && combatPower ? "戰力" :
                     spar && column == 6 ? "修習中" : PickerColumns[column]);
                 if (sort.column == column) label += sort.ascending ? " ↑" : " ↓";
                 MapUi.Button(parent, label, x + 2, 0, cellWidth - 4, 38, () => { sort.Select(index); redraw(); },
@@ -206,7 +223,7 @@ namespace Wuxia
             }
         }
 
-        private Button PickerBody(RectTransform parent, float width, float height, PickerRow row)
+        private Button PickerBody(RectTransform parent, float width, float height, PickerRow row, bool outing = false)
         {
             var button = MapUi.Button(parent, "", 2, 1, width - 4, height - 2,
                 row.toggle ?? (() => { }), row.selected ? MapUi.Red : null);
@@ -214,7 +231,7 @@ namespace Wuxia
             float x = 0;
             for (int column = 0; column < row.cells.Length; column++)
             {
-                float cellWidth = width * PickerShares[column];
+                float cellWidth = width * (outing ? OutingPickerShares : PickerShares)[column];
                 bool hasTalent = column == 7 && row.cells[column] != "—";
                 MapUi.Text(button.transform, row.cells[column], x + 2, 2, cellWidth - 7, height - 4,
                     column == 7 ? 18 : 19, hasTalent || row.selected ? MapUi.Gold : MapUi.Paper, TextAnchor.MiddleCenter);

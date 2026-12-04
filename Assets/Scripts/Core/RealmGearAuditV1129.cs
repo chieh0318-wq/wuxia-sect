@@ -29,10 +29,58 @@ namespace Wuxia
                 RealmParty(data);
                 Debug.Log("REALMPARTY PASS");
                 Debug.Log("REALMRISK PASS");
+                PartyPicker(data);
+                Debug.Log("PARTYPICK PASS");
             }
             finally
             {
                 UnityEngine.Random.state = random;
+            }
+        }
+
+        private static void PartyPicker(GameData data)
+        {
+            var state = new GameState(data);
+            var leader = new DiscipleData { id = "picker_leader", name = "薛懷遠",
+                attributeBonuses = new[] { 6, 4, 4, 5, 10, 2, 0 }, lines = Array.Empty<SkillLine>() };
+            var companion = new DiscipleData { id = "picker_companion", name = "羅小滿",
+                attributeBonuses = new[] { 2, 8, 2, 3, 0, 5, 10 }, lines = Array.Empty<SkillLine>() };
+            state.Disciples.Clear();
+            state.Disciples.AddRange(new[] { leader, companion });
+            var choice = new RealmChoice { attr = "wit" };
+            float solo = SecretRealms.Chance(state, choice, 0, leader.id);
+            var party = new[] { leader.id, companion.id };
+            float paired = SecretRealms.Chance(state, choice, 0, party[0]);
+            Check(solo == paired && paired > SecretRealms.Chance(state, choice, 0, companion.id) &&
+                GameBootstrap.AttrTag(state, party[0], choice.attr, paired).Contains("悟性 20（薛懷遠）"),
+                "floor odds and tag use the expedition leader");
+            companion.attributeBonuses[AttributeSystem.Index("wit")] = 15;
+            Check(paired == SecretRealms.Chance(state, choice, 0, party[0]), "higher companion wit does not raise odds");
+            companion.attributeBonuses[AttributeSystem.Index("wit")] = 0;
+
+            var ui = new SectUI(() => { });
+            var root = GameObject.Find("Sect UI");
+            try
+            {
+                string[] Labels() => root.GetComponentsInChildren<Text>().Where(label => label.gameObject.activeInHierarchy).Select(label => label.text).ToArray();
+                void Toggle(string name) => root.GetComponentsInChildren<Text>()
+                    .Single(label => label.gameObject.activeInHierarchy && label.text.Split('\n').Contains(name)).GetComponentInParent<Button>().onClick.Invoke();
+                ui.ChooseAssignment(state, "山道巡訪", "explore", 3, _ => { });
+                Check(Labels().Any(text => text.StartsWith("目前隊伍　尚未選人（預覽）")), "empty party preview");
+                Check(Labels().Contains("武16 身14 骨14 氣15\n悟20 魅12 運10") &&
+                    Labels().Contains("武12 身18 骨12 氣13\n悟10 魅15 運20"), "both candidate rows show all seven effective stats");
+                Toggle(leader.name);
+                Toggle(companion.name);
+                Check(Labels().Contains("目前隊伍　隊伍平均幸運 15.0（發現秘境與結算）\n檢定用領隊（薛懷遠）　武16 身14 骨14 氣15 悟20 魅12 運10"),
+                    "picked party shows leader stats and average luck");
+                Toggle(leader.name);
+                Check(Labels().Any(text => text.Contains("隊伍平均幸運 20.0") && text.Contains("檢定用領隊（羅小滿）")),
+                    "removing the leader updates both values");
+            }
+            finally
+            {
+                ui.CloseModal(force: true);
+                UnityEngine.Object.DestroyImmediate(root);
             }
         }
 

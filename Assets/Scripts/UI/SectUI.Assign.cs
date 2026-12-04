@@ -13,6 +13,7 @@ namespace Wuxia
         {
             var picked = new List<string>();
             bool powerSort = UsesCombatPower(actionId);
+            bool outing = IsOutingPicker(actionId);
             var sort = new PickerSort { column = powerSort ? 6 : -1 };
             void Back()
             {
@@ -31,6 +32,7 @@ namespace Wuxia
                 }));
                 string lead = picked.FirstOrDefault() ?? GameState.HeroId;
                 string prompt = limit == 1 ? "挑選一位執行此事。"
+                    : outing ? $"可派 1～{limit} 人。首選者領隊，途中與樓層檢定取領隊屬性。"
                     : actionId == "campaign" ? $"可派 1～{limit} 人，首選者為主將。"
                     : $"可派 1～{limit} 人。首選者領隊，戰鬥與途中判定使用此次隊伍。";
                 var previewLines = preview?.Invoke(lead)?.Split('\n') ?? Array.Empty<string>();
@@ -39,7 +41,14 @@ namespace Wuxia
                 var ids = AssignmentMembers(state, townTravel);
                 float width = PickerWidth();
                 AssignmentOutcomeTable(state, actionId, lead, outcomes?.Invoke(lead), picked);
-                PickerHeader(CreationRow("門人欄目", 42), width, sort, Draw, false, combatPower: powerSort);
+                if (outing)
+                {
+                    var band = CreationRow("目前隊伍", 58);
+                    var strip = MapUi.Kit(band, "隊伍摘要", 2, 1, width - 4, 56, "Wood", false);
+                    MapUi.Text(strip, OutingPartySummary(state, picked, lead), 12, 3, width - 28, 50, 19,
+                        MapUi.Gold, TextAnchor.MiddleLeft);
+                }
+                PickerHeader(CreationRow("門人欄目", 42), width, sort, Draw, false, combatPower: powerSort, outing: outing);
                 var rows = ids.Select(id =>
                 {
                     int index = picked.IndexOf(id);
@@ -53,9 +62,9 @@ namespace Wuxia
                         Draw();
                     }, apCost);
                 });
-                float height = actionId == "build_plot" ? 68 : 62;
+                float height = outing ? 76 : actionId == "build_plot" ? 68 : 62;
                 foreach (var row in SortRows(rows, sort))
-                    PickerBody(CreationRow("門人", height), width, height, row);
+                    PickerBody(CreationRow("門人", height), width, height, row, outing);
             }
             Draw();
             AssignmentBack = Back;

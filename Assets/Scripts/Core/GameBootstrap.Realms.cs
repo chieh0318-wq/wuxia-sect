@@ -133,8 +133,8 @@ namespace Wuxia
             return rows;
         }
 
-        private string AttrTag(GameState state, string attr, float chance) =>
-            $"{SecretRealms.AttrName(attr)} {AssignmentSystem.Attribute(state, ExpeditionLeader, attr)}・成功 {Mathf.RoundToInt(chance * 100)}%／失手 {100 - Mathf.RoundToInt(chance * 100)}%";
+        internal static string AttrTag(GameState state, string worker, string attr, float chance) =>
+            $"{SecretRealms.AttrName(attr)} {AssignmentSystem.Attribute(state, worker, attr)}（{state.SparName(worker)}）・成功 {Mathf.RoundToInt(chance * 100)}%／失手 {100 - Mathf.RoundToInt(chance * 100)}%";
 
         // ---- 山道巡訪 (C15) --------------------------------------------------------------------------
 
@@ -180,7 +180,7 @@ namespace Wuxia
             {
                 string tags = choice.type switch
                 {
-                    "check" => AttrTag(state, choice.attr, state.RoadChance(choice, ExpeditionLeader)),
+                    "check" => AttrTag(state, ExpeditionLeader, choice.attr, state.RoadChance(choice, ExpeditionLeader)),
                     "battle" => $"回合實戰：{choice.battle?.lead}",
                     _ => null
                 };
@@ -285,7 +285,7 @@ namespace Wuxia
             var cards = stage.choices.Select(choice => new SceneChoice
             {
                 label = Fill(choice.label), desc = Fill(choice.text), icon = UiKit.AttrIcon(AttributeSystem.Index(choice.attr)),
-                tags = AttrTag(state, choice.attr, SecretRealms.Chance(state, choice, run.stage, ExpeditionLeader, run.realm.tier)),
+                tags = AttrTag(state, ExpeditionLeader, choice.attr, SecretRealms.Chance(state, choice, run.stage, ExpeditionLeader, run.realm.tier)),
                 impact = $"成功　闖關成績 +1／失手　{state.ExpeditionInjuryPreview(1, ExpeditionLeader, expeditionParty)}",
                 run = () => ResolveRealm(choice)
             }).ToList();
@@ -431,7 +431,7 @@ namespace Wuxia
             var cards = stage.choices.Select(choice => new SceneChoice
             {
                 label = Fill(choice.label), desc = Fill(choice.text), icon = UiKit.AttrIcon(AttributeSystem.Index(choice.attr)),
-                tags = AttrTag(state, choice.attr, state.TreasureChance(choice, run.stage, ExpeditionLeader)),
+                tags = AttrTag(state, ExpeditionLeader, choice.attr, state.TreasureChance(choice, run.stage, ExpeditionLeader)),
                 impact = $"成功　闖關成績 +1／失手　{state.ExpeditionInjuryPreview(1, ExpeditionLeader, expeditionParty)}，仍可前進",
                 run = () =>
                 {

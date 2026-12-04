@@ -37,11 +37,13 @@ namespace Wuxia
             var leader = NewLeader();
             var caveEntry = RankSystem.Catalog.breakthroughs.Single(entry => entry.id == cave);
             var pool = GameState.BreakthroughArtPool(caveEntry).Select(value => value.id).ToArray();
-            Check(pool.Length >= 8 && pool.Contains(art) && caveEntry.artPool.Length == pool.Length &&
+            // T42: the original 10 plus the new SS 拳掌 / 暗器 / 輕功 / 音律 arts.
+            Check(pool.Length == 14 && pool.Contains(art) && caveEntry.artPool.Length == pool.Length &&
+                new[] { "jiuyao_luoxing", "liuguang_xingyu", "xinghe_tayue", "juntian_guangyue" }.All(pool.Contains) &&
                 !pool.Contains("xiaoshan13_true") && GameState.BreakthroughArtPool(caveEntry).All(value => value.source != "faction" &&
                     value.source != "mentor" && value.Combat) &&
-                GameState.BreakthroughArtPool(caveEntry).Select(value => value.category).Distinct().Count() >= 6,
-                "cave pool: existing non-faction arts across categories, 無名古劍訣 kept");
+                GameState.BreakthroughArtPool(caveEntry).Select(value => value.category).Distinct().Count() >= 8,
+                "cave pool: 14 non-faction arts across all eight combat categories, 無名古劍訣 kept");
             var companion = new DiscipleData { id = "party_audit_companion", name = "杜衡" };
             state.Disciples.AddRange(new[] { leader, companion });
             string worker = new[] { leader.id, companion.id }.First();
@@ -66,7 +68,7 @@ namespace Wuxia
 
             // T40: the pick is random over the pool, not forced to the leader's 主修 (內功 B) or best line.
             var drawn = new System.Collections.Generic.List<string>();
-            for (int i = 0; i < 60; i++)
+            for (int i = 0; i < 120; i++)
             {
                 var trial = new GameState(data);
                 var trialLeader = NewLeader();
@@ -77,7 +79,7 @@ namespace Wuxia
                 drawn.Add(trialLeader.learnedArts[0]);
             }
             var drawnCategories = drawn.Select(id => MartialArts.Find(id).category).Distinct().ToArray();
-            Check(drawn.Distinct().Count() >= 5 && drawnCategories.Length >= 4 && drawn.Any(id => MartialArts.Find(id).category != "neigong") &&
+            Check(drawn.Distinct().Count() >= 10 && drawnCategories.Length >= 6 && drawn.Any(id => MartialArts.Find(id).category != "neigong") &&
                 drawn.Count(id => MartialArts.Find(id).category == "neigong") < drawn.Count / 2,
                 $"cave pick varies and is not tied to 主修 ({string.Join("、", drawn.Distinct())})");
 

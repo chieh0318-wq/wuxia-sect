@@ -211,6 +211,19 @@
     {"id":"mv_art_03e680d2_variant","label":"西突厥騎射・變式","power":2.12,"element":"木","qi":36},
     {"id":"mv_art_866b7daf_variant","label":"碎葉彎刀・變式","power":2.12,"element":"土","qi":36},
     {"id":"mv_art_495f4b45_variant","label":"鐸鞘刀法・變式","power":2.12,"element":"土","qi":36},
-    {"id":"mv_art_89cb91b7_variant","label":"蒼山弩・變式","power":2.01,"element":"木","qi":32}
+    {"id":"mv_art_89cb91b7_variant","label":"蒼山弩・變式","power":2.01,"element":"木","qi":32},
+    {"id":"mv_jiuyao_luoxing","label":"九曜落星掌","power":1.9,"element":"土","qi":28,"status":"sunder"},
+    {"id":"mv_jiuyao_luoxing_variant","label":"九曜落星掌・變式","power":2.23,"element":"土","qi":36},
+    {"id":"mv_liuguang_xingyu","label":"流光星雨鏢","power":1.42,"element":"木","qi":50,"status":"poison","all":true},
+    {"id":"mv_liuguang_xingyu_variant","label":"流光星雨鏢・變式","power":2.1,"element":"木","qi":58},
+    {"id":"mv_xinghe_tayue","label":"星河踏月","power":1.9,"element":"水","qi":28,"status":"slow"},
+    {"id":"mv_xinghe_tayue_variant","label":"星河踏月・變式","power":2.23,"element":"水","qi":36},
+    {"id":"mv_pingsha_luoyan","label":"平沙落雁","power":1.55,"element":"水","qi":24,"status":"confuse","inner":true},
+    {"id":"mv_xiaoxiang_shuiyun","label":"瀟湘水雲","power":1.24,"element":"水","qi":48,"status":"shatter","all":true,"inner":true},
+    {"id":"mv_xiaoxiang_shuiyun_variant","label":"瀟湘水雲・變式","power":1.95,"element":"水","qi":32,"inner":true},
+    {"id":"mv_nichang_yuyi","label":"霓裳羽衣","power":1.32,"element":"水","qi":50,"status":"confuse","all":true,"inner":true},
+    {"id":"mv_nichang_yuyi_variant","label":"霓裳羽衣・變式","power":1.95,"element":"水","qi":58,"inner":true},
+    {"id":"mv_juntian_guangyue","label":"鈞天廣樂","power":1.36,"element":"水","qi":50,"status":"madness","all":true,"inner":true},
+    {"id":"mv_juntian_guangyue_variant","label":"鈞天廣樂・變式","power":2.02,"element":"水","qi":58,"inner":true}
   ]
 }

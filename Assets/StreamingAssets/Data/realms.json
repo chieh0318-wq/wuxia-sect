@@ -21,6 +21,13 @@
     { "id": "realm_desert_grotto", "fallback": "Battle/battle_ground_road", "caption": "鳴沙古窟" },
     { "id": "realm_cloud_tea", "fallback": "Story/cg_new_mountain", "caption": "華頂雲霧茶洞" },
     { "id": "realm_fire_cave", "fallback": "Story/cg_ruins", "caption": "祝融峰火洞" },
+    { "id": "realm_star_terrace", "fallback": "Realms/realm_cliff_carving", "caption": "碣石觀星臺" },
+    { "id": "realm_meteor_valley", "fallback": "Realms/realm_dragon_cave", "caption": "莫干星隕谷" },
+    { "id": "realm_cloud_ladder", "fallback": "Realms/realm_cloud_tea", "caption": "黟山雲海天梯" },
+    { "id": "realm_xiaoxiang_pavilion", "fallback": "Realms/realm_garden_villa", "caption": "瀟湘琴閣" },
+    { "id": "realm_pear_garden", "fallback": "Realms/realm_garden_villa", "caption": "長安梨園舊址" },
+    { "id": "realm_wolong_qin", "fallback": "Realms/realm_ancient_stele", "caption": "隆中臥龍琴臺" },
+    { "id": "realm_river_qin", "fallback": "Realms/realm_mountain_road", "caption": "江畔琴聲" },
     { "id": "sect_halls", "fallback": "DiplomacyVenues/home", "caption": "山門堂口" },
     { "id": "sect_sparring", "fallback": "Story/cg_peace", "caption": "演武場" }
   ],
@@ -152,6 +159,29 @@
           "success": "兩人在松下拆了幾十招。清虛子的劍意綿長，你從中悟到了些許劍理。", "failure": "清虛子的劍理玄之又玄，你聽得似懂非懂。",
           "successEffects": [ { "key": "progress", "ref": "sword", "value": 1.5 }, { "key": "relation", "ref": "louguan", "value": 2 } ],
           "failureEffects": [ { "key": "progress", "ref": "sword", "value": 0.5 } ] }
+      ]
+    },
+    {
+      "id": "road_qin_elder",
+      "title": "江畔琴叟",
+      "scene": "realm_river_qin",
+      "weight": 6,
+      "speaker": { "name": "江畔琴叟", "subtitle": "雲遊琴師", "portrait": "npc_em02", "gender": "男" },
+      "lines": [
+        { "speaker": "narrator", "text": "渡口邊的柳蔭下，一位白髮老叟膝上橫著一張舊琴，琴聲低迴，像一群雁在沙洲上盤旋不落。" },
+        { "speaker": "npc", "text": "江湖人多半只聽得出殺伐之聲。你若聽得出這曲子裡的雁落在哪裡，老夫便把譜子給你。" }
+      ],
+      "choices": [
+        { "label": "靜心聽曲", "type": "check", "attr": "wit", "text": "閉目細聽，數清雁聲的起落。",
+          "success": "第三聲雁鳴落下時，你脫口說出「落在平沙」。老叟大笑，從琴囊裡抽出一冊泛黃的琴譜：「《平沙落雁》，送你了。」",
+          "failure": "琴聲忽高忽低，你聽得心神恍惚，回過神來，老叟已收琴遠去，只留下幾句指點。",
+          "successEffects": [ { "key": "art", "ref": "pingsha_luoyan", "value": 1 }, { "key": "reputation", "value": 1 } ],
+          "failureEffects": [ { "key": "progress", "ref": "music", "value": 0.5 } ] },
+        { "label": "以內力相和", "type": "check", "attr": "qi", "text": "以指叩劍，運氣和他的琴聲。",
+          "success": "劍鳴與琴聲相和，一曲終了，老叟撫掌道：「劍裡有音，難得。」便將《平沙落雁》琴譜相贈。",
+          "failure": "內力一催，劍鳴蓋過了琴聲。老叟搖頭苦笑，只教了你兩句調弦的法子。",
+          "successEffects": [ { "key": "art", "ref": "pingsha_luoyan", "value": 1 } ],
+          "failureEffects": [ { "key": "progress", "ref": "music", "value": 0.5 } ] }
       ]
     }
   ],
@@ -387,6 +417,122 @@
         "win": "火蟒倒在熔岩邊。你小心翼翼地採下火靈芝，帶回山門煉成了三枚赤陽火靈丹。",
         "lose": "火蟒噴出的熱氣把你逼出了洞口，衣襟都燒焦了。" },
       "rewards": [ { "key": "item", "ref": "item_jiuzhuan", "value": 3 }, { "key": "con", "value": 2 }, { "key": "reputation", "value": 3 } ]
+    },
+    {
+      "id": "tr_linyu_star", "name": "碣石觀星臺", "node": "linyu", "dx": 28, "dy": -30,
+      "kind": "guarded", "treasureType": "manual", "treasure": "《九曜落星掌》真傳", "scene": "realm_star_terrace",
+      "intro": "臨渝關外的碣石山頂有一座荒廢的觀星臺，臺上九塊隕石排成北斗之外的九曜。守臺的老人每逢流星夜便對著隕石出掌，掌風過處，石上焦痕一年比一年深。",
+      "stages": [
+        { "text": "觀星臺的石階被海風蝕得坑坑窪窪，九塊隕石在夜色裡隱隱發燙。",
+          "choices": [
+            { "label": "循著星位踏階而上", "attr": "wit", "text": "九曜方位與天上星辰一一對應。", "success": "你照著星位落腳，一步也沒踏錯，臺上的老人抬起了頭。", "failure": "你看錯了一顆星，腳下石階崩落，險些摔下山去。" },
+            { "label": "以掌力試探隕石", "attr": "str", "text": "以掌按石，感受前人留下的勁路。", "success": "隕石上的焦痕順著你的掌心發熱，勁路清清楚楚。", "failure": "隕石燙得你縮回了手，掌心起了一串水泡。" }
+          ] }
+      ],
+      "guardian": {"name": "觀星老人", "rank": "S", "escortRank": "C", "line": "fist", "subtitle": "碣石觀星臺守臺人", "portrait": "npc_em05", "gender": "男", "count": 1, "difficulty": 1.5, "boss": true,
+        "lines": [
+          { "speaker": "guardian", "text": "老夫在這裡看了四十年流星，九曜落地的勁道，也只悟到七分。" },
+          { "speaker": "guardian", "text": "你要學，先接老夫九掌。接得住第九掌，剩下兩分你自己去悟。" }
+        ],
+        "win": "第九掌落下，你雙臂發麻卻仍站著。老人仰天大笑：「好！星落有人接了。」他把一卷燒焦邊角的掌譜塞進你懷裡。",
+        "lose": "第六掌上你被震退三步，跌坐在隕石旁。老人收掌：「星還在天上，改日再來。」" },
+      "rewards": [ { "key": "art", "ref": "jiuyao_luoxing", "value": 1 }, { "key": "str", "value": 1 }, { "key": "reputation", "value": 4 } ]
+    },
+    {
+      "id": "tr_mogan_meteor", "name": "莫干星隕谷", "node": "mogan", "dx": -30, "dy": -30,
+      "kind": "guarded", "treasureType": "manual", "treasure": "《流光星雨鏢》鏢譜", "scene": "realm_meteor_valley",
+      "intro": "莫干山深處有一道終年竹霧不散的幽谷，相傳前朝曾有流星墜入谷中。谷主以隕鐵打成千枚細鏢，夜裡出手，滿谷流光如星雨。",
+      "stages": [
+        { "text": "竹林深處每隔幾步便懸著一枚隕鐵細鏢，風一吹，鏢尖在霧裡閃著冷光。",
+          "choices": [
+            { "label": "以身法穿過鏢林", "attr": "agi", "text": "看準風向，在鏢影的空隙間穿行。", "success": "你身形一折一轉，滿林細鏢沒有一枚沾到衣角。", "failure": "一陣怪風吹亂了鏢陣，你的衣袖被劃開一道口子。" },
+            { "label": "拾鏢細看打法", "attr": "wit", "text": "鏢身的刻痕或許記著出手的角度。", "success": "鏢尾刻著細如髮絲的星圖，你看懂了出鏢的次序。", "failure": "刻痕太細，你看得眼花，只記住了零星幾筆。" }
+          ] }
+      ],
+      "guardian": {"name": "星隕谷主", "rank": "S", "escortRank": "C", "line": "hidden", "subtitle": "莫干山隱者", "portrait": "npc_af05", "gender": "女", "count": 2, "difficulty": 1.4, "boss": true, "minions": ["谷中弩手"],
+        "lines": [
+          { "speaker": "guardian", "text": "流星墜谷那一夜，我數了三千道光。這套鏢法，便是照著那一夜練的。" },
+          { "speaker": "guardian", "text": "你看得見幾道光？看得見一道，便多活一分。" }
+        ],
+        "win": "最後一陣星雨被你盡數擋下。谷主收起袖中細鏢，輕聲道：「三十年了，終於有人看清了。」她把鏢譜放在你掌心。",
+        "lose": "漫天流光撲面而來，你只得退出竹林。谷主的聲音從霧中傳來：「眼力不夠，下回再來。」" },
+      "rewards": [ { "key": "art", "ref": "liuguang_xingyu", "value": 1 }, { "key": "agi", "value": 1 }, { "key": "reputation", "value": 4 } ]
+    },
+    {
+      "id": "tr_yishan_cloud", "name": "黟山雲海天梯", "node": "yishan", "dx": 28, "dy": -32,
+      "kind": "guarded", "treasureType": "manual", "treasure": "《星河踏月》身法", "scene": "realm_cloud_ladder",
+      "intro": "黟山絕頂有一段雲中天梯，石階只在雲海翻湧時浮出霧面。山中樵隱說，月圓之夜有人在雲上踏月而行，足下竟像踩著一條星河。",
+      "stages": [
+        { "text": "天梯在雲海中時隱時現，石階之間隔著丈許虛空，腳下是看不見底的雲濤。",
+          "choices": [
+            { "label": "踏雲借力而上", "attr": "agi", "text": "雲氣翻起的一剎那便是落腳處。", "success": "你足尖在雲頭一點，竟真的借上了力，一口氣登上了天梯頂。", "failure": "你踩空了一步，幸好抓住崖邊的松枝，吊在半空晃了許久。" },
+            { "label": "候月而行", "attr": "luk", "text": "月出雲開時，石階自會浮現。", "success": "月輪升起，一級級石階在雲海裡亮了起來。", "failure": "雲遮月暗，你只能摸黑登山，跌了好幾跤。" }
+          ] }
+      ],
+      "guardian": {"name": "雲海樵隱", "rank": "S", "escortRank": "C", "line": "qinggong", "subtitle": "黟山天梯守者", "portrait": "npc_em04", "gender": "男", "count": 1, "difficulty": 1.45, "boss": true,
+        "lines": [
+          { "speaker": "guardian", "text": "砍了一輩子柴，才在雲上走出這條路。年輕人，你追得上老夫的影子麼？" },
+          { "speaker": "guardian", "text": "追得上，這條星河便歸你；追不上，就陪老夫砍一冬的柴。" }
+        ],
+        "win": "月落之前，你終於踏住了他的影子。樵隱哈哈大笑，從柴擔底下抽出一卷身法圖：「星河你拿去，柴還是我自己砍。」",
+        "lose": "你追到第三座峰頭便力竭了。樵隱遠遠地揮手：「明年月圓再來。」" },
+      "rewards": [ { "key": "art", "ref": "xinghe_tayue", "value": 1 }, { "key": "agi", "value": 1 }, { "key": "reputation", "value": 4 } ]
+    },
+    {
+      "id": "tr_longzhong_qin", "name": "隆中臥龍琴臺", "node": "longzhong", "dx": 28, "dy": -30,
+      "kind": "guarded", "treasureType": "manual", "treasure": "《鈞天廣樂》古譜", "scene": "realm_wolong_qin",
+      "intro": "隆中山坳裡有一座前人撫琴的石臺，臺上的古琴無弦，卻每逢風雨便自鳴。守臺的隱士說，那琴裡藏著一闋天上之樂，凡人聽全了，不瘋即狂。",
+      "stages": [
+        { "text": "石臺四周立著十二根石柱，風過柱間，發出高低不同的聲響，聽久了令人心神不寧。",
+          "choices": [
+            { "label": "以內力守住心神", "attr": "qi", "text": "運氣護住心脈，任憑風聲入耳。", "success": "你心如止水，十二聲柱鳴在你耳中漸漸連成一首曲子。", "failure": "柱鳴鑽進心裡，你一陣煩躁，好不容易才壓了下去。" },
+            { "label": "辨認十二律", "attr": "wit", "text": "十二根石柱，或許正對應十二律呂。", "success": "你聽出黃鐘、大呂的次序，順著音律走到了琴臺前。", "failure": "律呂太過繁複，你繞著石柱轉了半天才找到入口。" }
+          ] }
+      ],
+      "guardian": {"name": "撫琴隱士", "rank": "S", "escortRank": "C", "line": "music", "subtitle": "臥龍琴臺守譜人", "portrait": "npc_am04", "gender": "男", "count": 2, "difficulty": 1.4, "boss": true, "minions": ["抱琴童子"],
+        "lines": [
+          { "speaker": "guardian", "text": "此譜名《鈞天廣樂》，傳說是天帝宴飲之樂。我守了它二十年，不敢彈完一遍。" },
+          { "speaker": "guardian", "text": "你若能在我琴聲中站著不倒，便是此譜的主人。" }
+        ],
+        "win": "最後一個泛音散去，你仍站在臺前。隱士長嘆一聲，從無弦琴的琴腹裡取出一卷古譜：「天上之樂，交給人間吧。」",
+        "lose": "琴聲一轉，你只覺氣血翻湧，踉蹌退下琴臺。隱士按住琴弦：「心不定，聽不得此曲。」" },
+      "rewards": [ { "key": "art", "ref": "juntian_guangyue", "value": 1 }, { "key": "qi", "value": 1 }, { "key": "reputation", "value": 4 } ]
+    },
+    {
+      "id": "tr_changan_liyuan", "name": "長安梨園舊譜", "node": "changan", "dx": -32, "dy": -30,
+      "kind": "explore", "treasureType": "manual", "treasure": "《霓裳羽衣》法曲殘譜", "scene": "realm_pear_garden",
+      "intro": "長安城東的梨園舊址早已荒廢，只剩幾株老梨樹和一座傾頹的樂樓。老樂工說，樓上的樑木夾層裡，還藏著前朝宮中法曲的殘譜。",
+      "stages": [
+        { "text": "樂樓的樓梯塌了大半，梁上積著厚厚的灰，梨花瓣從破窗飄進來。",
+          "choices": [
+            { "label": "攀樑而上", "attr": "agi", "text": "樓梯走不得，只能翻樑。", "success": "你翻上樑木，在夾層裡摸到一隻蒙塵的漆匣。", "failure": "朽木一斷，你連人帶灰摔回了樓下。" },
+            { "label": "向老樂工打聽", "attr": "cha", "text": "當年在梨園當差的人，總還有一兩個在世。", "success": "老樂工被你說動，帶你找到了藏譜的那根樑。", "failure": "老樂工只顧著說當年的盛況，半天沒說到正題。" }
+          ] },
+        { "text": "漆匣裡的殘譜字跡模糊，旁邊還畫著舞姿，像是要合著舞步才讀得通。",
+          "choices": [
+            { "label": "依舞姿推譜", "attr": "wit", "text": "舞步的起落，就是節拍。", "success": "你照著舞姿哼了一遍，殘缺的段落竟一一補全。", "failure": "舞姿太繁複，你只讀通了前半闋。" },
+            { "label": "以內力試奏", "attr": "qi", "text": "以指代弦，運氣於指尖。", "success": "指風過處，空中似有絲竹之聲，殘譜在你心中完整了。", "failure": "內力一亂，指下的聲音全走了調。" }
+          ] }
+      ],
+      "rewards": [ { "key": "art", "ref": "nichang_yuyi", "value": 1 }, { "key": "cha", "value": 1 }, { "key": "reputation", "value": 3 } ]
+    },
+    {
+      "id": "tr_tanzhou_xiaoxiang", "name": "瀟湘琴閣", "node": "tanzhou", "dx": 28, "dy": -30,
+      "kind": "explore", "treasureType": "manual", "treasure": "《瀟湘水雲》琴譜", "scene": "realm_xiaoxiang_pavilion",
+      "intro": "瀟水與湘水交匯處的沙洲上有一座臨水琴閣，閣主多年前雲遊未歸。漁人說，每逢秋雨，閣裡仍會傳出琴聲，像是雲水在相互拍打。",
+      "stages": [
+        { "text": "沙洲四面是水，渡船早已朽爛，雨霧籠著江面，看不清琴閣的方向。",
+          "choices": [
+            { "label": "涉水踏沙而過", "attr": "agi", "text": "趁著退潮，踩著淺灘過去。", "success": "你在淺灘上幾個起落，鞋底只沾了一點泥。", "failure": "潮水忽然漲起，你在水裡掙了好一陣才上岸。" },
+            { "label": "循琴聲而行", "attr": "wit", "text": "雨中的琴聲，總從同一個方向傳來。", "success": "你閉眼聽聲，一步不差地走到了閣前。", "failure": "雨聲蓋過了琴聲，你在霧裡繞了一大圈。" }
+          ] },
+        { "text": "閣中無人，琴案上壓著一卷譜，案邊的窗正對著江上翻湧的雲水。",
+          "choices": [
+            { "label": "對江讀譜", "attr": "wit", "text": "譜中的起伏，就是窗外的雲水。", "success": "雲起水湧之間，你讀懂了整卷琴譜。", "failure": "雲水變幻太快，你只記下了前幾段。" },
+            { "label": "撫琴試音", "attr": "qi", "text": "以內力輕撥琴弦。", "success": "一弦一聲，竟與江上的浪聲應和。", "failure": "弦音一亂，閣外驚起一群水鳥。" }
+          ] }
+      ],
+      "rewards": [ { "key": "art", "ref": "xiaoxiang_shuiyun", "value": 1 }, { "key": "wit", "value": 1 } ]
     }
   ]
 }

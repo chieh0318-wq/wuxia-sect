@@ -148,7 +148,30 @@ namespace Wuxia
 
         // ── #14 Regional Resource Nodes ──
 
-        internal bool PlayerOwnsResource(string resId) => ValueOf(Story.playerResourceNodes, resId) > 0;
+        internal bool PlayerOwnsResource(string resId) => ValueOf(Story.playerResourceNodes, resId) > 0 ||
+            RegionalResources.Any(res => res.id == resId && HoldsNode(res.parentNode));
+
+        internal void GrantHomeResources()
+        {
+            foreach (var res in RegionalResources.Where(r => r.parentNode == StartNode))
+                SetResourceOwnerPlayer(res.id, true);
+        }
+
+        internal BattleRequest ResourceRaidRequest(RegionalResourceNode res, MapFaction holder)
+        {
+            string foeName = holder != null ? $"{holder.Label}守衛" : "資源點守衛";
+            var request = BattleRequest.MapAssault(foeName, $"{res.name}守將", holder?.PortraitId ?? "", 0.75f);
+            if (holder != null)
+                request.enemyPeople = FactionCombatRoster(holder).Skip(1).Take(request.enemyCount).ToArray();
+            request.ground = BattleGround.Road;
+            return request;
+        }
+
+        internal void WinResourceRaid(RegionalResourceNode res, MapFaction holder)
+        {
+            SetResourceOwnerPlayer(res.id, true);
+            if (holder != null) ShiftAttitude(holder, -10);
+        }
 
         internal void SetResourceOwnerPlayer(string resId, bool owned) =>
             SetValue(ref Story.playerResourceNodes, resId, owned ? 1 : 0, false);

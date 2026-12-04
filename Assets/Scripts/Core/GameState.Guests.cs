@@ -91,9 +91,8 @@ namespace Wuxia
         // ── 資源點歸屬 ──
 
         /// <summary>
-        /// Who collects a resource point: "player", an AI faction id, or "" (無主). Player raids win first, then an AI
-        /// claim on a 無主 point, then the authored parent faction while it still holds the parent node, then whichever
-        /// living realm holds that node now (an AI conquest carries the point with the city).
+        /// A player claim or owned city takes precedence, then a living AI claim or city holder.
+        /// The authored faction collects from a point whose city has no living occupier.
         /// </summary>
         internal string ResourceHolder(RegionalResourceNode res)
         {
@@ -103,11 +102,12 @@ namespace Wuxia
             if (realms == null) return res.parentFaction ?? "";
             var claim = FactionWorld.resourceClaims?.FirstOrDefault(c => c != null && c.id == res.id);
             if (claim != null && Active(Realm(claim.owner))) return claim.owner;
-            if (!string.IsNullOrEmpty(res.parentFaction) && Realm(res.parentFaction)?.holdings?.Contains(res.parentNode) == true)
+            var parent = Realm(res.parentFaction);
+            if (Active(parent) && parent.holdings.Contains(res.parentNode))
                 return res.parentFaction;
             var occupier = realms.Where(r => Active(r) && r.holdings.Contains(res.parentNode))
                 .OrderBy(r => FindFaction(r.id)?.Court == true ? 1 : 0).FirstOrDefault();
-            return occupier?.id ?? "";
+            return occupier?.id ?? res.parentFaction ?? "";
         }
 
         internal MapFaction ResourceHolderFaction(RegionalResourceNode res) => FindFaction(ResourceHolder(res));

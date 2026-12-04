@@ -149,38 +149,38 @@
     },
     {
       "id": "res_yanzhou_oil", "name": "延州・石脂水井", "kind": "mine",
-      "parentNode": "yanzhou", "parentFaction": "",
+      "parentNode": "yanzhou", "parentFaction": "huayue",
       "silverPerXun": 5, "foodPerXun": 0, "materialsPerXun": 3, "healBonus": 0, "neigongPct": 0,
       "guardDifficulty": 0.85, "guardCount": 3,
-      "desc": "延州山澗湧出的石脂水，可作燈油火攻之用，眼下無主。"
+      "desc": "延州山澗湧出的石脂水，可作燈油火攻之用，由循延華驛路往來的華嶽派經營。"
     },
     {
       "id": "res_hetao_farm", "name": "河套・屯墾荒田", "kind": "farm",
-      "parentNode": "hetao", "parentFaction": "",
+      "parentNode": "hetao", "parentFaction": "shuofang_jds",
       "silverPerXun": 2, "foodPerXun": 9, "materialsPerXun": 0, "healBonus": 0, "neigongPct": 0,
       "guardDifficulty": 0.80, "guardCount": 3,
       "desc": "黃河幾字灣的舊屯田，渠道猶在，誰佔了誰就有糧。"
     },
     {
       "id": "res_yingwu_gold", "name": "永昌・金沙江淘金灘", "kind": "mine",
-      "parentNode": "yingwu", "parentFaction": "",
+      "parentNode": "yingwu", "parentFaction": "nanzhao",
       "silverPerXun": 8, "foodPerXun": 0, "materialsPerXun": 1, "healBonus": 0, "neigongPct": 0,
       "guardDifficulty": 0.90, "guardCount": 3,
       "desc": "南詔邊外的淘金河灘，砂金雖少，往來商販都想分一杯羹。"
     },
     {
       "id": "res_jingzhou_ferry", "name": "荊州・江陵渡口", "kind": "water",
-      "parentNode": "jingzhou", "parentFaction": "",
+      "parentNode": "jingzhou", "parentFaction": "huainan_shuifei",
       "silverPerXun": 5, "foodPerXun": 3, "materialsPerXun": 1, "healBonus": 0, "neigongPct": 0,
       "guardDifficulty": 0.90, "guardCount": 3,
       "desc": "大江南北的渡口，本屬官渡，眼下被水匪把持，抽取過江錢。"
     },
     {
       "id": "res_dengzhou_sea", "name": "登州・海鹽灘", "kind": "salt",
-      "parentNode": "dengzhou", "parentFaction": "",
+      "parentNode": "dengzhou", "parentFaction": "taishan_xiangma",
       "silverPerXun": 5, "foodPerXun": 2, "materialsPerXun": 0, "healBonus": 0, "neigongPct": 0,
       "guardDifficulty": 0.85, "guardCount": 3,
-      "desc": "東海之濱的曬鹽灘，泰山響馬時來勒索，無人正式經營。"
+      "desc": "東海之濱的曬鹽灘，泰山響馬把持鹽灘，向曬鹽戶抽成。"
     }
   ]
 }

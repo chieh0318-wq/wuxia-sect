@@ -83,7 +83,7 @@ namespace Wuxia
             }
         }
 
-        private void SeedFactionWorld()
+        internal void SeedFactionWorld()
         {
             if (FactionWorld.realms != null) return;
             FactionWorld.realms = FactionMap.Factions.Where(f => FactionMap.Nodes.ContainsKey(f.seat))

@@ -1231,19 +1231,13 @@ namespace Wuxia
                 if (state.ActionPoints < 1 || !AssignmentSystem.Commit(state, party, "combat") ||
                     !state.TrySpendAp(1, "raid_resource")) return;
                 var parentFac = state.ResourceHolderFaction(res); // v1129 S2ECON: whoever holds the point now
-                string foeName = parentFac != null ? $"{parentFac.Label}守衛" : "資源點守衛";
-                var request = BattleRequest.MapAssault(foeName, $"{res.name}守將", parentFac?.PortraitId ?? "",
-                    0.75f);
-                if (parentFac != null)
-                    request.enemyPeople = state.FactionCombatRoster(parentFac).Skip(1).Take(request.enemyCount).ToArray();
-                request.ground = BattleGround.Road;
+                var request = state.ResourceRaidRequest(res, parentFac);
                 request.expeditionParty = party;
                 request.onComplete = won =>
                 {
                     if (won)
                     {
-                        state.SetResourceOwnerPlayer(res.id, true);
-                        if (parentFac != null) state.ShiftAttitude(parentFac, -10);
+                        state.WinResourceRaid(res, parentFac);
                         ui.Message($"奇襲大勝！奪下「{res.name}」，每旬自動進貢且免派人駐守，並削弱 {parentFac?.Label ?? "敵派"} 勢力實力！");
                     }
                     else

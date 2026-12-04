@@ -67,6 +67,32 @@ namespace Wuxia
             Check(res.Length >= 24 && res.Length <= 28, $"資源點數量 {res.Length}（目標 24–28）");
             Check(res.All(r => map.Nodes.ContainsKey(r.parentNode)), "每個資源點都落在地圖節點上（地圖標記可顯示）");
             var fresh = new GameState(data);
+            var owners = new Dictionary<string, string>
+            {
+                ["res_yangzhou_salt"] = "yanbang",
+                ["res_yangzhou_canal"] = "yanbang",
+                ["res_hangzhou_silk"] = "nongchao",
+                ["res_jingzhou_ferry"] = "huainan_shuifei",
+                ["res_dengzhou_sea"] = "taishan_xiangma",
+                ["res_yingwu_gold"] = "nanzhao",
+                ["res_hetao_farm"] = "shuofang_jds",
+                ["res_yanzhou_oil"] = "huayue"
+            };
+            foreach (var entry in owners)
+                Check(fresh.ResourceHolder(res.Single(r => r.id == entry.Key)) == entry.Value, entry.Key + " has authored owner before realms seed");
+            fresh.SeedFactionWorld();
+            Check(res.All(r => fresh.ResourceHolder(r) is string holder && (holder == "player" || GameState.FindFaction(holder) != null)),
+                "every starting point has an existing holder");
+            foreach (var entry in owners)
+                Check(fresh.ResourceHolder(res.Single(r => r.id == entry.Key)) == entry.Value, entry.Key + " retains owner after realms seed");
+            var tea = res.Single(r => r.id == "res_hongzhou_tea");
+            fresh.Story.heldNodes = new[] { "hongzhou" };
+            Check(fresh.ResourceHolder(tea) == "player", "player-held city's resources belong to player");
+            var hongzhouStart = new GameState(data);
+            hongzhouStart.Story.mapNode = "hongzhou";
+            Check(hongzhouStart.ResourceHolder(tea) == "player", "home city's resources belong to player even on old saves");
+            hongzhouStart.GrantHomeResources();
+            Check(hongzhouStart.Story.playerResourceNodes.Any(r => r.id == tea.id && r.value > 0), "new game grants home resources");
             md.AppendLine();
             md.AppendLine("| 資源點 | 地點 | 原屬 | 開局持有 | 銀/糧/建材 每旬 |");
             md.AppendLine("|---|---|---|---|---|");
@@ -106,7 +132,12 @@ namespace Wuxia
             string after = s.ResourceHolder(salt);
             yb.holdings = ybHold; yy.holdings = yyHold;
             Check(after == "yeyu", $"AI 奪城則資源點隨城易主（揚州鹽場 → {after}）");
-            s.SetResourceOwnerPlayer(salt.id, true);
+            var saltHolder = s.ResourceHolderFaction(salt);
+            int shift = s.RelationShift(saltHolder.id);
+            var resourceRaid = s.ResourceRaidRequest(salt, saltHolder);
+            Check(Mathf.Approximately(resourceRaid.difficulty, 0.90f) && !resourceRaid.IsBoss, "MapAssault guard 0.75 yields difficulty 0.90 and a normal encounter");
+            s.WinResourceRaid(salt, saltHolder);
+            Check(s.RelationShift(saltHolder.id) == shift - 10, "resource capture keeps −10 attitude");
             Check(s.ResourceHolder(salt) == "player", "玩家奇襲奪點後歸玩家");
             s.SetResourceOwnerPlayer(salt.id, false);
 
@@ -245,6 +276,7 @@ namespace Wuxia
             md.AppendLine($"結果：{(failures == 0 ? "全部通過" : $"失敗 {failures} 項")}");
             File.WriteAllText(Path.Combine(@"C:\Dev\wuxia-ops", outName + ".md"), md.ToString(), new UTF8Encoding(false));
             Debug.Log($"[S2ECON] done, failures={failures}");
+            if (failures == 0) Debug.Log("RESGANG PASS");
             return failures;
         }
 

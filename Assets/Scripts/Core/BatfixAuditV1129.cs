@@ -21,6 +21,8 @@ namespace Wuxia
             {
                 var data = GameData.Load();
                 BattleCards(ui, root.transform, events.GetComponent<EventSystem>(), data);
+                CatalogScopes();
+                Debug.Log("GROUPLABEL PASS");
                 Pickers(ui, root, data);
                 Seats(data);
                 Debug.Log("BATFIX PASS");
@@ -57,7 +59,6 @@ namespace Wuxia
             Check(Regex.IsMatch(fourth.Find("Effect").GetComponent<Text>().text, @"^總傷害 \d+–\d+$"), "AoE card numeric range");
             Check(heal.Find("Title").GetComponent<Text>().text == "清心普善咒〔群體〕" &&
                 panel.Find("Action_interrupt/Title").GetComponent<Text>().text.EndsWith("〔單體〕"), "heal and interrupt scopes");
-            Debug.Log("GROUPLABEL PASS");
             string recovery = heal.Find("Effect").GetComponent<Text>().text;
             Check(Regex.IsMatch(recovery, @"可回復 [1-9]\d*.*已滿"), "full health recovery preview");
 
@@ -101,6 +102,36 @@ namespace Wuxia
             Check(!confirm.interactable && description.text.Contains("目標未蓄勢") && commands.Count == 4,
                 "double-click rejects the same unavailable command as confirm");
             Debug.Log("DBLCLICK PASS");
+        }
+
+        private static void CatalogScopes()
+        {
+            var catalog = new BattleCatalog();
+            var labels = new HashSet<string>(catalog.Skills.Values.Select(move => move.label));
+            Check(labels.Count == catalog.Skills.Count, "distinct authored move names");
+            foreach (string category in RankSystem.Categories.Select(entry => entry.id))
+            {
+                var definitions = SkillMoveCatalog.MovesFor(category);
+                if (definitions.Count == 0) continue;
+                foreach (var def in definitions)
+                    Check(labels.Add(def.label), $"distinct move label {def.label}");
+                string book = SkillMastery.Skills.Values.First(skill => skill.category == category).id;
+                for (int level = 1; level <= SkillMastery.MaxLevel; level++)
+                {
+                    var ids = SkillMoveCatalog.RegisterCombatantMoves(catalog, category,
+                        new[] { new SkillProgress { id = book, level = level } }, null, false);
+                    var expected = definitions.Where(def => def.unlockLv <= level).ToArray();
+                    Check(ids.Length == expected.Length, $"{category} unlock count at level {level}");
+                    for (int i = 0; i < ids.Length; i++)
+                    {
+                        var def = expected[i];
+                        var move = catalog.Skills[ids[i]];
+                        Check(move.label == def.label && move.all ==
+                            (def.all || (def.evolveAllAtLv > 0 && level >= def.evolveAllAtLv)), $"{def.label} scope and name at level {level}");
+                        if (move.label == "金創急救") Check(move.allyTarget && !move.all, "single-target heal");
+                    }
+                }
+            }
         }
 
         private static void Pickers(SectUI ui, GameObject root, GameData data)

@@ -9,7 +9,7 @@
     {"id":"focus","label":"運功","power":0,"restoreQi":15,"status":"focus"},
     {"id":"venom","label":"淬毒短刀","power":1.05,"element":"木","qi":10,"status":"poison"},
     {"id":"hamstring","label":"絆足刺","power":1.08,"element":"水","qi":10,"status":"slow"},
-    {"id":"cleave","label":"開山斧","power":1.72,"element":"土","qi":16,"status":"wound","telegraph":true},
+    {"id":"cleave","label":"山賊開山斧","power":1.72,"element":"土","qi":16,"status":"wound","telegraph":true},
     {"id":"seal","label":"截脈手","power":1.12,"element":"火","qi":10,"status":"seal"},
     {"id":"storm","label":"黑松崩山","power":1.48,"element":"火","qi":18,"status":"wound","all":true,"telegraph":true},
     {"id":"breaker","label":"斷岳重斬","power":1.95,"element":"土","qi":18,"status":"stun","telegraph":true},

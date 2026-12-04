@@ -101,6 +101,15 @@ namespace Wuxia
             }
         };
 
+        internal static IReadOnlyList<TierMoveDef> MovesFor(string category) =>
+            CategoryMoves.TryGetValue(category, out var moves) ? moves : Array.Empty<TierMoveDef>();
+
+        internal static int LevelFromRank(string rank)
+        {
+            int index = RankSystem.Index(rank);
+            return index < 1 ? 0 : Mathf.Clamp(index * 2 - 1, 1, SkillMastery.MaxLevel);
+        }
+
         internal static bool IsInstrumentName(string weaponName)
         {
             if (string.IsNullOrEmpty(weaponName)) return false;
@@ -135,9 +144,8 @@ namespace Wuxia
             {
                 // A seeded music line alone does not unlock music moves.
                 if (line == null || line.id == "music" || !CategoryMoves.ContainsKey(line.id) || bookCategories.Contains(line.id)) continue;
-                int rankIdx = RankSystem.Index(line.rank);
-                if (rankIdx < 1) continue;
-                int derivedLv = Mathf.Clamp(rankIdx * 2 - 1, 1, 10);
+                int derivedLv = LevelFromRank(line.rank);
+                if (derivedLv == 0) continue;
                 if (!catMaxLevel.TryGetValue(line.id, out int prev) || derivedLv > prev)
                     catMaxLevel[line.id] = derivedLv;
             }

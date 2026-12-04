@@ -22,6 +22,28 @@ namespace Wuxia
         public int turns, speed, qi;
         public float dot, attack = 1, incoming = 1, defense = 1;
         public bool skip, seal, evade;
+
+        /// <summary>v1129 T40: true when any field hurts the bearer (內傷 / 瘋狂 count as afflictions, not buffs).</summary>
+        internal bool Harmful => attack < 1 || defense < 1 || incoming > 1 || speed < 0 || qi < 0 || dot > 0 || skip || seal;
+
+        internal bool Boon => !Harmful && (attack > 1 || incoming < 1 || speed > 0 || qi > 0 || evade || defense > 1);
+
+        /// <summary>v1129 T40: every field the status really changes, e.g. 內傷「攻擊 −15%、防禦 −15%、受傷 +15%、速度 −12」.</summary>
+        internal string Describe()
+        {
+            static string Pct(float value) => (value > 1 ? "+" : "−") + Math.Round(Math.Abs(value - 1) * 100) + "%";
+            var parts = new List<string>();
+            if (Math.Abs(attack - 1) > .001f) parts.Add("攻擊 " + Pct(attack));
+            if (Math.Abs(defense - 1) > .001f) parts.Add("防禦 " + Pct(defense));
+            if (Math.Abs(incoming - 1) > .001f) parts.Add("受傷 " + Pct(incoming));
+            if (speed != 0) parts.Add("速度 " + (speed > 0 ? "+" : "−") + Math.Abs(speed));
+            if (qi != 0) parts.Add("每回合內力 " + (qi > 0 ? "+" : "−") + Math.Abs(qi));
+            if (dot > 0) parts.Add($"每回合失血 {dot * 100:0.#}%");
+            if (skip) parts.Add("無法出招");
+            if (seal) parts.Add("封招（不能用耗內力招式）");
+            if (evade) parts.Add("閃避下一次攻擊");
+            return string.Join("、", parts);
+        }
     }
 
     [Serializable]
@@ -136,7 +158,7 @@ namespace Wuxia
 
         public (BattleSkill move, BattleCombatant target, string unavailable) PreviewIntent(BattleCombatant unit)
         {
-            if (TurnDamage(unit) >= unit.hp) return (null, null, "內傷將發作");
+            if (TurnDamage(unit) >= unit.hp) return (null, null, "傷勢將發作");
             if (Effects(unit).Any(status => status.skip)) return (null, null, "無法出招");
             if (unit.intent != null)
             {

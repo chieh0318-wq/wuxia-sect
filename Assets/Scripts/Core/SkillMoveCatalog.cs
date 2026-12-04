@@ -80,10 +80,11 @@ namespace Wuxia
             },
             ["neigong"] = new[]
             {
-                new TierMoveDef(1,  "lv1",  "丹田掌風", 1.18f, 10, "水", inner: true, evolveAllAtLv: 7),
+                // v1129 T40: 內功 hits harder than 音律 at every offensive rank and inflicts 內傷 (all stats down, no tick).
+                new TierMoveDef(1,  "lv1",  "丹田掌風", 1.25f, 10, "水", inner: true, evolveAllAtLv: 7),
                 new TierMoveDef(4,  "lv4",  "周天行氣", 0f,    12, "水", heal: 35, restoreQi: 14, all: true, allyTarget: true, inner: true),
-                new TierMoveDef(7,  "lv7",  "紫氣東來", 1.38f, 22, "水", all: true, inner: true),
-                new TierMoveDef(10, "lv10", "玄元歸一震", 1.88f, 30, "水", status: "seal", all: true, inner: true)
+                new TierMoveDef(7,  "lv7",  "紫氣東來", 1.52f, 24, "水", status: "wound", all: true, inner: true),
+                new TierMoveDef(10, "lv10", "玄元歸一震", 2.05f, 32, "水", status: "wound", all: true, inner: true)
             },
             ["medicine"] = new[]
             {
@@ -94,10 +95,11 @@ namespace Wuxia
             },
             ["music"] = new[]
             {
-                new TierMoveDef(1,  "lv1",  "清角破音", 1.18f, 10, "水", inner: true, evolveAllAtLv: 7),
+                // v1129 T40: 音律 trades power for wider status coverage — 混亂 / 瘋狂 / 破甲.
+                new TierMoveDef(1,  "lv1",  "清角破音", 1.15f, 10, "水", status: "confuse", inner: true, evolveAllAtLv: 7),
                 new TierMoveDef(4,  "lv4",  "清心普善咒", 0f,  14, "水", heal: 42, restoreQi: 16, status: "focus", all: true, allyTarget: true, inner: true),
-                new TierMoveDef(7,  "lv7",  "碧海潮生曲", 1.40f, 22, "水", status: "stun", all: true, inner: true),
-                new TierMoveDef(10, "lv10", "廣陵絕響", 1.90f, 30, "水", status: "shatter", all: true, inner: true)
+                new TierMoveDef(7,  "lv7",  "碧海潮生曲", 1.34f, 22, "水", status: "madness", all: true, inner: true),
+                new TierMoveDef(10, "lv10", "廣陵絕響", 1.78f, 30, "水", status: "shatter", all: true, inner: true)
             }
         };
 

@@ -588,12 +588,12 @@ namespace Wuxia
                 string damage = move.power > 0 ? $"{(move.all ? "全體" : "單體")}傷害 ×{move.power:0.00}" : "";
                 var status = model.MoveStatus(move);
                 if (status == null) return damage;
-                if (move.power > 0) return $"{damage}，附加{status.label}{status.turns}回。";
+                if (move.power > 0) return $"{damage}，附加{status.label}{status.turns}回（{status.Describe()}）。";
                 string effect = id switch
                 {
                     "defend" => $"所受傷害降低 {(1 - status.incoming) * 100:0}%",
                     "dodge" => "閃避下一次攻擊",
-                    _ => $"攻擊提高 {(status.attack - 1) * 100:0}%，回合開始回復 {status.qi} 內力"
+                    _ => status.Describe()
                 };
                 return $"{status.label}{status.turns}回，{effect}。";
             }
@@ -988,7 +988,7 @@ namespace Wuxia
             foreach (var (id, turns) in statuses)
             {
                 var status = model.Status(id);
-                bool boon = status.attack > 1 || status.incoming < 1 || status.speed > 0 || status.evade;
+                bool boon = status.Boon;
                 float x = (i % 2) * 104;
                 float y = 25 * (i / 2) + 26;
                 var tag = Panel("Status_" + id, view.Statuses, Vector2.zero, Vector2.zero,

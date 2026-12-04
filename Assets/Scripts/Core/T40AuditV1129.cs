@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -20,6 +21,7 @@ namespace Wuxia
                 var data = GameData.Load();
                 SkillStart(data);
                 FriendStart(data);
+                InnerAndMusic(data);
                 Debug.Log("T40 PASS");
             }
             catch (Exception error)
@@ -187,6 +189,101 @@ namespace Wuxia
                     $"{friend.name} starting arts appear in battle ({string.Join("、", moves)})");
                 var loaded = JsonUtility.FromJson<DiscipleData>(JsonUtility.ToJson(friend));
                 Check(state.DiscipleCombatStats(loaded, loaded.lines).Attack == stats.Attack, $"{friend.name} levels survive save/load");
+            }
+        }
+
+        private static void InnerAndMusic(GameData data)
+        {
+            var catalog = new BattleCatalog();
+            var wound = catalog.Statuses["wound"];
+            Check(wound.label == "內傷" && wound.turns == 2 && Mathf.Approximately(wound.attack, .85f) &&
+                Mathf.Approximately(wound.defense, .85f) && Mathf.Approximately(wound.incoming, 1.15f) && wound.speed == -12 &&
+                wound.dot == 0 && wound.qi == 0 && !wound.skip && !wound.seal && !wound.evade && wound.Harmful && !wound.Boon,
+                "內傷: 2 turns, 攻擊 ×0.85, 防禦 ×0.85, 受傷 ×1.15, 速度 −12, dot 0, qi 0");
+            var confuse = catalog.Statuses["confuse"];
+            Check(confuse.label == "混亂" && confuse.turns == 2 && confuse.seal && !confuse.skip && Mathf.Approximately(confuse.attack, .9f) &&
+                confuse.incoming == 1 && confuse.defense == 1 && confuse.speed == 0 && confuse.qi == 0 && confuse.dot == 0 && !confuse.Boon,
+                "混亂: 2 turns, 封招, 攻擊 ×0.9");
+            var madness = catalog.Statuses["madness"];
+            Check(madness.label == "瘋狂" && madness.turns == 2 && Mathf.Approximately(madness.attack, 1.3f) &&
+                Mathf.Approximately(madness.incoming, 1.25f) && madness.defense == 1 && !madness.skip && !madness.seal &&
+                madness.qi == 0 && madness.dot == 0 && madness.Harmful && !madness.Boon, "瘋狂: 2 turns, 攻擊 ×1.3, 受傷 ×1.25");
+            Check(catalog.Statuses["focus"].Boon && catalog.Statuses["guard"].Boon && catalog.Statuses["haste"].Boon &&
+                !catalog.Statuses["poison"].Boon, "buff colouring unchanged for 專注/護體/疾風");
+            Check(wound.Describe() == "攻擊 −15%、防禦 −15%、受傷 +15%、速度 −12" &&
+                madness.Describe() == "攻擊 +30%、受傷 +25%" && confuse.Describe().Contains("封招"), "status text: " + wound.Describe());
+
+            BattleCombatant Unit(bool player, int speed) => new BattleCombatant
+            {
+                isPlayer = player, name = player ? "甲" : "乙", hp = 500, maxHp = 500, qi = 100, maxQi = 100, speed = speed,
+                attack = 60, internalAttack = 60, outerDefense = 20, innerDefense = 20, hit = 1, element = "金", enemyProfile = player ? null : "scout"
+            };
+            (int min, int max) Preview(bool woundAttacker, bool woundVictim)
+            {
+                var hero = Unit(true, 100);
+                var foe = Unit(false, 10);
+                if (woundAttacker) hero.statuses["wound"] = 2;
+                if (woundVictim) foe.statuses["wound"] = 2;
+                var model = new BattleModel(new System.Collections.Generic.List<BattleCombatant> { hero },
+                    new System.Collections.Generic.List<BattleCombatant> { foe }, catalog, 1129, null, null);
+                var preview = model.PreviewMove("attack", foe);
+                return (preview.minDamage, preview.maxDamage);
+            }
+            var clean = Preview(false, false);
+            var weak = Preview(true, false);
+            var exposed = Preview(false, true);
+            Check(weak.max < clean.min && exposed.min > clean.max, $"內傷 lowers the bearer's attack ({clean.min}→{weak.min}) and defense/raises damage taken ({clean.min}→{exposed.min})");
+
+            var fast = Unit(false, 50);
+            fast.statuses["wound"] = 2;
+            var slow = Unit(true, 45);
+            var order = new BattleModel(new System.Collections.Generic.List<BattleCombatant> { slow },
+                new System.Collections.Generic.List<BattleCombatant> { fast }, catalog, 1129, null, null);
+            Check(order.RemainingTurns.First() == slow, "內傷 −12 speed lets a 45-speed fighter act before a 50-speed one");
+
+            var bearer = Unit(true, 100);
+            bearer.statuses["wound"] = 2;
+            var dummy = Unit(false, 1);
+            dummy.hp = dummy.maxHp = 100000;
+            var tick = new BattleModel(new System.Collections.Generic.List<BattleCombatant> { bearer },
+                new System.Collections.Generic.List<BattleCombatant> { dummy }, catalog, 1129, null, null);
+            int hp = bearer.hp, qi = bearer.qi;
+            var log = tick.Step("attack", dummy);
+            Check(bearer.hp == hp && bearer.qi == qi && !log.Any(entry => entry.Text?.Contains("持續傷害") == true),
+                "內傷 does not tick HP or 內力 at turn start");
+
+            var neigong = SkillMoveCatalog.MovesFor("neigong").Where(move => move.power > 0).ToArray();
+            var music = SkillMoveCatalog.MovesFor("music").Where(move => move.power > 0).ToArray();
+            Check(neigong.Length == 3 && music.Length == 3 && neigong.Zip(music, (inner, song) => inner.unlockLv == song.unlockLv &&
+                    inner.power >= song.power + .09f).All(ok => ok),
+                "內功 offensive power clearly above 音律 at Lv1/7/10: " + string.Join("、", neigong.Zip(music, (a, b) => $"Lv{a.unlockLv} {a.power}/{b.power}")));
+            Check(neigong.Where(move => move.unlockLv >= 7).All(move => move.all && move.status == "wound") &&
+                music.Where(move => move.unlockLv >= 7).All(move => move.all), "both lines stay group attacks; 內功 Lv7/10 inflict 內傷");
+            Check(music.Select(move => move.status).SequenceEqual(new[] { "confuse", "madness", "shatter" }) &&
+                music.Select(move => move.status).Where(id => id != "").Distinct().Count() >
+                neigong.Select(move => move.status).Where(id => !string.IsNullOrEmpty(id)).Distinct().Count(),
+                "音律 offensive ranks apply 混亂 / 瘋狂 / 破甲 (more statuses than 內功)");
+
+            foreach (var (category, expected) in new[] { ("music", new[] { "confuse", "madness", "shatter" }), ("neigong", new[] { "", "wound", "wound" }) })
+            {
+                var book = SkillMastery.Skills.Values.First(skill => skill.category == category).id;
+                var moves = new BattleCatalog();
+                SkillMoveCatalog.RegisterCombatantMoves(moves, "t40_" + category, new[] { new SkillProgress { id = book, level = 10, mastered = true } },
+                    new GameState(data).Protagonist.lines, false);
+                var defs = (category == "music" ? music : neigong);
+                for (int i = 0; i < defs.Length; i++)
+                {
+                    var move = moves.Skills.Values.Single(skill => skill.label == defs[i].label);
+                    var caster = Unit(true, 100);
+                    caster.qi = caster.maxQi = 200;
+                    var victim = Unit(false, 1);
+                    victim.hp = victim.maxHp = 100000;
+                    var model = new BattleModel(new System.Collections.Generic.List<BattleCombatant> { caster },
+                        new System.Collections.Generic.List<BattleCombatant> { victim }, moves, 1129, null, null);
+                    model.Step(move.id, victim);
+                    Check(expected[i] == "" ? victim.statuses.Count == 0 : victim.statuses.GetValueOrDefault(expected[i]) == 2,
+                        $"{defs[i].label} applies {(expected[i] == "" ? "no status" : expected[i])} in battle");
+                }
             }
         }
 

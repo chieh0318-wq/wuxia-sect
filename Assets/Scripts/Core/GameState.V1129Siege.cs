@@ -395,7 +395,7 @@ namespace Wuxia
         private bool TryFormLeagueAgainstPlayer(List<string> news)
         {
             var league = League;
-            int held = Story.heldNodes?.Length ?? 0;
+            int held = ConqueredNodeCount;
             int threshold = LeagueFirstHeld + LeagueStepHeld * league.formedCount;
             if (held < threshold) return false;
             var map = FactionMap;
@@ -429,7 +429,7 @@ namespace Wuxia
             // Same opening grace as AI wars (FactionMonth: age > Policy.grace) — no league against a realm that merely starts large.
             if (MonthStamp - 13 <= Policy.grace) return false;
             var map = FactionMap;
-            int playerHeld = Story.heldNodes?.Length ?? 0;
+            int playerHeld = ConqueredNodeCount;
             var realms = FactionWorld.realms.Where(r => Active(r) && r.patron != HeroId && LeagueEligible(FindFaction(r.id))).ToArray();
             if (realms.Length < 3) return false;
             var strongest = realms.OrderByDescending(r => r.holdings.Length).ThenByDescending(r => FactionRosterGrade(r.id)).First();

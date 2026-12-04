@@ -16,7 +16,7 @@ namespace Wuxia
         private int MonthlyRations => Disciples.Count * Data.Start.foodPerDisciple;
         private int MonthlyStipends => Disciples.Sum(d => AssignmentSystem.RankOf(this, d.id).MonthlyStipend);
         private (int silver, int food) MonthlyHoldingIncome =>
-            ((Story.heldNodes?.Length ?? 0) * 4, (Story.heldNodes?.Length ?? 0) * 2);
+            (ConqueredNodeCount * 4, ConqueredNodeCount * 2);
 
         private int MonthlyTradeIncome(MapFaction faction) =>
             HasTie(faction.id, Diplomacy.Trade) && !HasTie(faction.id, Diplomacy.Merged) &&

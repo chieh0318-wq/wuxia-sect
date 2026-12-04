@@ -973,6 +973,7 @@ namespace Wuxia
                 TakeActingTitle();
             ui.CloseStoryBeat();
             ui.CloseModal(force: true);
+            state.RegisterHomeTerritory();
             state.WelcomeAdviser(true);
             state.RefillAp();
             done(state);

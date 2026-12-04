@@ -71,6 +71,18 @@ namespace Wuxia
 
         private FactionPolicy Policy => Diplomacy.Data.factionPolicy ?? new FactionPolicy();
 
+        internal void RegisterHomeTerritory()
+        {
+            var held = Story.heldNodes ?? Array.Empty<string>();
+            if (!held.Contains(StartNode)) Story.heldNodes = held.Append(StartNode).ToArray();
+            foreach (var realm in FactionWorld.realms ?? Array.Empty<FactionRealm>())
+            {
+                var holdings = realm.holdings ?? Array.Empty<string>();
+                realm.holdings = holdings.Where(id => !HoldsNode(id) &&
+                    !(realm.id == "huainan_shuifei" && id is ("hongzhou" or "yishan"))).ToArray();
+            }
+        }
+
         private void SeedFactionWorld()
         {
             if (FactionWorld.realms != null) return;
@@ -81,7 +93,7 @@ namespace Wuxia
                     food = Mathf.Max(100, f.disciples / 2), defenses = 15,
                     martial = Mathf.Max(0, RankSystem.Index(f.leaderRank)) * 8,
                     holdings = (f.territory ?? Array.Empty<string>()).Prepend(f.seat)
-                        .Where(FactionMap.Nodes.ContainsKey).Distinct().ToArray()
+                        .Where(id => FactionMap.Nodes.ContainsKey(id) && !HoldsNode(id)).Distinct().ToArray()
                 }).ToArray();
         }
 
@@ -370,6 +382,7 @@ namespace Wuxia
 
         internal IEnumerable<MapFaction> FactionControllers(MapNode node)
         {
+            if (HoldsNode(node.id)) return Enumerable.Empty<MapFaction>();
             if (FactionWorld.realms == null) return FactionMap.Controllers(node);
             var original = FactionMap.Controllers(node).Where(f => Realm(f.id)?.holdings.Contains(node.id) != false);
             var occupiers = FactionWorld.realms.Where(r => r.holdings.Contains(node.id))

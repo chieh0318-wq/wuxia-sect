@@ -226,7 +226,7 @@ namespace Wuxia
         private void StartOffensiveCampaign(MapNode node, MapFaction foe, Action<string> finished)
         {
             if (campaignOpen || ui.BattleOpen) return;
-            if (state.CampaignBlock(node, foe) is string blocked) { finished(blocked); return; }
+            if (state.CampaignBlock(node, foe) is string initialBlock) { finished(initialBlock); return; }
 
             // Strictly use arrived world-map expedition party at this node if present (no teleporting home disciples).
             var arrived = state.PartyNode == node.id && state.ArrivedMapParty is { Length: > 0 }
@@ -235,13 +235,7 @@ namespace Wuxia
 
             void LaunchMartialAssault(string[] party)
             {
-                if (party == null || party.Length == 0) { finished("無可用出戰人員。"); return; }
-                if (state.CampaignBlock(node, foe) is string blk) { finished(blk); return; }
-                if (state.ActionPoints < 2 || !AssignmentSystem.Commit(state, party, "combat") || !state.TrySpendAp(2, "campaign:" + node.id))
-                {
-                    finished("行動力或出勤次數不足。");
-                    return;
-                }
+                if (state.AssaultPartyBlock(node, foe, party) is string blocked) { finished(blocked); return; }
                 ChooseAssaultAid(party);
             }
 
@@ -279,6 +273,8 @@ namespace Wuxia
 
             void Fight(string[] party, List<WarHelper> invited)
             {
+                if (campaignOpen || ui.BattleOpen) return;
+                if (state.AssaultPartyBlock(node, foe, party) is string blocked) { finished(blocked); return; }
                 string prisonerReport = null;
                 var refusals = new List<string>();
                 var req = state.AssaultBattleRequest(foe, party, invited);
@@ -317,7 +313,17 @@ namespace Wuxia
                         if (won && node.id == "xiaoshan" && state.RouteFlag("reclaimed_xiaoshan") == 0)
                             TriggerReclaimXiaoshanStory();
                 };
-                ui.StartTurnBattle(state, req, this);
+                ui.StartTurnBattle(state, req, this, approveStart: () =>
+                {
+                    string blocked = state.BeginAssault(node, foe, party, refusals.FirstOrDefault());
+                    if (blocked == null)
+                    {
+                        if (!capturing) state.Save();
+                        return true;
+                    }
+                    finished(blocked);
+                    return false;
+                });
             }
 
             if (arrived.Length > 0)

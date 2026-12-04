@@ -29,6 +29,7 @@ namespace Wuxia
             RecordTalentActivity(members, "march"); // v1129 T: 外派／行旅 歷練
             travellingMembers = members;
             Story.arrivedMapParty = members;
+            Story.arrivedMapMarchXun = XunStamp;
             return true;
         }
 
@@ -54,6 +55,7 @@ namespace Wuxia
                 if (value == StartNode)
                 {
                     Story.arrivedMapParty = Array.Empty<string>();
+                    Story.arrivedMapMarchXun = 0;
                     travellingMembers = null;
                 }
                 EvaluateQuestlines();

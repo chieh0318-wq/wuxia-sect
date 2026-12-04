@@ -79,7 +79,49 @@ namespace Wuxia
             Check(counter.Finished && !counter.Won && counter.DefenderMorale == 20
                 && counter.GateOutcomes.Count == 0, "本門掌門倒下 −40，未生永久傷亡名單");
             Prisoners();
+            ResgangAssault();
             Debug.Log("[S3] PASS");
+        }
+
+        private static void ResgangAssault()
+        {
+            var map = WorldMapData.Load();
+            var waterBandits = GameState.FindFaction("huainan_shuifei");
+            foreach (string home in new[] { "hongzhou", "yishan" })
+            {
+                var state = new GameState(GameData.Load());
+                state.Story.mapNode = home;
+                state.FactionWorld.realms = new[] { new FactionRealm
+                {
+                    id = waterBandits.id, holdings = new[] { "jingzhou", "hongzhou", "yishan" }
+                } };
+                state.RegisterHomeTerritory();
+                Check(state.Story.heldNodes.Contains(home) && !state.FactionControllers(map.Nodes[home]).Any()
+                    && state.CampaignBlock(map.Nodes[home], null) == "此處由本門守備。", home + " is player-held and cannot be attacked");
+                Check(state.FactionWorld.realms[0].holdings.SequenceEqual(new[] { "jingzhou" })
+                    && !waterBandits.Controls("hongzhou") && !waterBandits.Controls("yishan"), "water bandits hold Jiangling only");
+            }
+
+            var expedition = new GameState(GameData.Load());
+            expedition.Story.mapNode = "hongzhou";
+            expedition.RegisterHomeTerritory();
+            foreach (var line in expedition.Protagonist.lines) line.rank = "C";
+            expedition.RefillAp();
+            var port = map.Nodes["jingzhou"];
+            var party = new[] { GameState.HeroId };
+            Check(expedition.CommitMapTravel(party, 1, port.id), "commit expedition travel");
+            expedition.PartyNode = port.id;
+            int ap = expedition.ActionPoints;
+            int uses = AssignmentSystem.Remaining(expedition, GameState.HeroId);
+            Check(expedition.AssaultPartyBlock(port, waterBandits, party) == null
+                && expedition.ActionPoints == ap
+                && AssignmentSystem.Remaining(expedition, GameState.HeroId) == uses, "opening or cancelling aid is free");
+            Check(expedition.BeginAssault(port, waterBandits, party, "拒戰") == "拒戰"
+                && expedition.ActionPoints == ap
+                && AssignmentSystem.Remaining(expedition, GameState.HeroId) == uses, "refusal preserves AP and attendance");
+            Check(expedition.BeginAssault(port, waterBandits, party, null) == null
+                && expedition.ActionPoints == ap - 2
+                && AssignmentSystem.Remaining(expedition, GameState.HeroId) == uses, "same-xun assault reuses march attendance");
         }
 
         private static void Prisoners()

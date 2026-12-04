@@ -27,13 +27,13 @@ namespace Wuxia
 
         internal void StartTurnBattle(GameState state, BattleRequest req, MonoBehaviour runner,
             Action<Func<IEnumerator>> captureRound = null, Action<Action<string>> captureInspect = null, Action<BattleEvent> captureImpact = null, Func<int, string> captureCommand = null, int? captureSeed = null,
-            Action<string, BattleCombatant> auditAdvance = null)
+            Action<string, BattleCombatant> auditAdvance = null, Func<bool> approveStart = null)
         {
-            CloseBattle();
-            AudioManager.Music(req.MusicCue);
-
             var catalog = new BattleCatalog();
             var (players, enemies) = BattleSetup.Create(state, req, catalog);
+            if (approveStart != null && !approveStart()) return;
+            CloseBattle();
+            AudioManager.Music(req.MusicCue);
             int seed = captureSeed ?? UnityEngine.Random.Range(0, int.MaxValue);
             var model = new BattleModel(players, enemies, catalog, seed,
                 () => MedicineCount("item_jiuzhuan") > 0 || MedicineCount("item_jinchuang") > 0,

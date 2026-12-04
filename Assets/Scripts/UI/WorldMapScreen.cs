@@ -27,7 +27,7 @@ namespace Wuxia
         private readonly List<RectTransform> regionNames = new();
         private RectTransform openedCard;
         private readonly List<(RectTransform marker, float size)> nodeMarkers = new();
-        private readonly List<(RectTransform flag, Vector2 point, int seatOrder)> flags = new();
+        private readonly List<(RectTransform flag, Vector2 point, int seatOrder, string nodeId)> flags = new();
         private readonly List<Button> cardActions = new();
         private Vector2 pan, lastMouse, targetPan;
         private float zoom = MinZoom, targetZoom = MinZoom;
@@ -167,7 +167,7 @@ namespace Wuxia
                 foreach (var faction in group)
                 {
                     int n = index++;
-                    flags.Add((Banner(faction),p,n));
+                    flags.Add((Banner(faction),p,n,node.id));
                 }
             }
             BuildTreasures(); // v1124 C16 寶物秘境 seals
@@ -528,8 +528,9 @@ namespace Wuxia
             Vector2 offset = new((ViewWidth-MapWidth*zoom)/2+pan.x,(ViewHeight-MapHeight*zoom)/2-pan.y);
             if (party.gameObject.activeSelf && data.Nodes.TryGetValue(host?.PartyNode ?? "",out var partyNode))
                 occupied.Add(new Rect(Position(partyNode)*zoom + offset + new Vector2(-30.5f,3.5f),new Vector2(23,23)));
-            foreach (var (flag,point,seatOrder) in flags)
+            foreach (var (flag,point,seatOrder,nodeId) in flags)
             {
+                flag.gameObject.SetActive(host == null || !host.HoldsNode(nodeId));
                 flag.localScale = Vector3.one/zoom;
                 Vector2 marker = point*zoom + offset;
                 Vector2 position = new(14 + seatOrder % 3 * 22, -46 * iconScale - seatOrder / 3 * 30);
@@ -670,6 +671,8 @@ namespace Wuxia
             Stat(20, "守備", held ? "本派" : outlaw ? OutlawGuard(node) : Defence(node.type));
             string leaderRank = !known ? "？" : host is GameState martialState && !string.IsNullOrEmpty(faction.leader)
                 ? martialState.FighterRank(martialState.FactionFighter(faction, faction.leader)) : faction.leaderRank == "B+" ? "B" : faction.leaderRank ?? "—";
+            if (held && host is GameState player)
+                leaderRank = player.FighterRank(player.Protagonist.lines, player.Protagonist.weapon);
             Stat(150, "掌門武階", leaderRank);
             Stat(280, "聲望", held && host is GameState owner ? owner.Reputation.ToString() : known ? faction.reputation.ToString() : faction == null ? "—" : "？");
             y += 58;
@@ -703,13 +706,18 @@ namespace Wuxia
             var route = data.Route(host.PartyNode, node.id);
             string message = node.id == host.PartyNode ? "隊伍就在此地" : route == null ? "沒有可通的道路" :
                 $"行軍　{route.Days} 日" + (host.TravelCost(route.Ap) > 0 ? $"　行動力 {host.TravelCost(route.Ap)}" : "");
-            if (outlaw) message += $"　戰力 {host.SectPower}・攻討 2 點";
-            MapUi.Text(panel, message, 20, y, 386, 28, 20, MapUi.Jade);
+            MapUi.Text(panel, message, 20, y, 386, 22, 19, MapUi.Jade);
+            y += 22;
+            if (outlaw)
+            {
+                MapUi.Text(panel, $"戰力 {host.SectPower}・攻討 2 點", 20, y, 386, 16, 16, MapUi.Jade);
+                y += 16;
+            }
             if (route != null)
             {
                 // v1126 #12: the path line only shows when it cannot reach the attack note above the buttons.
-                if (y + 28 + 24 <= 560)
-                    MapUi.Text(panel, string.Join(" → ", route.Nodes.Select(data.NodeLabel)), 20, y + 28, 386, Mathf.Min(40, 560 - (y + 28)), 18,
+                if (y + 24 <= 560)
+                    MapUi.Text(panel, string.Join(" → ", route.Nodes.Select(data.NodeLabel)), 20, y, 386, Mathf.Min(40, 560 - y), 18,
                         MapUi.Ink, TextAnchor.UpperLeft);
                 for (int i = 1; i < route.Nodes.Count; i++)
                     Line(routeLayer, Position(data.Nodes[route.Nodes[i - 1]]), Position(data.Nodes[route.Nodes[i]]), MapUi.Red, 3, false);
@@ -770,8 +778,8 @@ namespace Wuxia
             void Stat(int x, string caption, string value)
             {
                 var box = MapUi.Kit(panel, caption, x, y, 120, 52, "Wood", false);
-                MapUi.Text(box, caption, 10, 3, 60, 24, 18, MapUi.Gold).verticalOverflow = VerticalWrapMode.Overflow;
-                MapUi.Text(box, value, 10, 20, 100, 30, 22, MapUi.Paper, TextAnchor.MiddleRight, "Numbers").verticalOverflow = VerticalWrapMode.Overflow;
+                MapUi.Text(box, caption, 10, 3, 100, 20, 17, MapUi.Gold);
+                MapUi.Text(box, value, 10, 23, 100, 27, 22, MapUi.Paper, TextAnchor.MiddleRight, "Numbers");
             }
         }
 

@@ -170,6 +170,7 @@ namespace Wuxia
         public string patronFaction;
         public string disasterId, responseId, locationId, mapNode, delegateId, partyNode, customSectName;
         public string[] arrivedMapParty = Array.Empty<string>();
+        public int arrivedMapMarchXun;
         public int day = 1;
         public int sectScale, materials;
         public AssignmentRecord[] assignments = Array.Empty<AssignmentRecord>();

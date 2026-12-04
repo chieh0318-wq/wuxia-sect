@@ -231,10 +231,10 @@ namespace Wuxia
 
         private (string label, string note, bool blocked, Action run) AttackOption(MapNode node, MapFaction faction, Action campaign)
         {
-            if (host is not GameState game || campaign == null)
-                return ("攻打", "此處沒有可攻打的據點。", true, null);
-            if (game.CampaignBlock(node, faction) is string reason)
+            if (host is GameState game && game.CampaignBlock(node, faction) is string reason)
                 return ("攻打", reason, true, null);
+            if (campaign == null)
+                return ("攻打", "此處沒有可攻打的據點。", true, null);
             string note = faction.Court || faction.type == "foreign"
                 ? $"攻打將與{faction.Label}為敵。（行動力 2）"
                 : $"可發動門派戰役（行動力 2）。";

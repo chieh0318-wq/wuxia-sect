@@ -176,8 +176,9 @@ namespace Wuxia
 
         internal string CampaignBlock(MapNode node, MapFaction foe)
         {
-            if (node == null || foe == null) return "此處沒有可攻打的據點。";
-            if (node.id == StartNode || HoldsNode(node.id)) return "此處由本門守備。";
+            if (node != null && HoldsNode(node.id)) return "此處由本門守備。";
+            if (node == null || foe == null || !FactionControllers(node).Any(f => f.id == foe.id))
+                return "此處沒有可攻打的據點。";
             if (!IsFactionKnown(foe.id)) return "先打探此地守軍。";
             if (Patron?.id == foe.id || HasTie(foe.id, Diplomacy.Alliance | Diplomacy.Pact) || Protected(HeroId, foe.id))
                 return $"仍與{foe.Label}有約，請先解除盟約。";
@@ -187,6 +188,34 @@ namespace Wuxia
             if (SiegeBlock(foe) is string siege) return siege; // v1129 S: 叩關 rank gate & 安撫 after a conquest
             if (PartyNode != node.id) return "須先率隊抵達此地。";
             if (ActionPoints < 2) return "攻打需要 2 點行動力。";
+            return null;
+        }
+
+        private bool MarchPaidForAssault(MapNode node, string[] party) =>
+            PartyNode == node.id && Story.arrivedMapMarchXun == XunStamp &&
+            ArrivedMapParty != null && party.All(id => ArrivedMapParty.Contains(id));
+
+        internal string AssaultPartyBlock(MapNode node, MapFaction foe, string[] party)
+        {
+            if (CampaignBlock(node, foe) is string blocked) return blocked;
+            if (party == null || party.Length == 0) return "無可用出戰人員。";
+            bool marched = MarchPaidForAssault(node, party);
+            foreach (string id in party)
+            {
+                string reason = AssignmentSystem.Block(this, id, "combat");
+                if (reason != null && !(marched && reason == "本旬行動已用完"))
+                    return $"{SparName(id)}：{reason}。";
+            }
+            return null;
+        }
+
+        internal string BeginAssault(MapNode node, MapFaction foe, string[] party, string refusal)
+        {
+            if (refusal != null) return refusal;
+            if (AssaultPartyBlock(node, foe, party) is string blocked) return blocked;
+            if (MarchPaidForAssault(node, party)) Story.arrivedMapMarchXun = 0;
+            else if (!AssignmentSystem.Commit(this, party, "combat")) return "本旬出勤次數不足。";
+            TrySpendAp(2, "campaign:" + node.id);
             return null;
         }
 
@@ -353,7 +382,7 @@ namespace Wuxia
                 silver = Mathf.RoundToInt(silver * boost);
                 food = Mathf.RoundToInt(food * boost);
             }
-            int held = Story.heldNodes?.Length ?? 0;
+            int held = ConqueredNodeCount;
             if (held > 0)
             {
                 var (holdingSilver, holdingFood) = MonthlyHoldingIncome;
@@ -561,7 +590,9 @@ namespace Wuxia
 
         public string SectLabel => Data.Start.sectName;
 
-        public bool HoldsNode(string id) => (Story.heldNodes ?? Array.Empty<string>()).Contains(id);
+        public bool HoldsNode(string id) => id == StartNode || (Story.heldNodes ?? Array.Empty<string>()).Contains(id);
+
+        internal int ConqueredNodeCount => Story.heldNodes?.Count(id => id != StartNode) ?? 0;
 
         public int TravelCost(int ap) => HasTech("inner3") ? Mathf.Max(Mathf.Min(ap, 1), ap - 1) : ap;
 

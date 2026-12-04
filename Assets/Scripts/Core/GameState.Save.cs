@@ -234,7 +234,7 @@ namespace Wuxia
                 state.Story.questProgress ??= Array.Empty<QuestProgress>();
                 state.Story.queuedQuests ??= Array.Empty<QueuedQuest>();
                 state.Story.armoury ??= Array.Empty<GearItem>();
-                state.Story.heldNodes ??= Array.Empty<string>();
+                state.RegisterHomeTerritory();
                 state.Story.arrivedMapParty ??= Array.Empty<string>();
                 state.Story.ties ??= Array.Empty<DiploTie>();
                 for (int index = 0; index < state.Buildings.Length; index++)

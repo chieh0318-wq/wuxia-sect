@@ -1122,9 +1122,7 @@
       "color": "#3A5A7A",
       "seat": "jingzhou",
       "territory": [
-        "jingzhou",
-        "hongzhou",
-        "yishan"
+        "jingzhou"
       ],
       "reputation": 7,
       "disciples": 130,

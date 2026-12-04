@@ -259,7 +259,7 @@ namespace Wuxia
                 {
                     "seclusion_houshan" => !monthEnd && hero.trainingMonths >= BalanceV1126c.Martial.seclusionTrainingMonths,
                     "duel_milestone_3" => MastersDefeated >= 3 && RankSystem.Index(strongest.cap) < RankSystem.Index("SS"),
-                    "conquest_milestone_10" => (Story.heldNodes?.Length ?? 0) >= 10 && RankSystem.Index(strongest.cap) < RankSystem.Index("SSS"),
+                    "conquest_milestone_10" => ConqueredNodeCount >= 10 && RankSystem.Index(strongest.cap) < RankSystem.Index("SSS"),
                     "manual_xiaoshan_full" => !monthEnd && hero.breakthroughs.Contains("seclusion_houshan") &&
                         (RankSystem.Index(strongest.rank) >= RankSystem.Index("S") || hero.trainingMonths >= BalanceV1126c.Martial.manualTrainingMonths),
                     "duel_milestone_6" => MastersDefeated >= 6 && RankSystem.Index(strongest.cap) < RankSystem.Index("SSS"),

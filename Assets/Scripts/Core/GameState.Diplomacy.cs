@@ -216,7 +216,7 @@ namespace Wuxia
         /// <summary>本派聲威: humble at founding (~32), scales with reputation, sect scale, martial power, allies &amp; holdings.</summary>
         internal int Prestige => Reputation + SectPower / 25 + SectScale * 15
             + 8 * (Story.ties ?? Array.Empty<DiploTie>()).Count(tie => tie != null && (tie.status & Diplomacy.Alliance) != 0)
-            + 4 * (Story.heldNodes?.Length ?? 0);
+            + 4 * ConqueredNodeCount;
 
         /// <summary>+8% sect power per defence pact or sworn alliance, at most +40%.</summary>
         internal float DiplomacyPowerBonus => Mathf.Min(.4f, (Story.ties ?? Array.Empty<DiploTie>())
@@ -407,7 +407,7 @@ namespace Wuxia
                     if ((ties & (Diplomacy.Vassal | Diplomacy.Merged)) != 0) { loyal++; subjects++; }
                     else if ((ties & Diplomacy.Alliance) != 0) loyal++;
                 }
-                return new VictoryProgress(loyal, subjects, Reputation, Story.heldNodes?.Length ?? 0, rules);
+                return new VictoryProgress(loyal, subjects, Reputation, ConqueredNodeCount, rules);
             }
         }
 
@@ -519,7 +519,7 @@ namespace Wuxia
             var map = WorldMapData.Load();
             int trade = 0, tribute = 0;
             var notes = new List<string>();
-            int held = Story.heldNodes?.Length ?? 0;
+            int held = ConqueredNodeCount;
             foreach (var faction in map.Factions)
             {
                 int ties = Ties(faction.id);

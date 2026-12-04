@@ -21,6 +21,7 @@ namespace Wuxia
             {
                 var data = GameData.Load();
                 BattleCards(ui, root.transform, events.GetComponent<EventSystem>(), data);
+                AllyClicks(ui, root.transform, data);
                 CatalogScopes();
                 Debug.Log("GROUPLABEL PASS");
                 Pickers(ui, root, data);
@@ -79,7 +80,8 @@ namespace Wuxia
             Check(confirm.interactable, "fourth-slot command is usable with a live target");
             fourth.GetComponent<Button>().onClick.Invoke();
             Check(commands.Count == 1 && commands[0].move.EndsWith("_music_lv10"), "two card clicks dispatch once");
-            var enemies = screen.GetComponentsInChildren<Button>().Where(button => button.name.StartsWith("Unit_")).ToArray();
+            var enemies = screen.GetComponentsInChildren<Button>().Where(button => button.name.StartsWith("Unit_") &&
+                button.name != "Unit_" + state.SparName(GameState.HeroId)).ToArray();
             Check(enemies.Length > 1, "multiple live targets");
             var enemy = enemies.First(button => button.name != "Unit_" + commands[0].target.name);
             var other = enemies.Single(button => button.name == "Unit_" + commands[0].target.name);
@@ -102,6 +104,58 @@ namespace Wuxia
             Check(!confirm.interactable && description.text.Contains("目標未蓄勢") && commands.Count == 4,
                 "double-click rejects the same unavailable command as confirm");
             Debug.Log("DBLCLICK PASS");
+        }
+
+        private static void AllyClicks(SectUI ui, Transform root, GameData data)
+        {
+            var state = new GameState(data);
+            state.Protagonist.name = "BATFIX 醫師";
+            string book = SkillMastery.Skills.Values.First(skill => skill.category == "medicine").id;
+            state.Protagonist.skillLevels = new[] { new SkillProgress { id = book, level = 7, mastered = true } };
+            var ally = new DiscipleData { id = "batfix_ally", name = "BATFIX 同門", rank = "F" };
+            state.Disciples.Add(ally);
+            var commands = new List<(string move, BattleCombatant target)>();
+            Action<string> inspect = null;
+            ui.StartTurnBattle(state, new BattleRequest { expeditionParty = new[] { GameState.HeroId, ally.id } },
+                null, captureRound: _ => { }, captureInspect: select => inspect = select, captureSeed: 1129,
+                auditAdvance: (move, target) => commands.Add((move, target)));
+            var screen = root.Find("TurnBattle");
+            var buttons = screen.GetComponentsInChildren<Button>().Where(b => b.name.StartsWith("Unit_")).ToArray();
+            var friendly = buttons.Single(b => b.name == "Unit_" + ally.name);
+            var enemy = buttons.First(b => b != friendly && b.name != "Unit_" + state.Protagonist.name);
+            inspect("skill"); // 金創急救
+            enemy.onClick.Invoke();
+            enemy.onClick.Invoke();
+            Check(commands.Count == 0, "enemy double-click cannot spend a heal");
+            friendly.onClick.Invoke();
+            Check(commands.Count == 0, "first ally click only selects");
+            friendly.onClick.Invoke();
+            Check(commands.Count == 1 && commands[0].move.EndsWith("_medicine_lv1") &&
+                commands[0].target?.memberId == ally.id, "two ally clicks dispatch the single heal at that ally");
+            inspect("attack");
+            friendly.onClick.Invoke();
+            friendly.onClick.Invoke();
+            Check(commands.Count == 1, "ally double-click cannot dispatch an attack");
+            inspect("moveSlot3"); // 甘霖普濟
+            friendly.onClick.Invoke();
+            friendly.onClick.Invoke();
+            Check(commands.Count == 2 && commands[1].move.EndsWith("_medicine_lv7"), "ally double-click dispatches group heal");
+
+            var catalog = new BattleCatalog();
+            SkillMoveCatalog.RegisterCombatantMoves(catalog, "hero", state.Protagonist.skillLevels, state.Protagonist.lines, false);
+            var caster = new BattleCombatant { name = "醫師", isPlayer = true, hp = 1, maxHp = 100, speed = 100, qi = 100, maxQi = 100 };
+            var patient = new BattleCombatant { name = "同門", isPlayer = true, hp = 40, maxHp = 100 };
+            var target = new BattleCombatant { name = "敵手", hp = 100, maxHp = 100, enemyProfile = "scout" };
+            BattleModel Battle() => new(new List<BattleCombatant> { caster, patient }, new List<BattleCombatant> { target },
+                catalog, 1129, () => false, () => ("", 0, 0));
+            var model = Battle();
+            Check(model.Step("attack", patient).Count == 0 && target.hp == 100 && patient.hp == 40, "hostile command rejects friendly target");
+            model.Step(commands[0].move, patient);
+            Check(caster.hp == 1 && patient.hp > 40, "single heal respects the selected recipient over the most wounded ally");
+            patient.hp = 40;
+            Battle().Step(commands[1].move, patient);
+            Check(caster.hp > 1 && patient.hp > 40, "group heal applies to all living allies");
+            Debug.Log("ALLYCLICK PASS");
         }
 
         private static void CatalogScopes()

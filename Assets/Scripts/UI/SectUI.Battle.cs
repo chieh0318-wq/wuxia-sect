@@ -88,6 +88,7 @@ namespace Wuxia
 
             bool busy = false;
             int targetIdx = 0;
+            BattleCombatant allyTarget = null;
             Action<BattleCombatant> chooseTarget = null;
             object lastClick = null;
             float lastClickTime = 0f;
@@ -115,7 +116,7 @@ namespace Wuxia
                 {
                     var u = players[i];
                     if (!views.ContainsKey(u))
-                        views.Add(u, SpawnBattleSprite(stage, u, pPositions[i], null));
+                        views.Add(u, SpawnBattleSprite(stage, u, pPositions[i], () => chooseTarget?.Invoke(u)));
                 }
                 for (int i = 0; i < enemies.Count && i < ePositions.Length; i++)
                 {
@@ -341,17 +342,21 @@ namespace Wuxia
             {
                 lastClick = null;
                 if (busy || selectedAction == null || CommandReason(selectedAction) != "") return;
-                if (auditAdvance != null) auditAdvance(selectedAction, Target());
+                if (auditAdvance != null) auditAdvance(selectedAction, Target(selectedAction));
                 else runner.StartCoroutine(Advance(selectedAction));
             };
-            chooseTarget = enemy =>
+            chooseTarget = unit =>
             {
-                int index = enemies.IndexOf(enemy);
-                if (busy || index < 0 || !enemy.Alive) return;
-                bool doubleClick = DoubleClick(enemy);
-                targetIdx = index;
+                if (busy || !unit.Alive) return;
+                bool clickedAlly = players.Contains(unit);
+                if (clickedAlly) allyTarget = unit;
+                else targetIdx = enemies.IndexOf(unit);
+                bool doubleClick = DoubleClick(unit);
+                bool targetsAllies = TargetsAllies(selectedAction);
                 RefreshBattle();
-                if (doubleClick) confirm();
+                if (doubleClick && selectedAction != null && clickedAlly == targetsAllies &&
+                    (clickedAlly || selectedAction != "item" && model.Skill(selectedAction).power > 0))
+                    confirm();
             };
             RefreshBattle();
             captureRound?.Invoke(() => Advance(stopAfterRound: true));
@@ -404,17 +409,24 @@ namespace Wuxia
                 if (move == null) return;
                 inspectedAction = move;
                 selectedAction = move;
+                RefreshTargetArrows();
                 RefreshActionButtons();
             }
 
             string ActionName(string id) => id == "item" ? "道具" : model.Skill(id).label;
             string CommandReason(string id)
             {
-                string reason = model.Reason(id, Target());
+                string reason = model.Reason(id, Target(id));
                 return busy && reason.Length == 0 ? "戰況結算中" : reason;
             }
 
-            BattleCombatant Target() => targetIdx < 0 || targetIdx >= enemies.Count ? null : enemies[targetIdx];
+            bool TargetsAllies(string move) => move != null && move != "item" && model.Skill(move).TargetsAllies;
+
+            BattleCombatant EnemyTarget() => targetIdx < 0 || targetIdx >= enemies.Count ? null : enemies[targetIdx];
+
+            BattleCombatant Target(string move) => TargetsAllies(move)
+                ? allyTarget?.Alive == true && players.Contains(allyTarget) ? allyTarget : null
+                : EnemyTarget();
 
             int MedicineCount(string id) => LegacySystem.GetInventory(state.Story, id);
 
@@ -521,7 +533,7 @@ namespace Wuxia
             {
                 if (id == "item" || model.Actor == null) return "";
                 var move = model.Skill(id);
-                var (min, max, healing, healPerTarget) = model.PreviewMove(id, Target());
+                var (min, max, healing, healPerTarget) = model.PreviewMove(id, Target(id));
                 if (move.heal > 0)
                 {
                     if (healPerTarget == 0) return "無法在本回合施展";
@@ -531,7 +543,7 @@ namespace Wuxia
                     return compact ? $"{group}回復 {healing}" : $"預估{group}回復 {healing} 氣血";
                 }
                 if (move.power <= 0 || move.allyTarget) return "";
-                if (Target()?.Alive != true) return "沒有目標";
+                if (EnemyTarget()?.Alive != true) return "沒有目標";
                 return $"{(move.all ? "總傷害" : "傷害")} {min}–{max}" + (compact ? "" : "（非暴擊）");
             }
 
@@ -543,7 +555,7 @@ namespace Wuxia
                 bool inner = model.IsInnerMove(move);
                 int power = inner && actor.internalAttack > 0 ? actor.internalAttack : actor.attack;
                 if (move == "attack") power += actor.talentBasicAttack;
-                var target = Target();
+                var target = EnemyTarget();
                 string against = target == null ? (inner ? "內防" : "外防")
                     : $"{target.name}{(inner ? "內防" : "外防")} {(inner ? target.innerDefense : target.outerDefense)}";
                 return $"\n{(inner ? "內功" : "外功")} {power} 對 {against}";
@@ -649,9 +661,13 @@ namespace Wuxia
             {
                 if (targetIdx < 0 || targetIdx >= enemies.Count || !enemies[targetIdx].Alive)
                     targetIdx = enemies.FindIndex(e => e.Alive);
+                bool targetsAllies = TargetsAllies(selectedAction);
+                foreach (var unit in players)
+                    if (views.TryGetValue(unit, out var pv) && pv?.TargetArrow != null)
+                        pv.TargetArrow.enabled = targetsAllies && unit == allyTarget && unit.Alive;
                 for (int i = 0; i < enemies.Count; i++)
                     if (views.TryGetValue(enemies[i], out var ev) && ev?.TargetArrow != null)
-                        ev.TargetArrow.enabled = i == targetIdx && enemies[i].Alive;
+                        ev.TargetArrow.enabled = !targetsAllies && i == targetIdx && enemies[i].Alive;
             }
 
             void RefreshLeadHuds()
@@ -729,13 +745,14 @@ namespace Wuxia
                 int startingRound = model.Round;
                 while (battleScreen == screen && !model.Finished)
                 {
-                    var target = Target();
+                    var target = Target(command);
                     if (model.NeedsCommand && command == null)
                     {
                         if (!autoMode && !stopAfterRound) break;
                         command = captureCommand?.Invoke(model.Round);
+                        target = Target(command);
                         if (command == null || model.Reason(command, target) != "")
-                            (command, target) = model.AutoCommand(target);
+                            (command, target) = model.AutoCommand(EnemyTarget());
                     }
 
                     var events = model.Step(command, target);
@@ -788,6 +805,7 @@ namespace Wuxia
                 movePage = 0;
                 inspectedAction = "attack";
                 selectedAction = "attack";
+                allyTarget = null;
                 RefreshBattle();
             }
 
@@ -993,7 +1011,8 @@ namespace Wuxia
         {
             if (battleScreen == null) return;
             battleScreen.gameObject.SetActive(false);
-            UnityEngine.Object.Destroy(battleScreen.gameObject);
+            if (Application.isPlaying) UnityEngine.Object.Destroy(battleScreen.gameObject);
+            else UnityEngine.Object.DestroyImmediate(battleScreen.gameObject);
             battleScreen = null;
             canvas.GetComponent<Canvas>().sortingOrder = battlePreviousCanvasOrder;
         }

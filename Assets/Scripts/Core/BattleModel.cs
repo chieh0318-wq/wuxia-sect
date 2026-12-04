@@ -12,6 +12,7 @@ namespace Wuxia
         public int qi, restoreQi, heal;
         public float power;
         public bool all, telegraph, allyTarget, inner;
+        public bool TargetsAllies => allyTarget || heal > 0;
     }
 
     [Serializable]
@@ -175,7 +176,7 @@ namespace Wuxia
             if (actor.personalArts && ((id is "skill" or "ultimate") ||
                 (id.StartsWith("mv_", StringComparison.Ordinal) && !actor.knownMoves.Contains(id)))) return "未習得";
             var move = Skill(id);
-            if (move.power > 0 && (target == null || !target.Alive)) return "沒有目標";
+            if (!move.TargetsAllies && move.power > 0 && (target?.Alive != true || !enemies.Contains(target))) return "沒有目標";
             if ((move.qi > 0 || actor.knownMoves.Contains(id)) && Effects(actor).Any(status => status.seal)) return "已被封招";
             if (TurnQi(actor) < move.qi) return "內力不足";
             if (id == "interrupt" && target.intent == null) return "目標未蓄勢";
@@ -375,8 +376,8 @@ namespace Wuxia
                 // Step applies the acting unit's turn damage before Use chooses the heal recipient.
                 int HpAtCast(BattleCombatant unit) => unit == actor ? unit.hp - TurnDamage(actor) : unit.hp;
                 if (HpAtCast(actor) <= 0) return default;
-                var recipients = move.all ? allies : allies.OrderBy(unit =>
-                    (float)HpAtCast(unit) / Math.Max(1, unit.maxHp)).Take(1);
+                var recipients = move.all ? allies : allies.Contains(target) ? new[] { target } :
+                    allies.OrderBy(unit => (float)HpAtCast(unit) / Math.Max(1, unit.maxHp)).Take(1);
                 int heal = Math.Max(15, (int)Math.Round(move.heal + actor.internalAttack * 0.45f));
                 return (0, 0, recipients.Sum(unit => Math.Min(unit.maxHp - HpAtCast(unit), heal)), heal);
             }
@@ -406,14 +407,13 @@ namespace Wuxia
         private void Use(BattleCombatant actor, BattleSkill move, BattleCombatant target)
         {
             actor.qi = Math.Clamp(actor.qi - move.qi + move.restoreQi, 0, actor.maxQi);
-            if (move.allyTarget || move.heal > 0 || move.power == 0)
+            if (move.TargetsAllies || move.power == 0)
             {
                 var ownSide = (actor.isPlayer ? party : enemies).Where(u => u.Alive).ToArray();
-                BattleCombatant[] recipients = move.all && (move.allyTarget || move.heal > 0)
-                    ? ownSide
-                    : move.allyTarget || move.heal > 0
-                        ? new[] { ownSide.OrderBy(u => (float)u.hp / Math.Max(1, u.maxHp)).FirstOrDefault() ?? actor }
-                        : new[] { actor };
+                var recipients = new[] { actor };
+                if (move.TargetsAllies)
+                    recipients = move.all ? ownSide : new[] { ownSide.Contains(target) ? target :
+                        ownSide.OrderBy(u => (float)u.hp / Math.Max(1, u.maxHp)).FirstOrDefault() ?? actor };
                 foreach (var ally in recipients)
                 {
                     if (move.heal > 0)

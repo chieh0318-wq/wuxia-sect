@@ -42,7 +42,7 @@
           "successEffects": [ { "key": "silver", "value": 20 }, { "key": "reputation", "value": 3 } ],
           "failureEffects": [ { "key": "reputation", "value": 1 }, { "key": "injury", "value": 1 } ] },
         { "label": "報出門派名號喝退", "type": "check", "attr": "cha", "text": "崤山劍門的名號，在這一帶還算響亮。",
-          "success": "「崤山劍門在此，誰敢放肆！」山賊面面相覷，扛著綢緞的手一鬆，轉身便逃。", "failure": "山賊頭目冷笑一聲：「崤山劍門？早散了罷！」你只得動手，帶了些傷才把人趕走。",
+          "success": "「崤山劍門在此，誰敢放肆！」山賊面面相覷，扛著綢緞的手一鬆，轉身便逃。", "failure": "山賊頭目冷笑一聲：「崤山劍門？早散了罷！」你只得動手，費了好一番力氣才把人趕走。",
           "successEffects": [ { "key": "reputation", "value": 2 }, { "key": "silver", "value": 8 } ],
           "failureEffects": [ { "key": "reputation", "value": 1 }, { "key": "injury", "value": 1 } ] },
         { "label": "悄悄繞道", "type": "plain", "text": "門派元氣未復，不宜多生事端。",
@@ -62,7 +62,7 @@
       ],
       "choices": [
         { "label": "施展輕功攀崖救人", "type": "check", "attr": "agi", "text": "踏著岩縫借力，把人和參一起帶上來。",
-          "success": "你足尖連點岩壁，一手撈住老秦，一手摘下老參。老秦把半截參鬚和兩瓶自製的金創藥都塞給了你。", "failure": "岩石鬆動，你和老秦一起滑下半丈，好不容易才攀住樹根，手掌磨得血肉模糊。",
+          "success": "你足尖連點岩壁，一手撈住老秦，一手摘下老參。老秦把半截參鬚和兩瓶自製的金創藥都塞給了你。", "failure": "岩石鬆動，你和老秦一起滑下半丈，好不容易才攀住樹根。",
           "successEffects": [ { "key": "item", "ref": "item_jinchuang", "value": 2 }, { "key": "reputation", "value": 1 } ],
           "failureEffects": [ { "key": "item", "ref": "item_jinchuang", "value": 1 }, { "key": "injury", "value": 1 } ] },
         { "label": "以內力拉住麻繩", "type": "check", "attr": "qi", "text": "運氣於掌，硬生生把人拉上來。",
@@ -124,7 +124,7 @@
       "choices": [
         { "label": "追進林子除虎", "type": "battle", "text": "猛虎傷人，不能不管。",
           "battle": { "lead": "吊睛白額虎", "portrait": "beast_tiger", "standee": "Realms/beast_tiger", "count": 1, "difficulty": 1.0, "boss": false },
-          "success": "猛虎倒在溪邊。村民敲鑼打鼓把虎抬回村裡，硬是要你收下一車糧食。", "failure": "猛虎兇性大發，你被抓傷了肩頭，眼睜睜看著牠竄進深山。",
+          "success": "猛虎倒在溪邊。村民敲鑼打鼓把虎抬回村裡，硬是要你收下一車糧食。", "failure": "猛虎兇性大發，你被逼得連退數步，眼睜睜看著牠竄進深山。",
           "successEffects": [ { "key": "food", "value": 15 }, { "key": "reputation", "value": 4 } ],
           "failureEffects": [ { "key": "injury", "value": 2 } ] },
         { "label": "教村民設陷阱", "type": "check", "attr": "wit", "text": "依山勢佈下絆索與陷坑。",
@@ -222,7 +222,7 @@
       "stages": [
         { "text": "棧道貼著絕壁蜿蜒而上，木板朽爛，腳下是千丈深谷。",
           "choices": [
-            { "label": "施展輕功飛渡", "attr": "agi", "text": "不踩朽板，借著崖壁上的鐵環縱躍。", "success": "你如猿猴般盪過棧道，落在第一個山洞口。", "failure": "一塊木板應聲斷裂，你險險抓住鐵環，手臂被拉傷。" },
+            { "label": "施展輕功飛渡", "attr": "agi", "text": "不踩朽板，借著崖壁上的鐵環縱躍。", "success": "你如猿猴般盪過棧道，落在第一個山洞口。", "failure": "一塊木板應聲斷裂，你險險抓住鐵環。" },
             { "label": "穩紮穩打", "attr": "con", "text": "試過每一塊木板再落腳。", "success": "花了一個時辰，總算平安上了洞口。", "failure": "走到一半，腳下一軟，你膝蓋重重磕在石上。" }
           ] }
       ],
@@ -282,7 +282,7 @@
         { "text": "洞中千佛林立，佛像的眼睛似乎都在盯著你。地上散落著被銅鏢釘住的枯葉。",
           "choices": [
             { "label": "屏息細聽機關聲", "attr": "wit", "text": "銅鏢機關發動前總有細微的聲響。", "success": "你聽出機關的節奏，在鏢雨的間隙中穿行而過。", "failure": "你慢了半拍，一枚銅鏢擦過臂膀。" },
-            { "label": "以身法閃避", "attr": "agi", "text": "鏢來，閃開便是。", "success": "你身形如風，銅鏢全都落在你身後。", "failure": "鏢雨太密，你身上多了三道血痕。" }
+            { "label": "以身法閃避", "attr": "agi", "text": "鏢來，閃開便是。", "success": "你身形如風，銅鏢全都落在你身後。", "failure": "鏢雨太密，你慌忙俯身避開。" }
           ] }
       ],
       "guardian": { "name": "蒙面女鏢客", "rank": "A", "escortRank": "C", "line": "hidden", "subtitle": "千佛洞守洞人", "portrait": "npc_af08", "gender": "女", "count": 2, "difficulty": 1.35, "boss": true,
@@ -325,7 +325,7 @@
           ] },
         { "text": "劍爐巨大如屋，爐膛裡的劍胚早已和鐵渣熔在一起。爐旁的石案上，整整齊齊放著一疊油紙包好的手稿。",
           "choices": [
-            { "label": "以武力撬開爐膛", "attr": "str", "text": "劍胚還在，或許還能用。", "success": "你撬開爐膛，取出一柄通體烏黑的劍胚，劍身上隱隱有龍紋。", "failure": "爐壁崩塌，你被燙傷了手，只搶出半截劍胚。" },
+            { "label": "以武力撬開爐膛", "attr": "str", "text": "劍胚還在，或許還能用。", "success": "你撬開爐膛，取出一柄通體烏黑的劍胚，劍身上隱隱有龍紋。", "failure": "爐壁崩塌，你只搶出半截劍胚。" },
             { "label": "先讀手稿再動手", "attr": "wit", "text": "匠人留下的手稿，也許寫著開爐的法門。", "success": "照著手稿的法子，劍胚完完整整地出了爐。", "failure": "手稿字跡潦草，你看得半懂不懂，劍胚出爐時崩了一個口。" }
           ] }
       ],
@@ -348,7 +348,7 @@
           { "speaker": "narrator", "text": "窟底的沙堆動了。一對巨鉗從沙裡伸出來，接著是金光閃閃的背甲，和一條高高翹起的毒尾。" }
         ],
         "win": "巨蠍的毒尾被你一劍斬斷。窟底的石棺裡，一副金絲寶甲完好如新，壁畫上的將軍彷彿在向你點頭。",
-        "lose": "巨蠍的毒尾擦過你的手臂，你只能帶傷退出古窟。" },
+        "lose": "巨蠍的毒尾橫掃而來，你只得退出古窟。" },
       "rewards": [ { "key": "gear", "ref": "衣袍", "value": 3 }, { "key": "cap", "ref": "martial", "value": 1 }, { "key": "reputation", "value": 3 } ]
     },
     {
@@ -376,7 +376,7 @@
       "stages": [
         { "text": "洞中熱浪逼人，地面燙得穿著靴子都站不住，岩縫裡不時噴出硫磺氣。",
           "choices": [
-            { "label": "以根骨硬抗熱浪", "attr": "con", "text": "運氣護體，硬走過去。", "success": "你渾身冒汗，卻一步沒停，走到了洞底。", "failure": "熱浪灼傷了你的臉頰和手背。" },
+            { "label": "以根骨硬抗熱浪", "attr": "con", "text": "運氣護體，硬走過去。", "success": "你渾身冒汗，卻一步沒停，走到了洞底。", "failure": "熱浪逼得你連連後退。" },
             { "label": "以內力運寒勁護體", "attr": "qi", "text": "以陰柔內力抵消熱氣。", "success": "一層薄薄的寒氣裹住全身，熱浪近不了身。", "failure": "寒熱相激，你一陣頭暈。" }
           ] }
       ],

@@ -174,7 +174,10 @@ namespace Wuxia
             if (notes != null && notes.Count > 0)
             {
                 var strip = MapUi.Kit(page, "狀態", choiceX, top, 720, 44, "Wood", false);
-                MapUi.Text(strip, string.Join("　", notes), 16, 0, 688, 44, 21, MapUi.Gold, TextAnchor.MiddleCenter);
+                var status = MapUi.Text(strip, string.Join("　", notes), 16, 0, 688, 44, 21, MapUi.Gold, TextAnchor.MiddleCenter);
+                status.resizeTextForBestFit = true;
+                status.resizeTextMinSize = 14;
+                status.resizeTextMaxSize = 21;
                 top += 56;
             }
             for (int i = 0; i < count; i++)
@@ -202,8 +205,11 @@ namespace Wuxia
                     string impact = choice.impact
                         .Replace(" +", "\u00A0+").Replace(" -", "\u00A0-").Replace(" −", "\u00A0−").Replace(" ×", "\u00A0×")
                         .Replace("　敗：", "\n敗：");
-                    MapUi.Text(button.transform, "影響：" + impact, x, 78, 700 - x, cardH - 84, 19,
+                    var impactLabel = MapUi.Text(button.transform, "影響：" + impact, x, 78, 700 - x, cardH - 84, 19,
                         new Color(.80f, .93f, .82f), TextAnchor.UpperLeft);
+                    impactLabel.resizeTextForBestFit = true;
+                    impactLabel.resizeTextMinSize = 14;
+                    impactLabel.resizeTextMaxSize = 19;
                 }
             }
             if (prompt != null)

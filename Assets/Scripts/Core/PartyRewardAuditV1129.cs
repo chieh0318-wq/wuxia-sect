@@ -33,7 +33,7 @@ namespace Wuxia
             var state = new GameState(data);
             // The fixture deliberately gives the leader a stronger non-sword line.
             var leader = JsonUtility.FromJson<DiscipleData>(
-                @"{""id"":""party_audit_leader"",""name"":""羅小滿"",""lines"":[{""id"":""neigong"",""rank"":""B"",""cap"":""A""},{""id"":""sword"",""rank"":""C"",""cap"":""B""}]}");
+                @"{""id"":""party_audit_leader"",""name"":""羅小滿"",""lines"":[{""id"":""neigong"",""rank"":""B"",""cap"":""A""},{""id"":""sword"",""rank"":""C"",""cap"":""A""}]}");
             var companion = new DiscipleData { id = "party_audit_companion", name = "杜衡" };
             state.Disciples.AddRange(new[] { leader, companion });
             string worker = new[] { leader.id, companion.id }.First();
@@ -46,8 +46,8 @@ namespace Wuxia
             Check(state.BreakthroughChance(cave, 1, 1, worker) == 0, "recipient's top cap suppresses roll");
             line.cap = RankSystem.At(cap);
             Check(state.TryBreakthrough(cave, 1, worker: worker).Length > 0, "disciple cave applied");
-            Check(RankSystem.Index(line.cap) == cap + 1 && sword.cap == "B" && line.rank == "B" &&
-                leader.learnedArts.SequenceEqual(new[] { art }), "cave raised one cap and recorded art once");
+            Check(RankSystem.Index(line.cap) == cap && line.capProgress == 120 && sword.cap == "A" && line.rank == "B" &&
+                leader.learnedArts.SequenceEqual(new[] { art }), "cave granted cap XP and recorded art once");
             Check(JsonUtility.ToJson(state.Protagonist) == heroBefore, "cave left absent hero unchanged");
             Check(state.Story.flags.Any(flag => flag.id == "breakthrough_" + cave && flag.value == 1), "sect flag stored");
             Check(state.TryBreakthrough(cave, 1, worker: worker) == "" && state.BreakthroughChance(cave, 1, 1, hero) == 0,
@@ -84,7 +84,7 @@ namespace Wuxia
             }};
             state.ClaimTreasure(treasure, worker);
             var loaded = JsonUtility.FromJson<DiscipleData>(JsonUtility.ToJson(leader));
-            Check(RankSystem.Index(sword.cap) == RankSystem.Index("B") + 1 &&
+            Check(sword.cap == "A" && sword.capProgress == 120 &&
                 state.DiscipleAttributes(loaded)[qi] == baseQi + 2 &&
                 JsonUtility.ToJson(new DiscipleData { attrs = loaded.attrs }) == allocation, "treasure cap and saved attribute bonus");
             Check(LegacySystem.GetInventory(state.Story, GameState.StoredManualPrefix + art) == 1 &&
@@ -107,7 +107,7 @@ namespace Wuxia
             var heroLine = heroState.RewardLine("martial", hero);
             heroLine.cap = "A";
             Check(heroState.TryBreakthrough(cave, 1, worker: hero).Length > 0 &&
-                RankSystem.Index(heroLine.cap) == RankSystem.Index("A") + 1 &&
+                heroLine.cap == "A" && heroLine.capProgress == 120 &&
                 heroState.Protagonist.breakthroughs.Contains(cave) && heroState.KnowsArt(art), "hero leader keeps major and learns art");
 
             const string prose = "你和老秦一起滑下半丈。你的劍還在。你們祖師認得你師父。";

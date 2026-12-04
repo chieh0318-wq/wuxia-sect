@@ -21,24 +21,35 @@ namespace Wuxia
             string.Join(separator, (effects ?? Array.Empty<GameEffect>()).Select(effect => Describe(effect, state))
                 .Where(text => !string.IsNullOrEmpty(text)));
 
-        internal static string DescribeExpedition(IEnumerable<GameEffect> effects, GameState state, string worker) =>
-            string.Join("、", (effects ?? Array.Empty<GameEffect>()).Select(effect => effect?.key switch
+        internal static string DescribeExpedition(IEnumerable<GameEffect> effects, GameState state, string worker,
+            IEnumerable<string> party = null)
+        {
+            var members = state.RealmPartyMembers(party, worker);
+            return string.Join("、", (effects ?? Array.Empty<GameEffect>()).Select(effect => effect?.key switch
             {
-                "injury" => $"{state.SparName(worker)}傷勢\u00A0{effect.value:+0;-0;0}",
+                "injury" when effect.value > 0 => state.ExpeditionInjuryPreview(Mathf.RoundToInt(effect.value), worker, members),
                 "art" => $"《{MartialArts.Find(effect.@ref)?.name ?? effect.@ref}》秘笈\u00A0×1\u00A0入庫",
-                "progress" when worker != GameState.HeroId =>
-                    $"{state.SparName(worker)}・{ExpeditionLineName(effect, state, worker)}修習進度\u00A0{state.StudyEffectProgress(effect.@ref, effect.value, worker):+0.#;-0.#;0}",
-                "cap" when worker != GameState.HeroId =>
-                    $"{state.SparName(worker)}・{ExpeditionLineName(effect, state, worker)}上限 {Mathf.RoundToInt(effect.value):+0;-0;0}",
-                "rank" or "lineRank" when worker != GameState.HeroId =>
-                    $"{state.SparName(worker)}・{ExpeditionLineName(effect, state, worker)}階位 {Mathf.RoundToInt(effect.value):+0;-0;0}",
-                _ when effect != null && worker != GameState.HeroId && AttributeSystem.Index(effect.key) >= 0 =>
-                    $"{state.SparName(worker)}・{Describe(effect, state)}",
-                _ => Describe(effect, state),
+                "cap" => string.Join("、", state.OutingCapRewards(effect.@ref,
+                    Mathf.RoundToInt(effect.value) * GameState.OutingCapXp, worker, members, preview: true)),
+                "progress" or "rank" or "lineRank" => DescribeExpeditionStudy(effect, state, members),
+                _ when effect != null && AttributeSystem.Index(effect.key) >= 0 =>
+                    $"{Describe(effect, state)}（{state.SparName(worker)}領隊必得" +
+                    (members.Length > 1 ? $"，其餘隊員各 {GameState.CompanionAttributeChance * 100:0}% 機率）" : "）"),
+                _ => Describe(effect, state)
             }).Where(text => !string.IsNullOrEmpty(text)));
+        }
 
-        private static string ExpeditionLineName(GameEffect effect, GameState state, string worker) =>
-            LineName(state.RewardLine(string.IsNullOrEmpty(effect.@ref) ? "martial" : effect.@ref, worker)?.id ?? effect.@ref);
+        private static string DescribeExpeditionStudy(GameEffect effect, GameState state, string[] members)
+        {
+            bool progress = effect.key == "progress";
+            float share = (progress ? effect.value : Mathf.RoundToInt(effect.value) * GameState.OutingRankXp) / members.Length;
+            return string.Join("、", members.Select(id =>
+            {
+                var line = state.RewardLine(string.IsNullOrEmpty(effect.@ref) ? "martial" : effect.@ref, id);
+                float xp = state.RealmStudyExperience(line, share, id, progress || members.Length > 1);
+                return $"{state.SparName(id)}・{LineName(line?.id ?? effect.@ref)}修習經驗 +{xp:0.##}";
+            }));
+        }
 
         /// <summary>One effect as 「名稱 ±數值」, or "" for hidden bookkeeping such as story flags.</summary>
         internal static string Describe(GameEffect effect, GameState state = null)

@@ -98,7 +98,8 @@ namespace Wuxia
         /// <summary>Hides the scene, fights on the battle screen, then returns to the scene with the result.</summary>
         private void SceneBattle(BattleRequest request, Action<bool> after)
         {
-            request.expeditionParty = expeditionParty;
+            request.expeditionParty = request.sparParty == null
+                ? state.RealmPartyMembers(expeditionParty, ExpeditionLeader) : expeditionParty;
             ui.Scene.Hide();
             request.onComplete = won =>
             {
@@ -144,7 +145,7 @@ namespace Wuxia
             // v1126b 決定 1: 幸運 multiplies the odds (×1.04 per point) instead of adding a flat 1.2 points.
             float fortune = state.PatrolFortune(ExpeditionLeader);
             float rumor = state.ConsumeRumors();
-            string breakthrough = state.TryBreakthrough(GameState.PatrolBreakthrough, state.Story.insightChance + rumor, fortune, ExpeditionLeader);
+            string breakthrough = state.TryBreakthrough(GameState.PatrolBreakthrough, state.Story.insightChance + rumor, fortune, ExpeditionLeader, expeditionParty);
             bool realm = UnityEngine.Random.value < state.PatrolRealmChance(ExpeditionLeader, rumor, expeditionParty);
             state.Apply(action.effect);
             var road = RealmContent.PickRoadEvent();
@@ -185,7 +186,7 @@ namespace Wuxia
                 };
                 return new SceneChoice
                 {
-                    label = Fill(choice.label), desc = Fill(choice.text), tags = tags, impact = state.RoadImpact(choice, ExpeditionLeader),
+                    label = Fill(choice.label), desc = Fill(choice.text), tags = tags, impact = state.RoadImpact(choice, ExpeditionLeader, expeditionParty),
                     icon = choice.type == "battle" ? "act_attack" : choice.type == "check" ? UiKit.AttrIcon(AttributeSystem.Index(choice.attr)) : "act_item",
                     block = state.RoadChoiceBlock(choice),
                     run = () => ResolveRoadChoice(road, npc, choice, breakthrough, realm)
@@ -285,18 +286,18 @@ namespace Wuxia
             {
                 label = Fill(choice.label), desc = Fill(choice.text), icon = UiKit.AttrIcon(AttributeSystem.Index(choice.attr)),
                 tags = AttrTag(state, choice.attr, SecretRealms.Chance(state, choice, run.stage, ExpeditionLeader, run.realm.tier)),
-                impact = $"成功　闖關成績 +1／失手　{state.SparName(ExpeditionLeader)}傷勢 +1",
+                impact = $"成功　闖關成績 +1／失手　{state.ExpeditionInjuryPreview(1, ExpeditionLeader, expeditionParty)}",
                 run = () => ResolveRealm(choice)
             }).ToList();
             if (boss != null)
                 cards.Add(new SceneChoice
                 {
                     label = $"拔劍一戰：{boss.lead}", desc = RealmRanks(boss), tags = "回合實戰", icon = "act_attack",
-                    impact = $"得勝　闖關成績 +2／落敗　{state.SparName(ExpeditionLeader)}傷勢 +1",
+                    impact = $"得勝　闖關成績 +2／落敗　{state.ExpeditionInjuryPreview(1, ExpeditionLeader, expeditionParty)}",
                     run = () => SceneBattle(RealmContent.Battle(boss, BattleGround.MountainGate), won =>
                     {
                         var dummy = new RealmChoice { label = $"與{boss.lead}正面交鋒", attr = "str",
-                            success = $"{boss.lead}轟然倒下，前路再無阻攔。", failure = $"{boss.lead}太過強悍，你負傷突圍。" };
+                            success = $"{boss.lead}轟然倒下，前路再無阻攔。", failure = $"{boss.lead}太過強悍，只得突圍。" };
                         if (won) run.score++;
                         RecordRealm(run, dummy, won);
                     })
@@ -310,7 +311,7 @@ namespace Wuxia
         {
             var run = realmRun;
             if (run == null) return;
-            bool success = SecretRealms.Resolve(state, run, choice, ExpeditionLeader);
+            bool success = SecretRealms.Resolve(state, run, choice, ExpeditionLeader, expeditionParty);
             AfterRealmFloor(run, success);
         }
 
@@ -318,9 +319,9 @@ namespace Wuxia
         private void RecordRealm(RealmRun run, RealmChoice choice, bool success)
         {
             if (success) run.score++;
-            else state.InjureWorker(ExpeditionLeader);
             run.log.Add($"{SecretRealms.StageTitles[run.stage]}　{choice.label}{(success ? "得勝" : "失利")}：" +
-                Fill(success ? choice.success : choice.failure));
+                Fill(success ? choice.success : choice.failure) +
+                (success ? "" : "　" + state.SettleExpeditionBattleLoss(ExpeditionLeader, expeditionParty)));
             run.stage++;
             AfterRealmFloor(run, success);
         }
@@ -328,7 +329,7 @@ namespace Wuxia
         private void AfterRealmFloor(RealmRun run, bool success)
         {
             AudioManager.Play(success ? "complete" : "page");
-            var line = Narration(run.log.Last() + (success ? "　旗開得勝！" : "　雖然失手負傷，仍咬牙繼續深入。"));
+            var line = Narration(run.log.Last() + (success ? "　旗開得勝！" : "　雖然失手，仍可繼續深入。"));
             if (run.stage >= run.realm.stages.Length)
                 ui.Scene.Say(new[] { line }, ClaimRealm, "開啟秘寶");
             else
@@ -425,21 +426,22 @@ namespace Wuxia
                 return;
             }
             var stage = run.site.stages[run.stage];
+            string rewards = EffectText.DescribeExpedition(run.site.rewards, state, ExpeditionLeader, expeditionParty);
             ui.Scene.SetFigures(ExpeditionFigure(), null);
             var cards = stage.choices.Select(choice => new SceneChoice
             {
                 label = Fill(choice.label), desc = Fill(choice.text), icon = UiKit.AttrIcon(AttributeSystem.Index(choice.attr)),
                 tags = AttrTag(state, choice.attr, state.TreasureChance(choice, run.stage, ExpeditionLeader)),
-                impact = $"成功　闖關成績 +1／失手　{state.SparName(ExpeditionLeader)}傷勢 +1，仍可前進",
+                impact = $"成功　闖關成績 +1／失手　{state.ExpeditionInjuryPreview(1, ExpeditionLeader, expeditionParty)}，仍可前進",
                 run = () =>
                 {
-                    bool success = state.ResolveTreasureStage(run, choice, ExpeditionLeader);
+                    bool success = state.ResolveTreasureStage(run, choice, ExpeditionLeader, expeditionParty);
                     AudioManager.Play(success ? "complete" : "page");
                     ui.Scene.Say(new[] { Narration(run.log.Last()) }, () => TreasureStage(guardian), "繼續深入");
                 }
             }).ToList();
             ui.Scene.Choose(Narration(Fill(stage.text)),
-                new[] { $"第 {run.stage + 1}／{run.site.stages.Length} 關", ExpeditionInjury, $"秘寶：{run.site.treasure}" },
+                new[] { $"第 {run.stage + 1}／{run.site.stages.Length} 關", ExpeditionInjury, $"秘寶：{run.site.treasure}・{rewards}" },
                 cards, "撤出秘境", () => LeaveTreasure(false));
         }
 
@@ -449,7 +451,7 @@ namespace Wuxia
             var keeper = run.site.guardian;
             ui.Scene.SetFigures(ExpeditionFigure(), guardian);
             var lines = (keeper.lines ?? Array.Empty<RealmLine>()).Select(line => Speak(line, guardian)).ToList();
-            string rewards = EffectText.DescribeExpedition(run.site.rewards, state, ExpeditionLeader);
+            string rewards = EffectText.DescribeExpedition(run.site.rewards, state, ExpeditionLeader, expeditionParty);
             ui.Scene.Say(lines, () => ui.Scene.Choose(
                 new SceneLine { name = keeper.name, subtitle = keeper.subtitle, side = "right", figure = guardian?.figure,
                     text = $"{keeper.name}擋在秘寶之前。要取{run.site.treasure}，就得擊敗他。" },
@@ -459,7 +461,7 @@ namespace Wuxia
                     new SceneChoice
                     {
                         label = $"迎戰{keeper.name}", desc = state.SandboxOpposition(RealmContent.Battle(keeper)), tags = keeper.boss ? "首領戰" : "實戰", icon = "act_attack",
-                        impact = $"勝：{rewards}　敗：{state.SparName(ExpeditionLeader)}傷勢 +1，可改日再來",
+                        impact = $"勝：{rewards}　敗：{state.ExpeditionInjuryPreview(1, ExpeditionLeader, expeditionParty)}，可改日再來",
                         run = () => SceneBattle(RealmContent.Battle(keeper), won =>
                         {
                             AudioManager.Play(won ? "complete" : "page");
@@ -467,8 +469,9 @@ namespace Wuxia
                                 ui.Scene.Say(new[] { Narration(Fill(keeper.win)) }, ClaimTreasure, "取寶");
                             else
                             {
-                                state.InjureWorker(ExpeditionLeader);
-                                ui.Scene.Say(new[] { Narration(Fill(keeper.lose)) }, () => ui.Scene.ConfirmWithdraw(() => LeaveTreasure(true)), "撤出");
+                                string wounds = state.SettleExpeditionBattleLoss(ExpeditionLeader, expeditionParty);
+                                run.log.Add(wounds);
+                                ui.Scene.Say(new[] { Narration(Fill(keeper.lose) + "　" + wounds) }, () => ui.Scene.ConfirmWithdraw(() => LeaveTreasure(true)), "撤出");
                             }
                         })
                     },
@@ -498,7 +501,7 @@ namespace Wuxia
             var run = treasureRun;
             treasureRun = null;
             var log = run?.log.ToList() ?? new List<string>();
-            log.Add(Fill(defeated ? "鎮守者太強，你負傷退出。秘寶仍在原處等著你。" : "你撤出了秘境，秘寶仍在原處。"));
+            log.Add(Fill(defeated ? "鎮守者太強，你退出了秘境。秘寶仍在原處等著你。" : "你撤出了秘境，秘寶仍在原處。"));
             ui.Scene.Result(run?.site.name ?? "寶物秘境", new[] { ("act_defend", ExpeditionInjury) }, log, "回山",
                 () => CloseScene(run == null ? null : Fill($"你退出了{run.site.name}。")));
         }

@@ -182,21 +182,23 @@ namespace Wuxia
         /// <summary>Scene check odds for a treasure-realm floor (same curve as the random secret realms).</summary>
         internal float TreasureChance(RealmChoice choice, int stage, string worker = HeroId) => SecretRealms.Chance(this, choice, stage, worker);
 
-        internal bool ResolveTreasureStage(TreasureRun run, RealmChoice choice, string worker = HeroId)
+        internal bool ResolveTreasureStage(TreasureRun run, RealmChoice choice, string worker = HeroId,
+            IEnumerable<string> party = null, float? checkRoll = null, float? injuryRoll = null)
         {
-            bool success = UnityEngine.Random.value < TreasureChance(choice, run.stage, worker);
+            bool success = (checkRoll ?? UnityEngine.Random.value) < TreasureChance(choice, run.stage, worker);
             if (success) run.score++;
-            else InjureWorker(worker);
             run.log.Add($"{choice.label}（{SecretRealms.AttrName(choice.attr)}）{(success ? "成功" : "失手")}：" +
-                ExpeditionText(success ? choice.success : choice.failure, worker));
+                ExpeditionText(success ? choice.success : choice.failure, worker) +
+                (success ? "" : "　" + RollExpeditionFloorInjuries(worker, party, injuryRoll)));
             run.stage++;
             return success;
         }
 
         /// <summary>Marks the site taken and grants its rewards; returns the reward lines.</summary>
-        internal List<string> ClaimTreasure(TreasureSite site, string worker = HeroId, IEnumerable<string> party = null)
+        internal List<string> ClaimTreasure(TreasureSite site, string worker = HeroId, IEnumerable<string> party = null,
+            Func<string, float> attributeRoll = null)
         {
-            var lines = GrantRealmRewards(site.rewards, worker, party);
+            var lines = GrantRealmRewards(site.rewards, worker, party, attributeRoll: attributeRoll);
             SetValue(ref Story.flags, TreasureFlag(site.id), 1, false);
             Story.realmsCleared++;
             return lines;
@@ -212,7 +214,7 @@ namespace Wuxia
             SecretRealms.Chance(this, new RealmChoice { attr = choice.attr }, 0, worker);
 
         /// <summary>The 「影響」 line for a road choice: costs, success effects and (for checks / fights) the failure.</summary>
-        internal string RoadImpact(RoadChoice choice, string worker = HeroId)
+        internal string RoadImpact(RoadChoice choice, string worker = HeroId, IEnumerable<string> party = null)
         {
             var parts = new List<string>();
             if (choice.cost != null && (choice.cost.silver > 0 || choice.cost.food > 0))
@@ -220,8 +222,11 @@ namespace Wuxia
                 {
                     choice.cost.silver > 0 ? $"銀兩 {choice.cost.silver}" : null, choice.cost.food > 0 ? $"糧食 {choice.cost.food}" : null
                 }.Where(text => text != null)));
-            string win = EffectText.DescribeExpedition(choice.successEffects, this, worker);
-            string lose = EffectText.DescribeExpedition(choice.failureEffects, this, worker);
+            string win = EffectText.DescribeExpedition(choice.successEffects, this, worker, party);
+            string lose = choice.type == "battle"
+                ? string.Join("、", new[] { ExpeditionInjuryPreview(BattleLossSeverity(choice), worker, party),
+                    EffectText.DescribeExpedition(WithoutInjury(choice.failureEffects), this, worker, party) }.Where(text => text.Length > 0))
+                : EffectText.DescribeExpedition(choice.failureEffects, this, worker, party);
             if (choice.type == "plain")
                 parts.Add(win.Length > 0 ? win : "劇情：無數值變化");
             else
@@ -234,41 +239,149 @@ namespace Wuxia
 
         /// <summary>Applies a road outcome (cost already paid) and returns the reward lines.</summary>
         internal List<string> ResolveRoad(RoadChoice choice, bool success, string worker = HeroId,
-            IEnumerable<string> party = null) =>
-            GrantRealmRewards(success ? choice.successEffects : choice.failureEffects, worker, party);
+            IEnumerable<string> party = null, float? injuryRoll = null, float? softenRoll = null)
+        {
+            var effects = success ? choice.successEffects : choice.failureEffects;
+            if (success || choice.type != "battle")
+                return GrantRealmRewards(effects, worker, party, injuryRoll: injuryRoll, softenRoll: softenRoll);
+            var lines = GrantRealmRewards(WithoutInjury(effects), worker, party);
+            lines.Add(SettleExpeditionBattleLoss(worker, party, BattleLossSeverity(choice), injuryRoll, softenRoll));
+            return lines;
+        }
 
-        /// <summary>Applies reward effects one by one and returns one readable line per effect.</summary>
+        private static IEnumerable<GameEffect> WithoutInjury(IEnumerable<GameEffect> effects) =>
+            (effects ?? Array.Empty<GameEffect>()).Where(effect => effect?.key != "injury");
+
+        private static int BattleLossSeverity(RoadChoice choice) => Mathf.Max(1, Mathf.RoundToInt(
+            choice.failureEffects?.FirstOrDefault(effect => effect?.key == "injury")?.value ?? 1));
+
+        internal string SettleExpeditionBattleLoss(string worker, IEnumerable<string> party, int amount = 1,
+            float? injuryRoll = null, float? softenRoll = null) =>
+            RollExpeditionInjuries(amount, worker, party, injuryRoll, softenRoll);
+
+        internal const int OutingCapXp = 120, OutingRankXp = 150;
+        internal const float CompanionAttributeChance = .50f;
+
+        private static float ExpeditionInjuryChance(int count) => Mathf.Clamp(1f / count, .35f, 1f);
+
+        internal string ExpeditionInjuryPreview(int amount, string worker, IEnumerable<string> party)
+        {
+            int count = RealmPartyMembers(party, worker).Length;
+            string degree = amount >= 2 ? "可能重傷" : "輕傷";
+            return count == 1 ? $"單人必傷（{degree}）"
+                : $"每位隨行成員各有 {ExpeditionInjuryChance(count) * 100:0}% 機率受傷（{degree}）";
+        }
+
+        internal string RollExpeditionFloorInjuries(string worker, IEnumerable<string> party, float? injuryRoll) =>
+            RollExpeditionInjuries(1, worker, party, injuryRoll);
+
+        private string RollExpeditionInjuries(int amount, string worker, IEnumerable<string> party,
+            float? injuryRoll, float? softenRoll = null)
+        {
+            var members = RealmPartyMembers(party, worker);
+            float chance = ExpeditionInjuryChance(members.Length);
+            var results = new List<string>();
+            foreach (string id in members)
+            {
+                if (chance < 1 && (injuryRoll ?? UnityEngine.Random.value) >= chance)
+                {
+                    results.Add($"{SparName(id)}幸未受傷");
+                    continue;
+                }
+                int wound = amount;
+                if (amount >= 2 && (softenRoll ?? UnityEngine.Random.value) <
+                    AttributeSystem.GraveToLight(AssignmentSystem.Attribute(this, id, "luk")))
+                    wound = 1;
+                int before = id == HeroId ? Protagonist.injury : Disciples.Find(member => member.id == id).injury;
+                int after = Mathf.Clamp(before + wound, 0, 9);
+                if (id == HeroId) Protagonist.injury = after;
+                else Disciples.Find(member => member.id == id).injury = after;
+                results.Add(after > before ? $"{SparName(id)}{(wound >= 2 ? "重傷" : "輕傷")}（傷勢 +{after - before}）"
+                    : $"{SparName(id)}傷勢已達上限");
+            }
+            return string.Join("、", results) + "。";
+        }
+
+        /// <summary>Applies outing rewards and returns recipient-specific result lines.</summary>
         internal List<string> GrantRealmRewards(IEnumerable<GameEffect> effects, string worker = HeroId,
-            IEnumerable<string> party = null)
+            IEnumerable<string> party = null, Func<string, float> attributeRoll = null, float? injuryRoll = null,
+            float? softenRoll = null)
         {
             var lines = new List<string>();
             var members = RealmPartyMembers(party, worker);
             foreach (var effect in effects ?? Array.Empty<GameEffect>())
             {
                 if (effect == null) continue;
-                if (effect.key == "progress")
+                int amount = Mathf.RoundToInt(effect.value);
+                if (effect.key == "cap")
                 {
-                    float share = effect.value / members.Length;
+                    lines.AddRange(OutingCapRewards(effect.@ref, amount * OutingCapXp, worker, members));
+                    continue;
+                }
+                if (effect.key is "progress" or "rank" or "lineRank")
+                {
+                    float total = effect.key == "progress" ? effect.value : amount * OutingRankXp;
                     foreach (string id in members)
-                        lines.Add(GrantRealmStudy(effect.@ref, share, id));
+                        lines.Add(GrantRealmStudy(effect.@ref, total / members.Length, id,
+                            applyStudyMultiplier: effect.key == "progress" || members.Length > 1,
+                            showExperience: effect.key != "progress"));
+                    continue;
+                }
+                if (effect.key == "injury" && amount > 0)
+                {
+                    lines.Add(RollExpeditionInjuries(amount, worker, members, injuryRoll, softenRoll));
+                    continue;
+                }
+                int attribute = AttributeSystem.Index(effect.key);
+                if (attribute >= 0)
+                {
+                    foreach (string id in members)
+                    {
+                        if (id != worker && (attributeRoll?.Invoke(id) ?? UnityEngine.Random.value) >= CompanionAttributeChance)
+                            continue;
+                        AddAttributeReward(id, attribute, amount);
+                        lines.Add($"{SparName(id)}・{EffectText.Describe(effect, this)}");
+                    }
                     continue;
                 }
                 string text = effect.key switch
                 {
                     "art" => StoreRealmManual(effect.@ref),
-                    "gear" => StoreInventoryGear(MakeGear(effect.@ref, Mathf.RoundToInt(effect.value))),
-                    "cap" or "rank" or "lineRank" => CapLine(effect, worker),
-                    _ => EffectText.DescribeExpedition(new[] { effect }, this, worker)
+                    "gear" => StoreInventoryGear(MakeGear(effect.@ref, amount)),
+                    _ => EffectText.Describe(effect, this)
                 };
-                if (effect.key == "injury" && worker != HeroId &&
-                    Disciples.Find(member => member.id == worker) is DiscipleData member)
-                    member.injury = Mathf.Clamp(member.injury + Mathf.RoundToInt(effect.value), 0, 9);
-                else if (effect.key is not ("gear" or "art" or "cap" or "rank" or "lineRank"))
+                if (effect.key is not ("gear" or "art"))
                     ApplyEffects(new[] { effect }, worker);
                 if (!string.IsNullOrEmpty(text)) lines.Add(text);
             }
             return lines;
         }
+
+        internal IEnumerable<string> OutingCapRewards(string lineId, int total, string worker,
+            string[] members, bool preview = false)
+        {
+            string remainderRecipient = members.Contains(worker) ? worker : members[0];
+            foreach (string id in members)
+            {
+                int share = total / members.Length + (id == remainderRecipient ? total % members.Length : 0);
+                var line = RewardLine(lineId, id);
+                string category = EffectText.LineName(line?.id ?? lineId);
+                if (preview)
+                {
+                    yield return $"{SparName(id)}・{category}潛力上限經驗 +{share}";
+                    continue;
+                }
+                string ceiling = id == HeroId ? RankSystem.NormalMaxCap : RankSystem.CreationMaxCap;
+                string oldCap = line?.cap;
+                float gained = line == null ? 0 : share - RankSystem.AddCapProgress(line, share, RankSystem.Index(ceiling));
+                string cap = line?.cap != oldCap ? $"（潛力上限提升至 {line.cap}）" : "";
+                string unused = gained < share ? $"（可用 {gained:0.##}）" : "";
+                yield return $"{SparName(id)}・{category}潛力上限經驗 +{share}{unused}{cap}。";
+            }
+        }
+
+        internal float RealmStudyExperience(SkillLine line, float share, string id, bool applyStudyMultiplier) =>
+            share * (id == HeroId && line != null && applyStudyMultiplier ? StudyMultiplier(line.id) : 1f);
 
         internal string[] RealmPartyMembers(IEnumerable<string> party, string worker)
         {
@@ -280,26 +393,17 @@ namespace Wuxia
         internal float RealmPartyLuck(IEnumerable<string> party, string worker) =>
             (float)RealmPartyMembers(party, worker).Average(id => AssignmentSystem.Attribute(this, id, "luk"));
 
-        internal string GrantRealmStudy(string lineId, float share, string worker, bool applyStudyMultiplier = true)
+        internal string GrantRealmStudy(string lineId, float share, string worker, bool applyStudyMultiplier = true,
+            bool showExperience = false)
         {
             var line = RewardLine(string.IsNullOrEmpty(lineId) ? "martial" : lineId, worker);
-            float experience = share * (worker == HeroId && line != null && applyStudyMultiplier ? StudyMultiplier(line.id) : 1f);
+            float experience = RealmStudyExperience(line, share, worker, applyStudyMultiplier);
             string oldRank = line?.rank;
             float gained = TrainLine(line, experience);
             string category = EffectText.LineName(line?.id ?? lineId);
             string rank = line?.rank != oldRank ? $"（進階至 {line.rank}）" : "";
-            return $"{SparName(worker)}・{category}修習進度 +{gained:0.##}{rank}。";
-        }
-
-        private string CapLine(GameEffect effect, string worker)
-        {
-            ApplyEffects(new[] { effect }, worker);
-            var line = RewardLine(effect.@ref, worker);
-            string name = line == null ? EffectText.LineName(effect.@ref)
-                : RankSystem.Categories.FirstOrDefault(category => category.id == line.id)?.name ?? EffectText.LineName(line.id);
-            string recipient = worker == HeroId ? "" : $"{SparName(worker)}・";
-            return line == null ? EffectText.Describe(effect, this)
-                : $"突破機緣：{recipient}{name}{(effect.key == "cap" ? "上限" : "階位")} +{Mathf.RoundToInt(effect.value)}（{line.rank}／{line.cap}）";
+            string xp = showExperience ? $"修習經驗 +{experience:0.##}，" : "";
+            return $"{SparName(worker)}・{category}{xp}修習進度 +{gained:0.##}{rank}。";
         }
 
         internal SkillLine RewardLine(string id, string worker)

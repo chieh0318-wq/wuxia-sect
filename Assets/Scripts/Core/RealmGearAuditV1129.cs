@@ -28,6 +28,7 @@ namespace Wuxia
                 Debug.Log("REALMLUCK PASS");
                 RealmParty(data);
                 Debug.Log("REALMPARTY PASS");
+                Debug.Log("REALMRISK PASS");
             }
             finally
             {
@@ -309,7 +310,7 @@ namespace Wuxia
             int qi = AssignmentSystem.Attribute(roadState, party[0], "qi");
             silver = roadState.Silver;
             int gear = roadState.Story.armoury?.Length ?? 0;
-            result = roadState.ResolveRoad(new RoadChoice { successEffects = effects }, true, party[0], party);
+            result = roadState.ResolveRoad(new RoadChoice { successEffects = effects }, true, party[0], party, injuryRoll: 1);
             foreach (string id in party)
             {
                 var line = roadState.RewardLine("martial", id);
@@ -319,16 +320,102 @@ namespace Wuxia
                     $"road trains each member's own line and reports their share for {id}");
             }
             Check(roadState.RewardLine(tomb.line, party[2]).progress == 0 && ownLine.progress > 0 &&
-                roadState.RewardLine(tomb.line, party[0]).cap == "A+" && roadState.RewardLine(tomb.line, hero).cap == "A" &&
+                party.All(id => roadState.RewardLine(tomb.line, id).cap == "A" &&
+                    roadState.RewardLine(tomb.line, id).capProgress == 40) &&
                 AssignmentSystem.Attribute(roadState, party[0], "qi") == qi + 2 &&
-                roadState.Disciples.Single(member => member.id == party[0]).injury == 1 && roadState.Disciples.Single(member => member.id == party[2]).injury == 0 && roadState.Protagonist.injury == 0 &&
+                roadState.Disciples.Single(member => member.id == party[0]).injury == 0 && roadState.Disciples.Single(member => member.id == party[2]).injury == 0 && roadState.Protagonist.injury == 0 &&
                 roadState.Silver == silver + 15 && roadState.Story.armoury.Length == gear + 1 &&
                 LegacySystem.GetInventory(roadState.Story, GameState.StoredManualPrefix + "wuming_gujian") == 1,
-                "road direct cap, attribute, injury, manual, silver and gear retain ownership");
+                "road cap split, guaranteed leader attribute, missed wounds and sect loot");
 
             var treasureState = Fixture(tomb, 10, 10, 10);
             treasureState.ClaimTreasure(new TreasureSite { id = "party_audit", rewards = new[] { effects[0] } }, party[0], party);
             Check(party.All(id => treasureState.RewardLine("martial", id).progress > 0), "treasure shares XP");
+
+            var riskSite = new TreasureSite { id = "risk_audit", rewards = new[] { effects[1], effects[2] } };
+            var solo = Fixture(tomb, 10, 10, 10);
+            var soloLine = solo.RewardLine(tomb.line, hero);
+            int soloQi = AssignmentSystem.Attribute(solo, hero, "qi");
+            result = solo.ClaimTreasure(riskSite, attributeRoll: _ => 1);
+            Check(soloLine.rank == "B" && soloLine.cap == "A" && soloLine.capProgress == 120 &&
+                AssignmentSystem.Attribute(solo, hero, "qi") == soloQi + 2 &&
+                result.Any(text => text.Contains("上限經驗 +120")), "solo treasure awards 120 cap XP and guaranteed attribute");
+
+            var risk = Fixture(tomb, 20, 20, 10);
+            var originalQi = party.Select(id => AssignmentSystem.Attribute(risk, id, "qi")).ToArray();
+            result = risk.ClaimTreasure(riskSite, party[0], party, id => id == hero ? .49f : .50f);
+            Check(party.All(id => risk.RewardLine(tomb.line, id).capProgress == 40 &&
+                    result.Any(text => text.StartsWith(risk.SparName(id) + "・") && text.Contains("上限經驗 +40"))) &&
+                party.Select(id => AssignmentSystem.Attribute(risk, id, "qi")).SequenceEqual(
+                    new[] { originalQi[0] + 2, originalQi[1] + 2, originalQi[2] }), "three cap shares and companion attribute boundary");
+
+            var cave = Fixture(tomb, 10, 10, 10);
+            cave.Protagonist.major = tomb.line;
+            var cavePreview = cave.AssignmentOutcomes("explore", party[0], party).Single(entry => entry.Label == "武學奇遇").Success;
+            result = new List<string> { cave.TryBreakthrough(GameState.PatrolBreakthrough, 1, worker: party[0], party: party) };
+            Check(party.All(id => cave.RewardLine("martial", id).cap == "A" &&
+                    cave.RewardLine("martial", id).capProgress == 40 && cavePreview.Contains(cave.SparName(id) + "・")) &&
+                result[0].Contains("上限經驗 +40") && cavePreview.Contains("上限經驗 +40") &&
+                cave.Disciples.Single(member => member.id == party[0]).learnedArts.Contains("wuming_gujian") &&
+                cave.TryBreakthrough(GameState.PatrolBreakthrough, 1, worker: party[0], party: party) == "",
+                "cave party split, preview, art and one-time flag");
+
+            var tiger = RealmContent.Data.roadEvents.Single(road => road.id == "road_tiger").choices
+                .Single(choice => choice.type == "battle");
+            var rankReward = new GameEffect { key = "lineRank", @ref = tomb.line, value = 1 };
+            var studyState = Fixture(tomb, 10, 10, 10);
+            float expectedHeroXp = 50 * studyState.StudyMultiplier(tomb.line);
+            string impact = studyState.RoadImpact(new RoadChoice { type = "battle",
+                successEffects = new[] { effects[1], effects[2], rankReward }, failureEffects = tiger.failureEffects }, party[0], party);
+            Check(party.All(id => impact.Contains($"{studyState.SparName(id)}・{EffectText.LineName(tomb.line)}潛力上限經驗 +40") &&
+                    impact.Contains($"{studyState.SparName(id)}・{EffectText.LineName(tomb.line)}修習經驗 +{(id == hero ? expectedHeroXp : 50):0.##}")) &&
+                impact.Contains("35%") && impact.Contains("可能重傷") && impact.Contains("領隊必得") && impact.Contains("50%"),
+                "three-person impact previews show named XP shares and both chances");
+            var expectedLines = party.Select(id =>
+            {
+                var line = JsonUtility.FromJson<SkillLine>(JsonUtility.ToJson(studyState.RewardLine(tomb.line, id)));
+                GameState.TrainLine(line, id == hero ? expectedHeroXp : 50);
+                return line;
+            }).ToArray();
+            result = studyState.GrantRealmRewards(new[] { rankReward }, party[0], party);
+            for (int i = 0; i < party.Length; i++)
+            {
+                var line = studyState.RewardLine(tomb.line, party[i]);
+                Check(line.rank == expectedLines[i].rank && Mathf.Approximately(line.progress, expectedLines[i].progress),
+                    $"lineRank grants study XP on the tier curve for {party[i]}");
+            }
+            var soloStudy = Fixture(tomb, 10, 10, 10);
+            result = soloStudy.GrantRealmRewards(new[] { new GameEffect { key = "rank", @ref = tomb.line, value = 1 } });
+            Check(result.Single().Contains("修習經驗 +150"), "solo rank effect grants 150 XP before the tier curve");
+
+            var floorChoice = new RealmChoice { label = "探路", attr = "str" };
+            var soloFloor = new RealmRun { realm = tomb };
+            SecretRealms.Resolve(solo, soloFloor, floorChoice, checkRoll: 1, injuryRoll: 1);
+            Check(solo.Protagonist.injury == 1 && soloFloor.log.Single().Contains("輕傷"), "solo floor failure is certain");
+            solo.ResolveRoad(new RoadChoice { type = "battle" }, false, injuryRoll: 1);
+            Check(solo.Protagonist.injury == 2, "solo battle loss without an injury effect remains certain");
+
+            int[] Wounds(GameState sample) => party.Select(id => id == hero ? sample.Protagonist.injury :
+                sample.Disciples.Single(member => member.id == id).injury).ToArray();
+            var safe = Fixture(tomb, 20, 20, 10);
+            var safeFloor = new RealmRun { realm = tomb };
+            SecretRealms.Resolve(safe, safeFloor, floorChoice, party[0], party, checkRoll: 1, injuryRoll: .35f);
+            result = safe.ResolveRoad(tiger, false, party[0], party, injuryRoll: .35f);
+            Check(Wounds(safe).SequenceEqual(new[] { 0, 0, 0 }) &&
+                party.All(id => safeFloor.log.Single().Contains(safe.SparName(id) + "幸未受傷") &&
+                    result.Single().Contains(safe.SparName(id) + "幸未受傷")), "three floor and battle rolls all miss at 35%");
+
+            var hurtFloor = new TreasureRun { site = riskSite };
+            risk.ResolveTreasureStage(hurtFloor, floorChoice, party[0], party, checkRoll: 1, injuryRoll: .349f);
+            Check(Wounds(risk).SequenceEqual(new[] { 1, 1, 1 }) &&
+                party.All(id => hurtFloor.log.Single().Contains(risk.SparName(id) + "輕傷")),
+                "three treasure floor rolls all hit just below 35%");
+            result = risk.ResolveRoad(tiger, false, party[0], party, injuryRoll: 0, softenRoll: .10f);
+            Check(Wounds(risk).SequenceEqual(new[] { 2, 2, 3 }) && result.Count == 1 &&
+                result[0].Contains(risk.SparName(party[0]) + "輕傷") && result[0].Contains(risk.SparName(party[2]) + "重傷"),
+                "three battle wounds roll once and use each member's luck");
+            risk.SettleExpeditionBattleLoss(party[0], party, injuryRoll: 0);
+            Check(Wounds(risk).SequenceEqual(new[] { 3, 3, 4 }), "realm and keeper battle loss defaults to light wounds");
 
             string path = Path.Combine(Application.temporaryCachePath, $"wuxia-realmparty-{Guid.NewGuid():N}.json");
             try

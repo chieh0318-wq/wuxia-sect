@@ -197,14 +197,15 @@ namespace Wuxia
             return gained;
         }
 
-        internal string TryBreakthrough(string id, float bonus, float fortune = 1, string worker = HeroId)
+        internal string TryBreakthrough(string id, float bonus, float fortune = 1, string worker = HeroId,
+            IEnumerable<string> party = null)
         {
             float chance = BreakthroughChance(id, bonus, fortune, worker);
-            if (chance <= 0 || UnityEngine.Random.value >= chance)
+            if (chance <= 0 || (chance < 1 && UnityEngine.Random.value >= chance))
                 return "";
             var entry = RankSystem.Catalog.breakthroughs.First(value => value.id == id);
-            var line = RewardLine(entry.target, worker);
-            RankSystem.Shift(line, entry.capDelta, true);
+            string xp = string.Join("　", OutingCapRewards(entry.target, entry.capDelta * OutingCapXp,
+                worker, RealmPartyMembers(party, worker)));
             if (entry.oneTime)
             {
                 SetValue(ref Story.flags, BreakthroughFlag(id), 1, false);
@@ -212,7 +213,7 @@ namespace Wuxia
                     Protagonist.breakthroughs = (Protagonist.breakthroughs ?? Array.Empty<string>()).Append(id).ToArray();
             }
             string rare = TryRareInsight(worker, entry.name, id == "mentor_master_return" ? "mentor" : null);
-            return $"突破：{entry.name}　{line.rank}／{line.cap}" + RecordArt(entry.art, worker) + (string.IsNullOrEmpty(rare) ? "" : "　" + rare);
+            return $"突破：{entry.name}　{xp}" + RecordArt(entry.art, worker) + (string.IsNullOrEmpty(rare) ? "" : "　" + rare);
         }
 
         private string CheckMartialPath(bool monthEnd)

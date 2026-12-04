@@ -87,7 +87,7 @@ namespace Wuxia
         /// </summary>
         internal void ShowDirectory(string[] filters, int selected, Action<int> filter,
             StoryCharacter[] people, int[] kinds, string[] factionNames, int focus, Action<int> choose, CharacterDossier dossier,
-            string heading = "江湖人物", string[] lifeSkills = null, Action closed = null)
+            string heading = "江湖人物", string[] lifeSkills = null, Action closed = null, GameState rosterState = null)
         {
             bool sameFilter = rosterFilter == selected && rosterHeading == heading;
             float keepScroll = sameFilter ? rosterScroll : 1;
@@ -191,8 +191,21 @@ namespace Wuxia
                 Anchor(faction.rectTransform, Vector2.zero, Vector2.right, new(own ? 18 : 114, 8), new(-12, own ? 92 : 40));
                 RankSeal(card, person.rank, person.cap, new(-76, -48), new(-10, -10), 22);
                 card.GetComponentInChildren<Text>().text = "";
+                if (rosterState != null &&
+                    (person.id == GameState.HeroId || rosterState.Disciples.Any(member => member?.id == person.id)) &&
+                    AssignmentSystem.Remaining(rosterState, person.id) == 0)
+                {
+                    var acted = Label(card, ActedTag, 18, TextAnchor.MiddleRight);
+                    acted.color = UiKit.HeaderGold;
+                    Anchor(acted.rectTransform, Vector2.one, Vector2.one, new(-108, -118), new(-12, -90));
+                    DimActedRow(card);
+                }
             }
         }
+
+        private const string ActedTag = "已行動";
+
+        private static void DimActedRow(RectTransform row) => row.gameObject.AddComponent<CanvasGroup>().alpha = .65f;
 
         private string rosterHeading;
 

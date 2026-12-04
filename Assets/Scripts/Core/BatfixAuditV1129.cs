@@ -26,6 +26,7 @@ namespace Wuxia
                 Debug.Log("GROUPLABEL PASS");
                 Pickers(ui, root, data);
                 Seats(data);
+                ActedRows(ui, root, data);
                 Debug.Log("BATFIX PASS");
             }
             finally
@@ -221,6 +222,44 @@ namespace Wuxia
                 button.transform.parent.name == "門人欄目" && button.GetComponentInChildren<Text>()?.text == caption);
 
             void ClickHeader(string caption) => Header(caption).onClick.Invoke();
+        }
+
+        private static void ActedRows(SectUI ui, GameObject root, GameData data)
+        {
+            var state = new GameState(data);
+            state.Disciples.Clear();
+            var used = new DiscipleData { id = "batfix_used", name = "已用甲", rank = "F" };
+            var ready = new DiscipleData { id = "batfix_ready", name = "待命乙", rank = "F" };
+            state.Disciples.AddRange(new[] { used, ready });
+            var people = state.Disciples.Select(d => new StoryCharacter { id = d.id, name = d.name }).ToArray();
+            Check(AssignmentSystem.Commit(state, new[] { used.id }), "commit ordinary attendance for roster fixture");
+            ShowAndCheck(true);
+            state.Story.day = 11;
+            ShowAndCheck(false);
+            Debug.Log("ACTED PASS");
+
+            void ShowAndCheck(bool acted)
+            {
+                ui.ShowDirectory(new[] { "本門全員" }, 0, _ => { }, people, new[] { 0, 0 },
+                    null, -1, _ => { }, null, "本門", rosterState: state);
+                CheckRow(RosterButton(used.name), acted);
+                CheckRow(RosterButton(ready.name), false);
+                ui.ChooseAssignment(state, "BATFIX", "train", 1, _ => { });
+                CheckRow(PickerButton(used.name), acted);
+                CheckRow(PickerButton(ready.name), false);
+                ui.CloseModal(force: true);
+            }
+
+            Button RosterButton(string name) => root.GetComponentsInChildren<Button>().Single(b => b.name == name);
+            Button PickerButton(string name) => root.GetComponentsInChildren<Button>().Single(b =>
+                b.transform.parent.name == "門人" && b.GetComponentsInChildren<Text>().Any(t => t.text == name));
+
+            void CheckRow(Button row, bool acted)
+            {
+                bool hasTag = row.GetComponentsInChildren<Text>().Any(t => t.text.Contains("已行動"));
+                bool dimmed = row.TryGetComponent<CanvasGroup>(out var group) && group.alpha < 1f;
+                Check(hasTag == acted && dimmed == acted, row.name + " acted tag and dim");
+            }
         }
 
         private static void Seats(GameData data)

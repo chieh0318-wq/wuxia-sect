@@ -24,7 +24,7 @@ namespace Wuxia
             internal string id;
             internal string[] cells;
             internal IComparable[] keys;
-            internal bool selected;
+            internal bool selected, acted;
             internal Action toggle;
             internal string qualityTip, talentTip;
         }
@@ -123,7 +123,8 @@ namespace Wuxia
             {
                 id = id,
                 cells = new[] { (prefix.Length > 0 ? prefix + "\n" : "") + state.SparName(id) +
-                    (blocked == null ? "" : "\n" + blocked), rank.Name, $"{remaining}／{AssignmentSystem.Limit(state, id)}",
+                    (blocked == null || blocked == "本旬行動已用完" ? "" : "\n" + blocked), rank.Name,
+                    $"{remaining}／{AssignmentSystem.Limit(state, id)}" + (remaining == 0 ? "\n" + ActedTag : ""),
                     skillText, adventure ? OutingCheckStats(state, id, splitLines: true) : spar ? $"戰力 {power:0}" : $"{attrName} {attr}",
                     blocked != null || (spar || campaign || action == "secret_realm") && !variableOdds ? "—" : $"{success:P0}",
                     quality, matchedText },
@@ -131,6 +132,7 @@ namespace Wuxia
                     grade, spar ? power : attr, success, spar ? line?.progress ?? -1 :
                         combatPower ? power : action == "build_plot" ? buildQuality : prediction.Quality, talentBonus },
                 selected = prefix.Length > 0,
+                acted = remaining == 0,
                 toggle = blocked == null ? toggle : null,
                 qualityTip = qualityTip,
                 talentTip = talentTip
@@ -235,13 +237,14 @@ namespace Wuxia
             var button = MapUi.Button(parent, "", 2, 1, width - 4, height - 2,
                 row.toggle ?? (() => { }), row.selected ? MapUi.Red : null);
             button.interactable = row.toggle != null;
+            if (row.acted) DimActedRow((RectTransform)button.transform);
             float x = 0;
             for (int column = 0; column < row.cells.Length; column++)
             {
                 float cellWidth = width * (outing ? OutingPickerShares : PickerShares)[column];
                 bool hasTalent = column == 7 && row.cells[column] != "—";
                 MapUi.Text(button.transform, row.cells[column], x + 2, 2, cellWidth - 7, height - 4,
-                    column == 7 ? 18 : 19, hasTalent || row.selected ? MapUi.Gold : MapUi.Paper, TextAnchor.MiddleCenter);
+                    column == 2 && row.acted ? 15 : column == 7 ? 18 : 19, hasTalent || row.selected ? MapUi.Gold : MapUi.Paper, TextAnchor.MiddleCenter);
                 string tip = column == 6 ? row.qualityTip : column == 7 ? row.talentTip : null;
                 if (!string.IsNullOrEmpty(tip))
                 {

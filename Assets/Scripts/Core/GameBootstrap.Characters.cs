@@ -148,7 +148,7 @@ namespace Wuxia
             ui.ShowDirectory(filters, filter, next => ShowCharacterDirectory(next, directoryFocus), visible, kinds, factionNames,
                 visible.Length == 0 ? -1 : focus, index => ShowCharacterDirectory(filter, visible[index].id),
                 visible.Length == 0 ? null : BuildDossier(visible[focus], factions, filter), sectOnly ? "本門" : "江湖人物",
-                lifeSkills, () => sectRosterMode = false);
+                lifeSkills, () => sectRosterMode = false, rosterState: sectOnly ? state : null);
         }
 
         private int hierarchySectIndex;

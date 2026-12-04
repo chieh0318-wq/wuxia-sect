@@ -996,7 +996,9 @@ namespace Wuxia
             bool delegateRole = state.Story.delegateId == disciple.id;
             bool senior = disciple.age >= 20 && disciple.startInSect;
             // v1125 #5: 「委任總管」 (the hero already is 代掌門); the button spells out the trade-off.
-            ui.ShowCharacter(disciple.name, DiscipleTitle(disciple), disciple.gender,
+            string title = DiscipleTitle(disciple);
+            if (AssignmentSystem.Remaining(state, disciple.id) == 0) title += "・已行動";
+            ui.ShowCharacter(disciple.name, title, disciple.gender,
                 PortraitService.IdOrDefault(disciple.portrait, disciple.id), disciple.attrs, disciple.lines,
                 disciple.weapon, state.WeaponRankDelta(disciple.weapon),
                 senior ? (delegateRole ? "解除總管\n行動力−1・恢復練武生產" : "委任總管\n行動力+1・不練武・不計生產", () =>

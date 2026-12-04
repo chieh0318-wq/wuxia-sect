@@ -59,6 +59,14 @@ namespace Wuxia
         internal DerivedStats DiscipleCombatStats(DiscipleData member, SkillLine[] lines)
         {
             var raw = AttributeSystem.Derive(DiscipleAttributes(member), lines, WeaponRankDelta(member.weapon));
+            if (member.skillLevels is { Length: > 0 } && !AttributeSystem.LegacyV1126d)
+            {
+                // v1129 T40: levelled starting arts (青梅竹馬) count like the protagonist's — creation arts by point cost,
+                // other arts by tier weight, both at their stored level.
+                var ids = member.skillLevels.Where(entry => entry != null).Select(entry => entry.id).ToArray();
+                raw = SkillMastery.Apply(raw, lines, ids.Where(id => SkillMastery.Find(id) != null),
+                    ids.Where(id => SkillMastery.Find(id) == null), member.skillLevels);
+            }
             return member.gear is { Length: > 0 } ? WithGearBonuses(raw, member.gear) : raw;
         }
 

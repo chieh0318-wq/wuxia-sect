@@ -54,6 +54,11 @@ namespace Wuxia
         public string[] talents;
         public string origin, blurb, personality, background, relation, questline;
         public string[] signatureSkills, learnedArts;
+        /// <summary>
+        /// v1129 T40: 1–10 levels of starting arts (only the 青梅竹馬 today). Folded into combat stats through
+        /// SkillMastery exactly like the protagonist's levelled skills; null on ordinary disciples and old saves.
+        /// </summary>
+        public SkillProgress[] skillLevels;
         public int[] attributeBonuses = Array.Empty<int>();
         public GearItem[] gear = Array.Empty<GearItem>();
         public Aptitude aptitude;

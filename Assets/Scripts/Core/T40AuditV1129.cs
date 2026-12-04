@@ -19,6 +19,7 @@ namespace Wuxia
                 UnityEngine.Random.InitState(1129);
                 var data = GameData.Load();
                 SkillStart(data);
+                FriendStart(data);
                 Debug.Log("T40 PASS");
             }
             catch (Exception error)
@@ -93,6 +94,100 @@ namespace Wuxia
             Check(SkillMastery.LevelOf(loaded.skillLevels, hangu.id) == 10 && loaded.skillLevels[0].mastered &&
                 SkillMastery.Compute(loaded.lines, loaded.skills, null, loaded.skillLevels).FlatAttack == 30 + 2 * 3,
                 "old saves keep a mastered Lv 10 3-point combat skill");
+        }
+
+        /// <summary>Typical build: 函谷紫氣劍 + 崤山十三劍 at Lv 3, the rest on life skills, 武力 15 balanced spend.</summary>
+        internal static string TypicalHeroBuild;
+
+        internal static DerivedStats TypicalHero(GameData data, bool recommendedLegacy = false)
+        {
+            var state = new GameState(data);
+            var hero = state.Protagonist;
+            var picks = new[] { SkillMastery.Find("hangu_ziqi"), SkillMastery.Find("xiaoshan13") }.ToList();
+            int budget = (M2Data.Load<SkillCatalog>("skills")?.budget ?? 12) - picks.Sum(option => option.cost);
+            foreach (var option in SkillMastery.Skills.Values.Where(option => !RankSystem.IsCombat(option.category) && option.cost < 3)
+                         .OrderBy(option => option.id))
+            {
+                if (option.cost > budget) continue;
+                picks.Add(option);
+                budget -= option.cost;
+            }
+            hero.skills = picks.Select(option => option.id).ToArray();
+            hero.talents = Array.Empty<string>();
+            hero.arts = Array.Empty<string>();
+            hero.gear = Array.Empty<GearItem>();
+            hero.weapon = null;
+            //               武力 身法 根骨 內力 悟性 魅力 幸運 — 20 points over base 10, 武力 15.
+            hero.attrs = new[] { 15, 14, 14, 13, 14, 10, 10 };
+            foreach (var option in picks)
+                RankSystem.Learn(hero.lines, option, creation: true);
+            hero.skillLevels = SkillMastery.InitCreationLevels(hero.skills);
+            RankSystem.ClampCreation(hero.lines, out _);
+            state.ApplyEffects(NewGameFlow.CreationSkillEffects(picks));
+            if (recommendedLegacy)
+                LegacySystem.ApplyCarried(state, new System.Collections.Generic.Dictionary<string, int>
+                {
+                    ["leg_qingfeng"] = 1, ["leg_robe"] = 1, ["leg_boots"] = 1, ["item_jinchuang"] = 2, ["book_sword"] = 1
+                });
+            TypicalHeroBuild = $"skills {string.Join("、", hero.skills)}; levels {string.Join("、", hero.skillLevels.Select(entry => entry.id + " Lv" + entry.level))}; " +
+                $"lines {string.Join("、", hero.lines.Where(line => RankSystem.IsCombat(line.id)).Select(line => $"{line.id} {line.rank}/{line.cap}"))}; " +
+                $"attrs {string.Join("/", state.HeroAttributes)}; flat 外功 {SkillMastery.Compute(hero.lines, hero.skills, hero.arts, hero.skillLevels).FlatAttack}";
+            return state.HeroStats;
+        }
+
+        private static void FriendStart(GameData data)
+        {
+            var typical = TypicalHero(data);
+            string build = TypicalHeroBuild;
+            var legacy = TypicalHero(data, true);
+            Debug.Log("T40 NUMBERS: typical hero build " + build);
+            Check(typical.Attack == 74 && legacy.Attack == 103, "typical hero 外功 74 (recommended 先輩遺澤 103)");
+            Debug.Log($"T40 NUMBERS: typical hero 外功 {typical.Attack} 內功 {typical.QiPower} 速度 {typical.Speed} 氣血 {typical.MaxHp}; " +
+                $"with recommended 先輩遺澤 外功 {legacy.Attack}");
+            var catalog = new BattleCatalog();
+            foreach (string gender in new[] { "女", "男" })
+            {
+                var state = new GameState(data);
+                state.Protagonist.gender = gender;
+                int silver = state.Silver;
+                state.WelcomeAdviser(true);
+                var friend = state.Disciples.Single(member => member.id == state.FriendId);
+                var person = M2Data.Load<CharacterCatalog>("characters").storyCharacters.Single(entry => entry.id == friend.id);
+                var arts = person.startArts.Select(MartialArts.Find).ToArray();
+                var stats = state.DiscipleCombatStats(friend, friend.lines);
+                var old = JsonUtility.FromJson<DiscipleData>(JsonUtility.ToJson(friend));
+                old.attrs = null;
+                old.skillLevels = null;
+                old.learnedArts = null;
+                var before = state.DiscipleCombatStats(old, old.lines);
+                var bare = JsonUtility.FromJson<DiscipleData>(JsonUtility.ToJson(friend));
+                bare.skillLevels = null;
+                var attrsOnly = state.DiscipleCombatStats(bare, bare.lines);
+                Debug.Log($"T40 NUMBERS: {friend.name} ({friend.id}) 外功 before {before.Attack} → attrs only {attrsOnly.Attack} → " +
+                    $"after {stats.Attack}; 內功 {stats.QiPower} 速度 {stats.Speed} 氣血 {stats.MaxHp}; arts " +
+                    string.Join("、", arts.Select(art => $"{art.id} {art.name} {art.category} {art.tier} Lv" +
+                        SkillMastery.LevelOf(friend.skillLevels, art.id))) + $"; attrs {string.Join("/", state.DiscipleAttributes(friend))}");
+
+                Check(before.Attack == 70, $"{friend.name} pre-T40 外功 is the documented 70");
+                Check(stats.Attack == (friend.id == "friend_m" ? 79 : 76) && Mathf.Abs(stats.Attack - typical.Attack) <= typical.Attack / 10f,
+                    $"{friend.name} starting 外功 {stats.Attack} is the documented value, within 10% of the typical hero {typical.Attack}");
+                Check(arts.Length == 3 && arts.All(art => art != null && art.Combat) && arts.Select(art => art.category).Distinct().Count() == 3 &&
+                    arts.Any(art => art.category == (friend.id == "friend_m" ? "sword" : "hidden")) &&
+                    arts.Any(art => art.category == "qinggong") && arts.All(art => state.ArtsOf(friend).Contains(art)),
+                    $"{friend.name} knows three story-fit combat arts");
+                Check(friend.skillLevels.Length == 3 && friend.skillLevels.All(entry => entry.level == SkillMastery.CreationStartLevel && !entry.mastered) &&
+                    arts.All(art => SkillMastery.LevelOf(friend.skillLevels, art.id) == 3), $"{friend.name} starting arts are Lv 3");
+                Check(stats.Attack > attrsOnly.Attack && stats.Speed > attrsOnly.Speed, $"{friend.name} Lv 3 arts add mastery stats (外功 {attrsOnly.Attack}→{stats.Attack}, 速度 {attrsOnly.Speed}→{stats.Speed}, 命中 {attrsOnly.Hit:0.###}→{stats.Hit:0.###})");
+                Check(friend.title == "客將・軍師" && state.IsGuestOfficer(friend.id) && state.Silver == silver + 12 &&
+                    state.Story.flags.Any(flag => flag.id == "friend_arrived" && flag.value == 1) &&
+                    state.Story.relations.Any(value => value.id == "fanyang_jds" && value.value >= 5), $"{friend.name} welcome flags kept");
+                var fighter = BattleSetup.Member(state, friend, catalog, true);
+                var moves = (fighter.knownMoves ?? Array.Empty<string>()).Concat(fighter.moves?.Values ?? Enumerable.Empty<string>()).ToArray();
+                Check(arts.All(art => moves.Contains(art.move)) && fighter.attack > 0,
+                    $"{friend.name} starting arts appear in battle ({string.Join("、", moves)})");
+                var loaded = JsonUtility.FromJson<DiscipleData>(JsonUtility.ToJson(friend));
+                Check(state.DiscipleCombatStats(loaded, loaded.lines).Attack == stats.Attack, $"{friend.name} levels survive save/load");
+            }
         }
 
         private static void Check(bool condition, string label)

@@ -82,6 +82,13 @@ namespace Wuxia
                 attrs = person.attrs, signatureSkills = person.signatureSkills, origin = QuestBoardData.Data.guestSect
             };
             Disciples.Add(guest);
+            // v1129 T40: three starting combat arts (鳴琴館 needles / steps + a sword art), all at the protagonist's Lv 3.
+            var starts = (person.startArts ?? Array.Empty<string>()).Select(MartialArts.Find)
+                .Where(art => art != null && art.Combat).Distinct().ToArray();
+            foreach (var art in starts)
+                RecordArt(art.id, guest.id);
+            guest.skillLevels = starts.Select(art => new SkillProgress { id = art.id, level = SkillMastery.CreationStartLevel })
+                .ToArray();
             if (!grantSupport) return;
             Apply(new Yield { silver = 12, food = 8 });
             SetValue(ref Story.relations, "fanyang_jds", 5, true);

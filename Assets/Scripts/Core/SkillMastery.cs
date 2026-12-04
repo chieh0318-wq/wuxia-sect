@@ -60,6 +60,10 @@ namespace Wuxia
             return opt != null ? StartingLevel(opt) : CreationStartLevel;
         }
 
+        private static int? StoredLevel(IEnumerable<SkillProgress> levels, string id) =>
+            levels?.FirstOrDefault(entry => entry != null && entry.id == id) is { } entry
+                ? Mathf.Clamp(entry.level, 1, MaxLevel) : (int?)null;
+
         internal readonly struct Bonus
         {
             public readonly float AttackPct, QiPowerPct;
@@ -106,8 +110,9 @@ namespace Wuxia
             {
                 if (string.IsNullOrEmpty(id) || !seen.Add(id)) continue;
                 var art = MartialArts.Find(id);
+                // Arts learned in play count as mastered; a levelled art (青梅竹馬 starting kit) uses its stored level.
                 if (art != null && art.Combat)
-                    Accumulate(art.category, ArtWeight(art), MaxLevel);
+                    Accumulate(art.category, ArtWeight(art), StoredLevel(skillLevels, id) ?? MaxLevel);
             }
 
             float dual = RankSystem.DualMasteryBonus(lines);

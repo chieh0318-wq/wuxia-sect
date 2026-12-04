@@ -314,7 +314,12 @@ namespace Wuxia
             bool inst = SkillMoveCatalog.IsInstrumentName(d.weapon)
                 || SkillMoveCatalog.IsInstrumentName(state.Equipped("武器", d)?.name);
             var bookMoves = catalog == null ? Array.Empty<string>() : SkillMoveCatalog.RegisterCombatantMoves(catalog, d.id ?? d.name, null, lines, inst);
-            var allMoves = bookMoves.Concat(baseMoves).Distinct().Take(6).ToArray();
+            // v1129 T40: levelled starting arts (青梅竹馬) always keep their move; the lowest book moves make room.
+            var starterMoves = catalog == null ? Array.Empty<string>() : (d.skillLevels ?? Array.Empty<SkillProgress>())
+                .Select(entry => MartialArts.Find(entry?.id)?.move)
+                .Where(id => !string.IsNullOrEmpty(id) && catalog.Skills.ContainsKey(id)).Distinct().Take(6).ToArray();
+            var allMoves = (starterMoves.Length == 0 ? bookMoves : bookMoves.Skip(Mathf.Max(0, bookMoves.Length - (6 - starterMoves.Length))))
+                .Concat(starterMoves).Concat(baseMoves).Distinct().Take(6).ToArray();
             float loyalty = GameState.LoyaltyFactor(d.loyalty);
             return state.ApplyBattleTalents(d.id, new BattleCombatant
             {

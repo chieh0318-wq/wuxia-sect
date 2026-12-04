@@ -42,6 +42,8 @@ namespace Wuxia
         public CharacterModelSpec model;
         public SkillLine[] lines;
         public int[] attrs;
+        /// <summary>v1129 T40: combat arts (martial_arts.json ids) the 青梅竹馬 starts with, each at SkillMastery.CreationStartLevel.</summary>
+        public string[] startArts;
     }
     [Serializable] internal sealed class AttributeInfo { public string id, name, desc; }
     [Serializable] internal sealed class CharacterCatalog

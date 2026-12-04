@@ -132,6 +132,13 @@ namespace Wuxia
             && Categories.Any(category => category.id == art.category);
 
         /// <summary>
+        /// v1129 T40: only a 3-point <b>non-combat</b> (life / production) pick still starts mastered at Lv 10 with its
+        /// skills.json effects applied at creation. A 3-point combat pick is still unique-1 (<see cref="IsHighTierSkill"/>)
+        /// but starts at <see cref="SkillMastery.CreationStartLevel"/> and unlocks its effects at Lv 10 like 1/2-point skills.
+        /// </summary>
+        internal static bool StartsMastered(CreationOption art) => IsHighTierSkill(art) && !IsCombat(art.category);
+
+        /// <summary>
         /// v1128: Martial rank is the true highest combat tier (plus weaponDelta); dual-line mastery now grants a
         /// combat stat bonus (<see cref="DualMasteryBonus"/>) instead of inflating the displayed tier for free.
         /// </summary>

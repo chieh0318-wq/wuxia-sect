@@ -21,6 +21,7 @@ namespace Wuxia
                 Rewards(data);
                 DiscipleGear(data);
                 PartyRewardAuditV1129.Run();
+                T40AuditV1129.Run();
                 Debug.Log("REALMGEAR PASS");
                 RealmTiers(data);
                 Debug.Log("REALMTIER PASS");

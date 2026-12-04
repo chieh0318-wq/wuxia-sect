@@ -385,7 +385,16 @@ namespace Wuxia
         private int Spent => selected.Sum(option => option.cost);
         private bool CanPick(CreationOption option, int budget, int limit) =>
             selected.Count < limit && Spent + option.cost <= budget && TalentRules.Compatible(option, selected)
-            && (!RankSystem.IsHighTierSkill(option) || !selected.Any(RankSystem.IsHighTierSkill));
+            && HighTierPickAllowed(option, selected);
+
+        /// <summary>The unique-1 rule for 3-point skills (combat or life): at most one high-tier pick.</summary>
+        internal static bool HighTierPickAllowed(CreationOption option, IEnumerable<CreationOption> picked) =>
+            !RankSystem.IsHighTierSkill(option) || !(picked ?? Array.Empty<CreationOption>()).Any(RankSystem.IsHighTierSkill);
+
+        /// <summary>v1129 T40: skills.json effects granted at creation — only picks that start mastered (3-pt life skills).</summary>
+        internal static GameEffect[] CreationSkillEffects(IEnumerable<CreationOption> picks) =>
+            (picks ?? Array.Empty<CreationOption>()).Where(RankSystem.StartsMastered)
+                .SelectMany(option => option.effects ?? Array.Empty<GameEffect>()).Where(effect => effect != null).ToArray();
 
         private void ShowPick(CreationOption option, string group, int budget, int limit, Action redraw, SkillLine[] skillLines = null)
         {
@@ -419,10 +428,11 @@ namespace Wuxia
                     : EffectText.Describe(effect)).Where(line => line.Length > 0).ToList();
             if (!string.IsNullOrEmpty(option.category) && RankSystem.Categories.Any(entry => entry.id == option.category))
             {
-                bool highTier = RankSystem.IsHighTierSkill(option);
-                string startTag = highTier ? "【高階限一・開局滿10級】" : $"開局 {SkillMastery.CreationStartLevel}／{SkillMastery.MaxLevel} 級";
+                bool highTier = RankSystem.IsHighTierSkill(option), mastered = RankSystem.StartsMastered(option);
+                string startTag = mastered ? "【高階限一・開局滿10級】" : (highTier ? "【高階限一】" : "") +
+                    $"開局 {SkillMastery.StartingLevel(option)}／{SkillMastery.MaxLevel} 級";
                 string masteryReward = details.Count > 0
-                    ? (highTier ? "滿級屬性：" : "滿10級解鎖：") + string.Join("・", details)
+                    ? (mastered ? "滿級屬性：" : "滿10級解鎖：") + string.Join("・", details)
                     : "";
                 var skillParts = new List<string>
                 {
@@ -441,12 +451,13 @@ namespace Wuxia
         private IEnumerable<CreationOption> ChosenSkills => (skills.skills ?? Array.Empty<CreationOption>())
             .Where(option => option != null && state.Protagonist.skills.Contains(option.id));
 
-        // v1129: 1/2-point skills start at Lv 3/10 (grant per-level stats via SkillMastery, unlock mastery attribute rewards at Lv 10);
-        // only the unique 3-point high-tier skill starts mastered (Lv 10/10) and grants its mastery effects immediately at creation.
+        // v1129: 1/2-point skills start at Lv 3/10 (grant per-level stats via SkillMastery, unlock mastery attribute rewards at Lv 10).
+        // v1129 T40: the unique 3-point combat skill also starts at Lv 3 and unlocks its effects at Lv 10; only a 3-point
+        // life skill still starts mastered (Lv 10/10) and grants its mastery effects immediately at creation.
         private IEnumerable<GameEffect> Bonuses(IEnumerable<CreationOption> talentPicks, IEnumerable<CreationOption> skillPicks) =>
             (background?.effects ?? Array.Empty<GameEffect>())
             .Concat(talentPicks.SelectMany(option => option.effects ?? Array.Empty<GameEffect>()))
-            .Concat(skillPicks.Where(RankSystem.IsHighTierSkill).SelectMany(option => option.effects ?? Array.Empty<GameEffect>()))
+            .Concat(CreationSkillEffects(skillPicks))
             .Where(effect => effect != null);
 
         private static int[] EffectAttributes(IEnumerable<GameEffect> effects)
@@ -548,7 +559,7 @@ namespace Wuxia
             var sheet = Sheet(ChosenTalents, selected, "技藝");
             var headerLines = new List<string>
             {
-                "每門技藝皆有 1～10 級：1／2 點開局 3／10 級（享前 3 級每級數值，滿 10 級領屬性點）；唯一 1 門 3 點高階開局滿級。潛力上限隨累積漸進提升。"
+                "每門技藝皆有 1～10 級：1／2 點開局 3／10 級（享前 3 級每級數值，滿 10 級領屬性點）；3 點高階限選 1 門：戰鬥武學同樣開局 3／10 級（每級數值較高），生活技藝開局滿級。潛力上限隨累積漸進提升。"
             };
             string ovLine = FormatOverflowSummary();
             if (!string.IsNullOrEmpty(ovLine)) headerLines.Add(ovLine);
@@ -570,8 +581,7 @@ namespace Wuxia
         private void CompleteSkills()
         {
             state.Protagonist.skills = SelectedIds;
-            skillEffects = selected.Where(RankSystem.IsHighTierSkill)
-                .SelectMany(option => option.effects ?? Array.Empty<GameEffect>()).ToArray();
+            skillEffects = CreationSkillEffects(selected);
             ShowAttributes();
         }
 

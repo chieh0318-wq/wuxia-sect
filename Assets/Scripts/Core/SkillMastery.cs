@@ -7,7 +7,7 @@ namespace Wuxia
 {
     /// <summary>
     /// v1129 10-level skill mastery system:
-    /// - Every learned skill has levels 1–10 (creation 1/2-pt skills start at Lv 3; the unique 3-pt skill starts at Lv 10).
+    /// - Every learned skill has levels 1–10 (creation 1/2-pt skills and the unique 3-pt combat skill start at Lv 3; a 3-pt life skill starts at Lv 10).
     /// - Every level grants immediate flat/percentage stat bonuses (outer/inner attack, HP, Qi, speed, defense, crit, hit, dodge, or life yield).
     /// - Full attribute/sect rewards in skills.json unlock ONLY upon reaching Level 10 (mastery).
     /// </summary>
@@ -27,7 +27,7 @@ namespace Wuxia
             !string.IsNullOrEmpty(id) && Skills.TryGetValue(id, out var opt) ? opt : null;
 
         internal static int StartingLevel(CreationOption opt) =>
-            RankSystem.IsHighTierSkill(opt) ? MaxLevel : CreationStartLevel;
+            RankSystem.StartsMastered(opt) ? MaxLevel : CreationStartLevel;
 
         internal static int XpForNextLevel(int level, int cost = 1)
         {

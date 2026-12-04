@@ -13,6 +13,8 @@ namespace Wuxia
     {
         internal const string FactionUltimateFlag = "faction_ultimate_";
         internal const int FactionUltimateAttitude = 25;
+        /// <summary>The 崤山 鎮派絕學 that 藏經閣「崤山劍經全本」(sword4) unlocks.</summary>
+        internal const string SectUltimateArt = "xiaoshan13_true";
 
         /// <summary>Notices produced on load (old saves) that the next 旬 report shows.</summary>
         private readonly List<string> pendingArtNotices = new();
@@ -73,10 +75,24 @@ namespace Wuxia
             return lines.Count == 0 ? "" : "\n" + string.Join("\n", lines);
         }
 
-        /// <summary>Old saves: issue anything the current seat / attitude / ties already earn; shown next 旬.</summary>
+        /// <summary>
+        /// Old saves: sword4 used to set only the unread flag sect_ultimate, so a hero who researched it gets 真解 now;
+        /// then issue anything the current seat / attitude / ties already earn. Both are shown on the next 旬.
+        /// </summary>
         internal void MigrateT42Arts()
         {
+            pendingArtNotices.AddRange(GrantSectUltimate());
             pendingArtNotices.AddRange(GrantFactionUltimates());
+        }
+
+        /// <summary>Teaches 崤山十三劍・真解 once to a hero who finished sword4 before T42 but never learned it.</summary>
+        internal IEnumerable<string> GrantSectUltimate()
+        {
+            if (RouteFlag("sect_ultimate") <= 0 && !HasTech("sword4")) yield break;
+            SetValue(ref Story.flags, "sect_ultimate", 1, false);
+            string learned = RecordArt(SectUltimateArt);
+            if (learned.Length > 0)
+                yield return $"鎮派絕學：「崤山劍經全本」已研習功成{learned}。";
         }
 
         /// <summary>旬 settlement: queued load notices plus any newly earned 鎮派絕學.</summary>

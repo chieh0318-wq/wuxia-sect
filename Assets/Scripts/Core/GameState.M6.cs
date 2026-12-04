@@ -100,7 +100,7 @@ namespace Wuxia
                 "sword1" => $"全武學修習速度 +{V(n.value)}%，主角攻擊 +{V(n.value2)}",
                 "sword2" => $"主角劍法上限 +1 階，攻擊 +{V(n.value)}，先手 +{V(n.value2)}",
                 "sword3" => $"全門派攻討戰力 +{V(n.value)}%，主角閃避 +{V(n.value2)}%",
-                "sword4" => $"主角全武學上限 +1 階（至多 SSS），攻擊 +{V(n.value)}，解鎖鎮派絕學",
+                "sword4" => $"主角全武學上限 +1 階（至多 SSS），攻擊 +{V(n.value)}，解鎖鎮派絕學《崤山十三劍・真解》",
                 "outer1" => $"全武學修習速度 +{V(n.value)}%，主角氣血 +{V(n.value2)}",
                 "outer2" => $"主角刀法與槍棍上限 +1 階，攻擊 +{V(n.value)}",
                 "outer3" => $"主角暗器上限 +1 階，先手 +{V(n.value)}，奇遇感悟 +{V(n.value2)}%",
@@ -275,13 +275,15 @@ namespace Wuxia
                 return;
             }
             string line = ResearchLine(node);
-            CompleteResearch(node, line);
+            string learned = CompleteResearch(node, line);
             Story.researchPb = null;
-            report?.Lines.Add($"【研習功成】研習「{node.name}」功成：{TechEffectText(node, line)}");
+            report?.Lines.Add($"【研習功成】研習「{node.name}」功成：{TechEffectText(node, line)}{learned}");
         }
 
-        private void CompleteResearch(TechNode node, string innerLine)
+        /// <summary>Applies a finished node; returns 「，習得《…》」 when it taught an art (sword4), else "".</summary>
+        internal string CompleteResearch(TechNode node, string innerLine)
         {
+            string learned = "";
             SetValue(ref Story.flags, "tech_" + node.id, 1, false);
             if (innerLine == "music") SetValue(ref Story.flags, "techline_" + node.id, 1, false);
             SkillLine Line(string id) => Array.Find(Protagonist.lines ?? Array.Empty<SkillLine>(), entry => entry.id == id);
@@ -294,6 +296,8 @@ namespace Wuxia
                     foreach (var line in (Protagonist.lines ?? Array.Empty<SkillLine>()).Where(l => l != null && RankSystem.IsCombat(l.id)))
                         RankSystem.Raise(line, 0, 1);
                     SetValue(ref Story.flags, "sect_ultimate", 1, false);
+                    // v1129 T42: the 鎮派絕學 this node unlocks is 崤山十三劍・真解 (no-op when 師父歸來 already taught it).
+                    learned = RecordArt(SectUltimateArt);
                     break;
                 case "outer2": RankSystem.Raise(Line("blade"), 0, 1); RankSystem.Raise(Line("polearm"), 0, 1); break;
                 case "outer3": RankSystem.Raise(Line("hidden"), 0, 1); Story.insightChance += node.value2 / 100f; break;
@@ -316,6 +320,7 @@ namespace Wuxia
                     Story.apBonus += Mathf.RoundToInt(node.value2);
                     break;
             }
+            return learned;
         }
 
         // ---- Derived bonuses ---------------------------------------------------------------

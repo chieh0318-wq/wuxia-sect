@@ -37,6 +37,7 @@ namespace Wuxia
                 ObtainPaths(data);
                 CavePool(data);
                 FactionUltimates(data);
+                SectUltimate(data);
                 Debug.Log("T42 PASS");
             }
             catch (Exception error)
@@ -298,6 +299,76 @@ namespace Wuxia
             {
                 if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
             }
+        }
+
+        private static void SectUltimate(GameData data)
+        {
+            const string art = GameState.SectUltimateArt;
+            var node = GameState.Tech("sword4");
+            var trueArt = MartialArts.Find(art);
+            Check(node != null && trueArt != null && trueArt.tier == "SS" && trueArt.category == "sword" &&
+                RankSystem.Catalog.breakthroughs.Single(entry => entry.id == "mentor_master_return").art == art &&
+                GameState.TechEffectText(node, null).Contains(trueArt.name), "sword4 names 崤山十三劍・真解 as its 鎮派絕學");
+
+            // Research completes through the normal 旬 tick: flag set and 真解 recorded (RecordArt, caps unchanged by it).
+            var state = Home(data);
+            Check(!state.KnowsArt(art), "fixture hero does not know 真解");
+            state.Story.researchPb = new ResearchPb { techId = "sword4", xunLeft = 1, totalXun = 12 };
+            var caps = state.Protagonist.lines.Where(line => RankSystem.IsCombat(line.id)).Select(line => RankSystem.Index(line.cap)).ToArray();
+            var report = new MonthlyReport();
+            state.TickResearch(report);
+            Check(state.HasTech("sword4") && state.RouteFlag("sect_ultimate") == 1 && state.KnowsArt(art) &&
+                report.Lines.Any(line => line.Contains("習得《崤山十三劍・真解》")) &&
+                state.Protagonist.lines.Where(line => RankSystem.IsCombat(line.id)).Select(line => RankSystem.Index(line.cap))
+                    .Zip(caps, (after, before) => after - before).All(delta => delta is 0 or 1),
+                "completing sword4 sets sect_ultimate and teaches 真解");
+            Check(state.CompleteResearch(node, null) == "" && state.Protagonist.arts.Count(id => id == art) == 1,
+                "a second completion is safe and does not duplicate the art");
+
+            var mentorFirst = Home(data);
+            mentorFirst.Protagonist.arts = (mentorFirst.Protagonist.arts ?? Array.Empty<string>()).Append(art).ToArray();
+            Check(mentorFirst.CompleteResearch(node, null) == "" && mentorFirst.RouteFlag("sect_ultimate") == 1 &&
+                mentorFirst.Protagonist.arts.Count(id => id == art) == 1, "sword4 after 師父歸來 skips the known art");
+
+            // Old saves: the dead flag (or the tech) without the art gets 真解 on load, once.
+            foreach (string flag in new[] { "sect_ultimate", "tech_sword4" })
+            {
+                var legacy = Neutral(data);
+                legacy.Story.flags = (legacy.Story.flags ?? Array.Empty<StoryValue>())
+                    .Append(new StoryValue { id = flag, value = 1 }).ToArray();
+                string path = System.IO.Path.Combine(Application.temporaryCachePath, "t42_sword4_save.json");
+                try
+                {
+                    Check(legacy.Save(path) && !legacy.KnowsArt(art), $"legacy {flag} fixture saved without 真解");
+                    var loaded = GameState.LoadSave(data, path);
+                    Check(loaded != null && loaded.KnowsArt(art) && loaded.RouteFlag("sect_ultimate") == 1 &&
+                        loaded.EndMonth().Lines.Any(line => line.Contains("崤山十三劍・真解")), $"old save with {flag} receives 真解 on load");
+                    Check(loaded.Save(path) && GameState.LoadSave(data, path) is { } again &&
+                        again.Protagonist.arts.Count(id => id == art) == 1 &&
+                        again.EndMonth().Lines.All(line => !line.Contains("崤山十三劍・真解")), $"reloading {flag} does not repeat it");
+                }
+                finally
+                {
+                    if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+                }
+            }
+            var untouched = Neutral(data);
+            untouched.MigrateT42Arts();
+            Check(!untouched.KnowsArt(art), "saves without sword4 do not get 真解");
+
+            // 師父歸來 still teaches 真解 when sword4 has not.
+            var mentor = Home(data);
+            var hero = mentor.Protagonist;
+            hero.skills = new[] { "qingping" };
+            hero.trainingMonths = BalanceV1126c.Martial.seclusionTrainingMonths;
+            hero.breakthroughs = new[] { "seclusion_houshan", "duel_milestone_3", "conquest_milestone_10", "manual_xiaoshan_full", "duel_milestone_6" };
+            // Same fixture as TalentAuditV1129T: the 旬 settlement in 正月 of the return year.
+            typeof(GameState).GetProperty("Year").SetValue(mentor, BalanceV1126c.Martial.masterReturnYear);
+            var lines = mentor.EndMonth().Lines;
+            Check(mentor.Month == 1 && lines.Any(line => line.Contains("師父歸來") && line.Contains("習得《崤山十三劍・真解》")) &&
+                mentor.KnowsArt(art), "師父歸來 still teaches 真解 when sword4 has not");
+            Check(mentor.CompleteResearch(node, null) == "" && mentor.Protagonist.arts.Count(id => id == art) == 1,
+                "sword4 after 師父歸來 completes without a duplicate");
         }
 
         private static void Check(bool condition, string label)

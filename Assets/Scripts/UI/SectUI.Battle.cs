@@ -27,7 +27,7 @@ namespace Wuxia
 
         internal void StartTurnBattle(GameState state, BattleRequest req, MonoBehaviour runner,
             Action<Func<IEnumerator>> captureRound = null, Action<Action<string>> captureInspect = null, Action<BattleEvent> captureImpact = null, Func<int, string> captureCommand = null, int? captureSeed = null,
-            Action<string> auditAdvance = null)
+            Action<string, BattleCombatant> auditAdvance = null)
         {
             CloseBattle();
             AudioManager.Music(req.MusicCue);
@@ -88,7 +88,18 @@ namespace Wuxia
 
             bool busy = false;
             int targetIdx = 0;
-            Action onTargetChanged = null;
+            Action<BattleCombatant> chooseTarget = null;
+            object lastClick = null;
+            float lastClickTime = 0f;
+
+            bool DoubleClick(object key)
+            {
+                float now = Time.unscaledTime;
+                bool doubleClick = Equals(lastClick, key) && now - lastClickTime <= .4f;
+                lastClick = doubleClick ? null : key;
+                lastClickTime = now;
+                return doubleClick;
+            }
             Vector2[] pPositions = { new(-230, .275f), new(-435, .325f), new(-640, .275f), new(-820, .325f) };
             Vector2[] ePositions = { new(175, .275f), new(390, .325f), new(605, .275f), new(805, .325f) };
 
@@ -111,13 +122,7 @@ namespace Wuxia
                     var u = enemies[i];
                     if (!views.ContainsKey(u))
                     {
-                        int idx = i;
-                        views.Add(u, SpawnBattleSprite(stage, u, ePositions[i], () =>
-                        {
-                            if (busy || idx >= enemies.Count || !enemies[idx].Alive) return;
-                            targetIdx = idx;
-                            onTargetChanged?.Invoke();
-                        }));
+                        views.Add(u, SpawnBattleSprite(stage, u, ePositions[i], () => chooseTarget?.Invoke(u)));
                     }
                 }
                 foreach (var view in views.Values.Where(v => v?.Root != null).OrderByDescending(view => view.Root.anchorMin.y))
@@ -246,18 +251,6 @@ namespace Wuxia
                     DescribeMove(inspectedAction);
                 });
                 hover.triggers.Add(exit);
-                if (Array.IndexOf(moveSlots, id) >= 0 || id == "interrupt")
-                {
-                    var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
-                    click.callback.AddListener(data =>
-                    {
-                        if (data is PointerEventData pointer && pointer.button == PointerEventData.InputButton.Left &&
-                            pointer.clickCount == 2 && btn.GetComponent<Button>().IsInteractable() &&
-                            selectedAction == ResolveMove(id))
-                            confirm?.Invoke();
-                    });
-                    hover.triggers.Add(click);
-                }
                 var border = btn.gameObject.AddComponent<Outline>();
                 border.effectColor = UiKit.HeaderGold;
                 border.effectDistance = new Vector2(1, 1);
@@ -329,21 +322,43 @@ namespace Wuxia
 
 
             pageMoves = PageMoves;
-            choose = SelectAction;
+            choose = id =>
+            {
+                if (busy) return;
+                string move = ResolveMove(id);
+                bool skillCard = Array.IndexOf(moveSlots, id) >= 0 || id == "interrupt";
+                if (skillCard && move != null && selectedAction == move && Equals(lastClick, (id, move)))
+                {
+                    if (DoubleClick((id, move))) confirm();
+                    return;
+                }
+                SelectAction(id);
+                if (skillCard && move != null) DoubleClick((id, move));
+            };
             changeTab = ChangeTab;
             startAuto = () => runner.StartCoroutine(Advance());
             confirm = () =>
             {
+                lastClick = null;
                 if (busy || selectedAction == null || CommandReason(selectedAction) != "") return;
-                if (auditAdvance != null) auditAdvance(selectedAction);
+                if (auditAdvance != null) auditAdvance(selectedAction, Target());
                 else runner.StartCoroutine(Advance(selectedAction));
             };
-            onTargetChanged = RefreshBattle;
+            chooseTarget = enemy =>
+            {
+                int index = enemies.IndexOf(enemy);
+                if (busy || index < 0 || !enemy.Alive) return;
+                bool doubleClick = DoubleClick(enemy);
+                targetIdx = index;
+                RefreshBattle();
+                if (doubleClick) confirm();
+            };
             RefreshBattle();
             captureRound?.Invoke(() => Advance(stopAfterRound: true));
             captureInspect?.Invoke(SelectAction);
             void CancelMove()
             {
+                lastClick = null;
                 inspectedAction = "attack";
                 selectedAction = null;
                 RefreshActionButtons();
@@ -351,6 +366,7 @@ namespace Wuxia
 
             void PageMoves(int direction)
             {
+                lastClick = null;
                 movePage = Mathf.Clamp(movePage + direction, 0, MovePageCount() - 1);
                 inspectedAction = "attack";
                 selectedAction = null;
@@ -382,6 +398,7 @@ namespace Wuxia
 
             void SelectAction(string id)
             {
+                lastClick = null;
                 activeTab = actionDefs.First(entry => entry.id == id).tab;
                 string move = ResolveMove(id);
                 if (move == null) return;
@@ -450,7 +467,10 @@ namespace Wuxia
                     bool shown = tab == activeTab && move != null;
                     root.gameObject.SetActive(shown);
                     if (!shown) continue;
-                    title.text = ActionName(move);
+                    bool skillCard = Array.IndexOf(moveSlots, id) >= 0 || id == "interrupt";
+                    title.text = skillCard
+                        ? $"{ActionName(move)}〔{(model.Skill(move).all ? "群體" : "單體")}〕"
+                        : ActionName(move);
                     string reason = CommandReason(move);
                     bool usable = reason.Length == 0;
                     bool inspected = move == inspectedAction;
@@ -703,6 +723,7 @@ namespace Wuxia
             IEnumerator Advance(string command = null, bool stopAfterRound = false)
             {
                 busy = true;
+                lastClick = null;
                 RefreshActionButtons();
                 var screen = battleScreen;
                 int startingRound = model.Round;

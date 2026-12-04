@@ -40,11 +40,11 @@ namespace Wuxia
             var state = new GameState(data);
             string book = SkillMastery.Skills.Values.First(skill => skill.category == "music").id;
             state.Protagonist.skillLevels = new[] { new SkillProgress { id = book, level = 10, mastered = true } };
-            var commands = new List<string>();
+            var commands = new List<(string move, BattleCombatant target)>();
             Action<string> inspect = null;
-            ui.StartTurnBattle(state, new BattleRequest { expeditionParty = new[] { GameState.HeroId } },
+            ui.StartTurnBattle(state, new BattleRequest { expeditionParty = new[] { GameState.HeroId }, minionNames = new[] { "BATFIX 乙", "BATFIX 丙" } },
                 null, captureRound: _ => { }, captureInspect: select => inspect = select, captureSeed: 1129,
-                auditAdvance: commands.Add);
+                auditAdvance: (move, target) => commands.Add((move, target)));
             var screen = root.Find("TurnBattle");
             var panel = screen.Find("Commands");
             var first = panel.Find("Action_skill");
@@ -52,9 +52,12 @@ namespace Wuxia
             var heal = panel.Find("Action_ultimate");
             var description = panel.Find("ActionDescription").GetComponent<Text>();
             inspect("skill");
-            Check(first.Find("Title").GetComponent<Text>().text == "清角破音・群", "first music move");
-            Check(fourth.Find("Title").GetComponent<Text>().text == "廣陵絕響", "fourth music move");
+            Check(first.Find("Title").GetComponent<Text>().text == "清角破音〔群體〕", "first music move");
+            Check(fourth.Find("Title").GetComponent<Text>().text == "廣陵絕響〔群體〕", "fourth music move");
             Check(Regex.IsMatch(fourth.Find("Effect").GetComponent<Text>().text, @"^總傷害 \d+–\d+$"), "AoE card numeric range");
+            Check(heal.Find("Title").GetComponent<Text>().text == "清心普善咒〔群體〕" &&
+                panel.Find("Action_interrupt/Title").GetComponent<Text>().text.EndsWith("〔單體〕"), "heal and interrupt scopes");
+            Debug.Log("GROUPLABEL PASS");
             string recovery = heal.Find("Effect").GetComponent<Text>().text;
             Check(Regex.IsMatch(recovery, @"可回復 [1-9]\d*.*已滿"), "full health recovery preview");
 
@@ -64,7 +67,7 @@ namespace Wuxia
             ExecuteEvents.Execute(first.gameObject, pointer, ExecuteEvents.pointerExitHandler);
             Check(description.text.StartsWith("廣陵絕響") && description.text.Contains("消耗 30 內力"),
                 "fourth-slot hover survives earlier exit: " + description.text);
-            ExecuteEvents.Execute(fourth.gameObject, pointer, ExecuteEvents.pointerClickHandler);
+            fourth.GetComponent<Button>().onClick.Invoke();
             ExecuteEvents.Execute(fourth.gameObject, pointer, ExecuteEvents.pointerExitHandler);
             Check(description.text.StartsWith("廣陵絕響") && !description.text.Contains("清角破音") &&
                 description.text.Contains("（非暴擊）"), "fourth-slot selected description");
@@ -73,17 +76,31 @@ namespace Wuxia
             var confirm = screen.GetComponentsInChildren<Button>().Single(button =>
                 button.GetComponentInChildren<Text>()?.text == "確認\n出招");
             Check(confirm.interactable, "fourth-slot command is usable with a live target");
+            fourth.GetComponent<Button>().onClick.Invoke();
+            Check(commands.Count == 1 && commands[0].move.EndsWith("_music_lv10"), "two card clicks dispatch once");
+            var enemies = screen.GetComponentsInChildren<Button>().Where(button => button.name.StartsWith("Unit_")).ToArray();
+            Check(enemies.Length > 1, "multiple live targets");
+            var enemy = enemies.First(button => button.name != "Unit_" + commands[0].target.name);
+            var other = enemies.Single(button => button.name == "Unit_" + commands[0].target.name);
+            other.onClick.Invoke();
+            enemy.onClick.Invoke();
+            Check(commands.Count == 1, "single click on a different enemy only retargets");
+            enemy.onClick.Invoke();
+            Check(commands.Count == 2 && commands[1].move == commands[0].move &&
+                enemy.name == "Unit_" + commands[1].target.name, "enemy double-click dispatches at that enemy");
             confirm.onClick.Invoke();
-            pointer.clickCount = 2;
-            ExecuteEvents.Execute(fourth.gameObject, pointer, ExecuteEvents.pointerClickHandler);
-            Check(commands.Count == 2 && commands[0] == commands[1] &&
-                commands[0].EndsWith("_music_lv10"), "double-click dispatches the same command as confirm");
-            ExecuteEvents.Execute(heal.gameObject, pointer, ExecuteEvents.pointerClickHandler);
-            Check(commands.Count == 3 && commands[2].EndsWith("_music_lv4"), "auto-target heal double-click");
-            var interrupt = panel.Find("Action_interrupt");
-            ExecuteEvents.Execute(interrupt.gameObject, pointer, ExecuteEvents.pointerClickHandler);
-            Check(!confirm.interactable && description.text.Contains("目標未蓄勢") && commands.Count == 3,
+            Check(commands.Count == 3 && commands[2] == commands[1], "confirm remains available");
+            var healButton = heal.GetComponent<Button>();
+            healButton.onClick.Invoke();
+            Check(commands.Count == 3, "first heal click only selects");
+            healButton.onClick.Invoke();
+            Check(commands.Count == 4 && commands[3].move.EndsWith("_music_lv4"), "auto-target heal double-click");
+            var interrupt = panel.Find("Action_interrupt").GetComponent<Button>();
+            interrupt.onClick.Invoke();
+            interrupt.onClick.Invoke();
+            Check(!confirm.interactable && description.text.Contains("目標未蓄勢") && commands.Count == 4,
                 "double-click rejects the same unavailable command as confirm");
+            Debug.Log("DBLCLICK PASS");
         }
 
         private static void Pickers(SectUI ui, GameObject root, GameData data)

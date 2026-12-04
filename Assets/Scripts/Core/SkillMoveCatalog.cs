@@ -166,12 +166,11 @@ namespace Wuxia
                     if (lv < def.unlockLv) continue;
                     string id = $"sm_{ownerKey}_{cat}_{def.suffix}";
                     bool evolvedAll = def.all || (def.evolveAllAtLv > 0 && lv >= def.evolveAllAtLv);
-                    string tag = evolvedAll && !def.all ? "・群" : "";
                     var skill = new BattleSkill
                     {
                         id = id,
                         category = cat,
-                        label = $"{def.label}{tag}",
+                        label = def.label,
                         element = def.element,
                         status = def.status,
                         qi = def.qi,

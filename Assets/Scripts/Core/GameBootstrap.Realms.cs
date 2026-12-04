@@ -133,8 +133,12 @@ namespace Wuxia
             return rows;
         }
 
-        internal static string AttrTag(GameState state, string worker, string attr, float chance) =>
-            $"{SecretRealms.AttrName(attr)} {AssignmentSystem.Attribute(state, worker, attr)}（{state.SparName(worker)}）・成功 {Mathf.RoundToInt(chance * 100)}%／失手 {100 - Mathf.RoundToInt(chance * 100)}%";
+        internal static string AttrTag(GameState state, string worker, string attr, float chance, IEnumerable<string> party)
+        {
+            var (actor, value) = SecretRealms.CheckActor(state, attr, worker, party);
+            int success = Mathf.RoundToInt(chance * 100);
+            return $"{SecretRealms.AttrName(attr)} {value}（{state.SparName(actor)}）・成功 {success}%／失手 {100 - success}%";
+        }
 
         // ---- 山道巡訪 (C15) --------------------------------------------------------------------------
 
@@ -180,7 +184,7 @@ namespace Wuxia
             {
                 string tags = choice.type switch
                 {
-                    "check" => AttrTag(state, ExpeditionLeader, choice.attr, state.RoadChance(choice, ExpeditionLeader)),
+                    "check" => AttrTag(state, ExpeditionLeader, choice.attr, state.RoadChance(choice, ExpeditionLeader, expeditionParty), expeditionParty),
                     "battle" => $"回合實戰：{choice.battle?.lead}",
                     _ => null
                 };
@@ -229,7 +233,7 @@ namespace Wuxia
             switch (choice.type)
             {
                 case "check":
-                    Finish(UnityEngine.Random.value < state.RoadChance(choice, ExpeditionLeader));
+                    Finish(UnityEngine.Random.value < state.RoadChance(choice, ExpeditionLeader, expeditionParty));
                     break;
                 case "battle" when choice.battle != null:
                     SceneBattle(RealmContent.Battle(choice.battle, BattleGround.Road), Finish);
@@ -285,7 +289,7 @@ namespace Wuxia
             var cards = stage.choices.Select(choice => new SceneChoice
             {
                 label = Fill(choice.label), desc = Fill(choice.text), icon = UiKit.AttrIcon(AttributeSystem.Index(choice.attr)),
-                tags = AttrTag(state, ExpeditionLeader, choice.attr, SecretRealms.Chance(state, choice, run.stage, ExpeditionLeader, run.realm.tier)),
+                tags = AttrTag(state, ExpeditionLeader, choice.attr, SecretRealms.Chance(state, choice, run.stage, ExpeditionLeader, run.realm.tier, expeditionParty), expeditionParty),
                 impact = $"成功　闖關成績 +1／失手　{state.ExpeditionInjuryPreview(1, ExpeditionLeader, expeditionParty)}",
                 run = () => ResolveRealm(choice)
             }).ToList();
@@ -431,7 +435,7 @@ namespace Wuxia
             var cards = stage.choices.Select(choice => new SceneChoice
             {
                 label = Fill(choice.label), desc = Fill(choice.text), icon = UiKit.AttrIcon(AttributeSystem.Index(choice.attr)),
-                tags = AttrTag(state, ExpeditionLeader, choice.attr, state.TreasureChance(choice, run.stage, ExpeditionLeader)),
+                tags = AttrTag(state, ExpeditionLeader, choice.attr, state.TreasureChance(choice, run.stage, ExpeditionLeader, expeditionParty), expeditionParty),
                 impact = $"成功　闖關成績 +1／失手　{state.ExpeditionInjuryPreview(1, ExpeditionLeader, expeditionParty)}，仍可前進",
                 run = () =>
                 {

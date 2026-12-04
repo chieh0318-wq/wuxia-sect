@@ -658,11 +658,29 @@ namespace Wuxia
             return index < 0 ? key : AttributeSystem.Names[index];
         }
 
-        /// <summary>Check odds: higher attribute and a stronger best martial line help; deeper floors are harder.</summary>
-        internal static float Chance(GameState state, RealmChoice choice, int stage, string worker = GameState.HeroId, int tier = 1)
+        internal static (string Id, int Value) CheckActor(GameState state, string attr, string worker, IEnumerable<string> party)
         {
-            int value = AssignmentSystem.Attribute(state, worker, choice.attr);
-            var lines = worker == GameState.HeroId ? state.Protagonist.lines : state.Disciples.Find(member => member.id == worker)?.lines;
+            var members = state.RealmPartyMembers(party, worker);
+            string actor = members.Contains(worker) ? worker : members[0];
+            int highest = AssignmentSystem.Attribute(state, actor, attr);
+            foreach (string member in members)
+            {
+                int value = AssignmentSystem.Attribute(state, member, attr);
+                if (value > highest)
+                {
+                    actor = member;
+                    highest = value;
+                }
+            }
+            return (actor, highest);
+        }
+
+        /// <summary>Check odds: higher attribute and a stronger best martial line help; deeper floors are harder.</summary>
+        internal static float Chance(GameState state, RealmChoice choice, int stage, string worker = GameState.HeroId, int tier = 1,
+            IEnumerable<string> party = null)
+        {
+            var (actor, value) = CheckActor(state, choice.attr, worker, party);
+            var lines = actor == GameState.HeroId ? state.Protagonist.lines : state.Disciples.Find(member => member.id == actor)?.lines;
             int martial = RankSystem.Index(RankSystem.Martial(lines ?? Array.Empty<SkillLine>()));
             return Mathf.Clamp(.48f + AttributeSystem.CheckBonus(value) + martial * .02f - stage * .06f +
                 state.Story.insightChance + (1 - tier) * .06f, .1f, .95f);
@@ -672,7 +690,7 @@ namespace Wuxia
         internal static bool Resolve(GameState state, RealmRun run, RealmChoice choice, string worker = GameState.HeroId,
             IEnumerable<string> party = null, float? checkRoll = null, float? injuryRoll = null)
         {
-            bool success = (checkRoll ?? UnityEngine.Random.value) < Chance(state, choice, run.stage, worker, run.realm.tier);
+            bool success = (checkRoll ?? UnityEngine.Random.value) < Chance(state, choice, run.stage, worker, run.realm.tier, party);
             if (success) run.score++;
             run.log.Add($"{StageTitles[run.stage]}　{choice.label}（{AttrName(choice.attr)}）{(success ? "成功" : "失手")}：" +
                 state.ExpeditionText(success ? choice.success : choice.failure, worker) +

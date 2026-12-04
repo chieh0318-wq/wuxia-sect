@@ -31,6 +31,7 @@ namespace Wuxia
                 Debug.Log("REALMRISK PASS");
                 PartyPicker(data);
                 Debug.Log("PARTYPICK PASS");
+                Debug.Log("CHECKMAX PASS");
             }
             finally
             {
@@ -48,15 +49,41 @@ namespace Wuxia
             state.Disciples.Clear();
             state.Disciples.AddRange(new[] { leader, companion });
             var choice = new RealmChoice { attr = "wit" };
-            float solo = SecretRealms.Chance(state, choice, 0, leader.id);
             var party = new[] { leader.id, companion.id };
-            float paired = SecretRealms.Chance(state, choice, 0, party[0]);
+            int wit = AttributeSystem.Index("wit");
+            float PartyChance() => SecretRealms.Chance(state, choice, 0, leader.id, party: party);
+            string PartyTag(float chance) => GameBootstrap.AttrTag(state, leader.id, choice.attr, chance, party);
+            float solo = SecretRealms.Chance(state, choice, 0, leader.id);
+            float paired = PartyChance();
             Check(solo == paired && paired > SecretRealms.Chance(state, choice, 0, companion.id) &&
-                GameBootstrap.AttrTag(state, party[0], choice.attr, paired).Contains("悟性 20（薛懷遠）"),
-                "floor odds and tag use the expedition leader");
-            companion.attributeBonuses[AttributeSystem.Index("wit")] = 15;
-            Check(paired == SecretRealms.Chance(state, choice, 0, party[0]), "higher companion wit does not raise odds");
-            companion.attributeBonuses[AttributeSystem.Index("wit")] = 0;
+                PartyTag(paired).Contains("悟性 20（薛懷遠）"), "lower companion wit preserves leader odds and tag");
+            Check(solo == SecretRealms.Chance(state, choice, 0, leader.id, party: Array.Empty<string>()),
+                "empty party uses the solo leader");
+
+            companion.attributeBonuses[wit] = 15;
+            float higher = PartyChance();
+            Check(higher > paired && higher == SecretRealms.Chance(state, choice, 0, companion.id) &&
+                PartyTag(higher).Contains("悟性 25（羅小滿）"), "higher companion wit raises odds and changes the tag");
+            var road = new RoadChoice { attr = choice.attr };
+            Check(state.RoadChance(road, leader.id, party) == higher, "road odds use the party's best attribute");
+            var treasure = new TreasureRun { stage = 0 };
+            Check(state.ResolveTreasureStage(treasure, choice, leader.id, party, checkRoll: (paired + higher) / 2f),
+                "treasure resolution uses the party's best attribute");
+
+            companion.lines = new[] { new SkillLine { id = "sword", rank = "A" } };
+            float baseTreasure = state.TreasureChance(choice, 1, leader.id, party);
+            Check(baseTreasure > higher - .06f && baseTreasure == state.TreasureChance(choice, 1, companion.id),
+                "the attribute winner supplies their own martial bonus");
+            leader.lines = new[] { new SkillLine { id = "sword", rank = "SS" } };
+            Check(baseTreasure == state.TreasureChance(choice, 1, leader.id, party),
+                "a higher martial rank does not replace the attribute winner's rank");
+
+            companion.attributeBonuses[wit] = 10;
+            leader.lines = Array.Empty<SkillLine>();
+            Check(PartyChance() == solo && PartyTag(solo).Contains("悟性 20（薛懷遠）"),
+                "a tied companion with higher martial rank yields to the leader");
+            companion.attributeBonuses[wit] = 0;
+            companion.lines = Array.Empty<SkillLine>();
 
             var ui = new SectUI(() => { });
             var root = GameObject.Find("Sect UI");
@@ -71,11 +98,13 @@ namespace Wuxia
                     Labels().Contains("武12 身18 骨12 氣13\n悟10 魅15 運20"), "both candidate rows show all seven effective stats");
                 Toggle(leader.name);
                 Toggle(companion.name);
-                Check(Labels().Contains("目前隊伍　隊伍平均幸運 15.0（發現秘境與結算）\n檢定用領隊（薛懷遠）　武16 身14 骨14 氣15 悟20 魅12 運10"),
-                    "picked party shows leader stats and average luck");
+                Check(Labels().Contains("目前隊伍　隊伍平均幸運 15.0（發現秘境與結算）\n" +
+                    "檢定取最高　武16（薛懷遠） 身18（羅小滿） 骨14（薛懷遠） 氣15（薛懷遠）\n" +
+                    "悟20（薛懷遠） 魅15（羅小滿） 運20（羅小滿）"), "picked party shows maxima, actors and average luck");
                 Toggle(leader.name);
-                Check(Labels().Any(text => text.Contains("隊伍平均幸運 20.0") && text.Contains("檢定用領隊（羅小滿）")),
-                    "removing the leader updates both values");
+                Check(Labels().Contains("目前隊伍　隊伍平均幸運 20.0（發現秘境與結算）\n" +
+                    "檢定取最高　武12（羅小滿） 身18（羅小滿） 骨12（羅小滿） 氣13（羅小滿）\n" +
+                    "悟10（羅小滿） 魅15（羅小滿） 運20（羅小滿）"), "removing the leader updates luck and every maximum");
             }
             finally
             {

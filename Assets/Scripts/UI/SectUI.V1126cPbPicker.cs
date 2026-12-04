@@ -46,10 +46,17 @@ namespace Wuxia
                 : string.Join(" ", stats);
         }
 
-        internal static string OutingPartySummary(GameState state, IReadOnlyList<string> party, string leader) =>
-            (party.Count == 0 ? "目前隊伍　尚未選人（預覽）" :
-                FormattableString.Invariant($"目前隊伍　隊伍平均幸運 {state.RealmPartyLuck(party, leader):0.0}（發現秘境與結算）")) +
-            $"\n檢定用領隊（{state.SparName(leader)}）　{OutingCheckStats(state, leader, splitLines: false)}";
+        internal static string OutingPartySummary(GameState state, IReadOnlyList<string> party, string leader)
+        {
+            string heading = party.Count == 0 ? "目前隊伍　尚未選人（預覽）" :
+                FormattableString.Invariant($"目前隊伍　隊伍平均幸運 {state.RealmPartyLuck(party, leader):0.0}（發現秘境與結算）");
+            var stats = AttributeSystem.Keys.Select((key, index) =>
+            {
+                var (actor, value) = SecretRealms.CheckActor(state, key, leader, party);
+                return $"{AttributeSystem.Glyphs[index]}{value}（{state.SparName(actor)}）";
+            }).ToArray();
+            return $"{heading}\n檢定取最高　{string.Join(" ", stats.Take(4))}\n{string.Join(" ", stats.Skip(4))}";
+        }
 
         private float PickerWidth()
         {

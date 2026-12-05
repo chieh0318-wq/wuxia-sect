@@ -128,12 +128,12 @@ namespace Wuxia
             };
         }
 
-        internal (int Ap, Cost Resources) BuildingUpgradeCost(string id, float quality)
+        internal (int Ap, Cost Resources) BuildingUpgradeCost(string id, float quality, string worker = null)
         {
             var (ap, silver, materials) = BuildingUpgradePrice(id);
             return (ap, new Cost
             {
-                silver = UnityEngine.Mathf.CeilToInt(BuildSilver(silver) / System.Math.Max(1f, quality)),
+                silver = SupervisedBuildSilver(UnroundedBuildSilver(silver), quality, worker),
                 materials = materials
             });
         }
@@ -167,7 +167,7 @@ namespace Wuxia
             int level = BuildingLevel(id);
             if (!IsUpgradeableBuilding(id) || level is <= 0 or >= 3) return false;
             float quality = AssignmentSystem.Predict(this, "build", worker).Quality;
-            var (ap, cost) = BuildingUpgradeCost(id, quality);
+            var (ap, cost) = BuildingUpgradeCost(id, quality, worker);
             if (AssignmentSystem.Block(this, worker, "build", ap) != null ||
                 !CanPay(cost) || !TrySpendAp(ap, "upgrade_" + id)) return false;
             Pay(cost);

@@ -47,10 +47,10 @@ namespace Wuxia
                     var combat = RankSystem.IsCombat(line);
                     VerifyPath(data, line, a, s, ss, GameState.HeroId);
                     VerifyPath(data, line, a, s, ss, "t50b_disciple");
-                    if (!combat) VerifyPendingEffect(ss);
+                    if (!combat) VerifyProductionManual(ss);
                 }
                 foreach (var id in new[] { "s_huimai", "s_dazong", "s_yinquan", "s_gongliang" })
-                    VerifyPendingEffect(id);
+                    VerifyProductionManual(id);
                 OldSave(data);
                 Debug.Log("T50B PASS");
             }
@@ -149,16 +149,16 @@ namespace Wuxia
             state.GrantFactionUltimates();
         }
 
-        private static void VerifyPendingEffect(string id)
+        private static void VerifyProductionManual(string id)
         {
             var art = MartialArts.Find(id);
             Check(!art.Combat && string.IsNullOrEmpty(art.move) && SkillMastery.Find(id) == null &&
-                art.desc.Contains("待裕傑定") &&
+                !string.IsNullOrEmpty(art.desc) && !art.desc.Contains("待裕傑定") &&
                 MartialArts.All.Count(other => other.id == id || other.name == art.name) == 1 &&
                 GameState.TechTree.All(node => node.name != art.name) &&
                 RealmContent.Data.treasures.Any(site =>
                     site.rewards.Any(effect => effect.key == "art" && effect.@ref == id && effect.retroactiveManual) &&
-                    art.how.Contains(site.name)), $"{id}: fixed reward, unique name, effect 待裕傑定");
+                    art.how.Contains(site.name)), $"{id}: fixed reward, unique name, documented production effect");
         }
 
         private static void OldSave(GameData data)

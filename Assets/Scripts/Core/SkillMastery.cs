@@ -181,7 +181,7 @@ namespace Wuxia
             {
                 if (string.IsNullOrEmpty(id) || !seen.Add(id)) continue;
                 var opt = Find(id);
-                if (opt == null || opt.category != category) continue;
+                if (opt == null || opt.cost <= 0 || opt.category != category) continue;
                 int w = TierWeight(opt.cost);
                 int lv = LevelOf(skillLevels, id);
                 pct += (w == 3 ? 0.025f : w == 2 ? 0.015f : 0.010f) * lv;

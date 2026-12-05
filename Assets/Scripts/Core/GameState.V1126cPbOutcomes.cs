@@ -23,8 +23,10 @@ namespace Wuxia
             int forging = AssignmentSystem.Skill(this, worker, "forging");
             float quality = AssignmentSystem.Predict(this, hall ? "forge" : "forge_gear", worker).Quality;
             float boost = !hall && HasTech("craft2") ? Mathf.Max(1, TechValue("craft2", n => n.value2)) : 1;
+            const float legendaryPerHallLevel = .04f;
             int levels = hall ? Mathf.Max(0, HallLevel("forge_hall") - 1) : 0;
-            float tier3 = hall ? .04f + .02f * forging + .04f * levels : .03f + .015f * forging;
+            int legendarySteps = levels + (hall && HasProductionManual(worker, "ss_lianjin") ? 1 : 0);
+            float tier3 = hall ? .04f + .02f * forging + legendaryPerHallLevel * legendarySteps : .03f + .015f * forging;
             float tier2 = hall ? .25f + .04f * forging + .08f * levels : .12f + .03f * forging;
             float legendary = Mathf.Clamp01(tier3 * boost * quality);
             float fine = Mathf.Min(1 - legendary, tier2 * boost * quality);

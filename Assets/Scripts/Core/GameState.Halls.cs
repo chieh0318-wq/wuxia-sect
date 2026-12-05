@@ -97,26 +97,36 @@ namespace Wuxia
         };
 
         /// <summary>Why the hall cannot be founded / upgraded now, or null.</summary>
-        internal string HallBuildBlock(HallData hall)
+        internal string HallBuildBlock(HallData hall, string worker = null)
         {
             int level = HallLevel(hall.id);
             if (level >= hall.maxLevel) return "已達最高等級";
             if (level <= 0 && !HallUnlocked(hall)) return "條件未達";
             if (level > 0 && Reputation < hall.levelReputation * level) return $"擴建須聲望 {hall.levelReputation * level}";
-            var cost = HallCost(hall);
+            var cost = worker == null ? HallCost(hall) : SupervisedHallCost(hall, worker);
             if (!CanPay(cost)) return "銀兩或糧食不足";
             if (ActionPoints < hall.ap) return $"行動力不足（需 {hall.ap}）";
             return null;
         }
 
+        private Cost SupervisedHallCost(HallData hall, string worker)
+        {
+            int level = HallLevel(hall.id);
+            float quote = level == 0 ? hall.cost.silver : UnroundedBuildSilver(hall.levelCost.silver * level);
+            float quality = AssignmentSystem.Predict(this, "build", worker).Quality;
+            return new Cost
+            {
+                silver = SupervisedBuildSilver(quote, quality, worker),
+                food = level == 0 ? hall.cost.food : hall.levelCost.food
+            };
+        }
+
         internal string BuildHall(HallData hall, string worker = HeroId)
         {
             if (AssignmentSystem.Block(this, worker, "build", hall.ap) is string unavailable) return unavailable;
-            string block = HallBuildBlock(hall);
+            string block = HallBuildBlock(hall, worker);
             if (block != null) return block;
-            var cost = HallCost(hall);
-            float quality = AssignmentSystem.Predict(this, "build", worker).Quality;
-            cost = new Cost { silver = Mathf.CeilToInt(cost.silver / Mathf.Max(1, quality)), food = cost.food };
+            var cost = SupervisedHallCost(hall, worker);
             if (!TrySpendAp(hall.ap, "hall:" + hall.id)) return "行動力不足";
             Pay(cost);
             AssignmentSystem.Commit(this, new[] { worker }, "build", hall.ap);
@@ -177,13 +187,19 @@ namespace Wuxia
                     int portions = Mathf.Clamp(Mathf.RoundToInt(2 * quality), 1, 4);
                     LegacySystem.AddInventory(Story, "item_jinchuang", portions);
                     bool pill = level >= 2 || AssignmentSystem.Skill(this, worker, "alchemy") >= RankSystem.Index("B");
-                    if (pill) LegacySystem.AddInventory(Story, "item_jiuzhuan", 1);
-                    return $"丹爐開了七日七夜，煉成金創靈藥 ×{portions}" + (pill ? "、九轉回元丹 ×1" : "") + "。";
+                    int rare = pill ? (HasProductionManual(worker, "ss_jindan") ? 2 : 1) : 0;
+                    if (rare > 0) LegacySystem.AddInventory(Story, "item_jiuzhuan", rare);
+                    return $"丹爐開了七日七夜，煉成金創靈藥 ×{portions}" + (rare > 0 ? $"、九轉回元丹 ×{rare}" : "") + "。";
                 }
                 case "treat":
-                    for (int i = 0; i < 2; i++) RecoverInjuries(worker);
+                {
+                    bool twice = HasProductionManual(worker, "ss_qihuang");
+                    bool once = twice || HasProductionManual(worker, "s_huimai");
+                    RecoverInjuries(worker, twice ? FeastExtraHealing : 0);
+                    RecoverInjuries(worker, once ? FeastExtraHealing : 0);
                     Protagonist.injury = Mathf.Max(0, Protagonist.injury - 1);
                     return "藥堂延醫煎藥，主角與全門弟子傷勢減輕。";
+                }
                 case "host":
                 {
                     Story.rumorBonus = Mathf.Min(.75f, Story.rumorBonus + .25f);
@@ -197,7 +213,7 @@ namespace Wuxia
                     return $"{guest.Label}的朋友在客堂作客數日，賓主盡歡。聲望 +{repGain}、{guest.Label}關係 +4、下次奇遇機率 +25%。";
                 }
                 case "lecture":
-                    float lecture = 1.2f * quality * TurnScale; // v1129 X: hall commands run every 旬
+                    float lecture = 1.2f * quality * TurnScale * (HasProductionManual(worker, "ss_chuanxin") ? 1.15f : 1f); // v1129 X: hall commands run every 旬
                     foreach (var member in Disciples)
                     {
                         TrainLine(RankSystem.BestCombat(member.lines), lecture);

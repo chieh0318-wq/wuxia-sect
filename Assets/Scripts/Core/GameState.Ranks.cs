@@ -17,13 +17,23 @@ namespace Wuxia
             return best > 0 ? best : RankSystem.Multiplier("E");
 
             float WorkerProduction(string worker, SkillLine[] lines) =>
-                RankSystem.Multiplier(lines?.FirstOrDefault(line => line.id == id)?.rank) *
+                RankSystem.Multiplier(lines?.FirstOrDefault(line => line?.id == id)?.rank) *
                 (1 + TalentValue(worker, id, 20) / 100f) *
-                (worker == HeroId ? 1f + SkillMastery.ProductionBonus(id, Protagonist.skills, Protagonist.skillLevels) : 1f);
+                (1f + WorkerProductionBonus(worker, id));
         }
 
-        internal int BuildSilver(int amount) => Mathf.Max(0, Mathf.RoundToInt(
-            amount * (1 + Story.buildCostPct / 100f) / ProductionMultiplier("construction")));
+        private float UnroundedBuildSilver(int amount) =>
+            amount * (1 + Story.buildCostPct / 100f) / ProductionMultiplier("construction");
+
+        internal int BuildSilver(int amount, string worker = null) =>
+            Mathf.Max(0, Mathf.RoundToInt(UnroundedBuildSilver(amount) * ConstructionManualFactor(worker)));
+
+        private int SupervisedBuildSilver(float unrounded, float quality, string worker)
+        {
+            float factor = ConstructionManualFactor(worker);
+            float quote = factor == 1f ? Mathf.Max(0, Mathf.RoundToInt(unrounded)) : unrounded * factor;
+            return Mathf.Max(0, Mathf.CeilToInt(quote / Mathf.Max(1f, quality)));
+        }
 
         internal int WeaponRankDelta(string weapon)
         {
@@ -101,7 +111,7 @@ namespace Wuxia
             record.experience += experience;
         }
 
-        private string AdvanceSkillLevel(SkillProgress prog, CreationOption opt, float experience)
+        private string AdvanceSkillLevel(SkillProgress prog, CreationOption opt, float experience, string worker = HeroId)
         {
             if (prog == null || opt == null || prog.level >= SkillMastery.MaxLevel || experience <= 0f) return "";
             int before = prog.level;
@@ -120,7 +130,7 @@ namespace Wuxia
                 if (!prog.mastered)
                 {
                     prog.mastered = true;
-                    ApplyEffects(opt.effects);
+                    ApplySkillMasteryEffects(worker, opt);
                     string reward = string.Join("・", (opt.effects ?? Array.Empty<GameEffect>()).Select(e => EffectText.Describe(e)).Where(s => s.Length > 0));
                     return $"【{opt.name}】修至十重圓滿！" + (reward.Length > 0 ? $"獲得滿級獎勵：{reward}" : "");
                 }
@@ -310,12 +320,12 @@ namespace Wuxia
             }
             return "";
         }
-        internal void RecoverInjuries(string worker = null)
+        internal void RecoverInjuries(string worker = null, int extra = 0)
         {
             var (hero, amount) = RecoveryAmount(worker);
-            Protagonist.injury = Mathf.Max(0, Protagonist.injury - hero);
+            Protagonist.injury = Mathf.Max(0, Protagonist.injury - hero - extra);
             foreach (var member in Disciples)
-                member.injury = Mathf.Max(0, member.injury - amount);
+                member.injury = Mathf.Max(0, member.injury - amount - extra);
         }
     }
 }

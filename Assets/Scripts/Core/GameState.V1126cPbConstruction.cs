@@ -217,7 +217,7 @@ namespace Wuxia
         }
 
         internal (float Silver, float Food, float Reputation, float Materials, float Upkeep, int Service) BuildingMonthAt(
-            int slot, BuildingData building)
+            int slot, BuildingData building, float? commerceRate = null)
         {
             var record = ConstructionRecord(slot, building);
             if (record != null && record.monthsLeft > 0)
@@ -228,9 +228,9 @@ namespace Wuxia
             string specialist = SpecialistForSkill(skillId);
             if (!string.IsNullOrEmpty(specialist) && !IsDispatched(specialist) && !string.IsNullOrEmpty(skillId))
             {
-                output = Mathf.Clamp(AssignmentSystem.Predict(this, skillId, specialist).Quality * 1.15f, 0.9f, 1.85f);
-                if (specialist == HeroId)
-                    output *= 1f + SkillMastery.ProductionBonus(skillId, Protagonist.skills, Protagonist.skillLevels);
+                float extra = skillId == "farming" ? FarmingManualQuality(specialist) : 0f;
+                output = Mathf.Clamp(AssignmentSystem.Predict(this, skillId, specialist, extra).Quality * 1.15f, 0.9f, 1.85f);
+                output *= 1f + WorkerProductionBonus(specialist, skillId);
             }
             float levelMult = 1f + Mathf.Max(0, BuildingLevel(building.id) - 1) * 0.25f;
             output *= levelMult;
@@ -239,28 +239,35 @@ namespace Wuxia
             int service = age > 0 && age % ServiceInterval == 0 ? Mathf.RoundToInt(upkeep) : 0;
             float extraRep = building.id == "library" ? Mathf.Max(0, BuildingLevel("library") - 1) * 3f
                 : (building.id == "hall" && BuildingLevel("hall") >= 2 ? 1f : 0f);
-            return (building.income.silver * output, building.income.food * output,
+            float tradeRate = skillId == "commerce" ? commerceRate ?? CommerceManualRate() : 0f;
+            float silver = building.income.silver * (tradeRate > 0f ? levelMult * (1f + tradeRate) : output);
+            return (silver, building.income.food * output,
                 building.income.reputation * output + extraRep,
                 building.income.materials * output, upkeep, service);
         }
 
         internal (int Silver, int Food, int Reputation, int Materials, int Upkeep, int Service) BuildingMonth()
         {
-            float silver = 0, food = 0, reputation = 0, materials = 0, upkeep = 0;
+            float silver = 0, manualSilver = 0, food = 0, reputation = 0, materials = 0, upkeep = 0;
+            float commerceRate = CommerceManualRate();
             int service = 0;
             for (int slot = 0; slot < Buildings.Length; slot++)
             {
                 var building = Buildings[slot];
                 if (building == null) continue;
-                var flow = BuildingMonthAt(slot, building);
-                silver += flow.Silver;
+                var flow = BuildingMonthAt(slot, building, commerceRate);
+                if (commerceRate > 0f && BuildingSkillId(building) == "commerce")
+                    manualSilver += flow.Silver;
+                else
+                    silver += flow.Silver;
                 food += flow.Food;
                 reputation += flow.Reputation;
                 materials += flow.Materials;
                 upkeep += flow.Upkeep;
                 service += flow.Service;
             }
-            return (Mathf.RoundToInt(silver * ProductionMultiplier("commerce")),
+            // Manual silver replaces both production multipliers on the qualifying building subtotal.
+            return (Mathf.RoundToInt(manualSilver + silver * ProductionMultiplier("commerce")),
                 Mathf.RoundToInt(food * ProductionMultiplier("farming")), Mathf.RoundToInt(reputation),
                 Mathf.RoundToInt(materials), Mathf.RoundToInt(upkeep), service);
         }

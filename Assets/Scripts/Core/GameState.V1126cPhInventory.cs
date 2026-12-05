@@ -67,6 +67,7 @@ namespace Wuxia
             if (gated ? !GrantManual(memberId, art, out refusal) : !RecordRewardArt(art, memberId)) return refusal;
 
             LegacySystem.AddInventory(Story, key, -1);
+            SyncProductionMastery(memberId);
             var line = Array.Find(MemberLines(memberId), entry => entry?.id == art.category);
             string learned = $"習得《{art.name}》";
             if (line == null) return learned;

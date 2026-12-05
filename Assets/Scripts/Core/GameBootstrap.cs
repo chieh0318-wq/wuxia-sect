@@ -591,7 +591,7 @@ namespace Wuxia
             {
                 var (ap, silver, materials) = state.BuildingUpgradePrice(building.id);
                 Cost CostFor(string id) =>
-                    state.BuildingUpgradeCost(building.id, AssignmentSystem.Predict(state, "build", id).Quality).Resources;
+                    state.BuildingUpgradeCost(building.id, AssignmentSystem.Predict(state, "build", id).Quality, id).Resources;
                 bool mayUpgrade = state.ActionPoints >= ap && state.Materials >= materials &&
                     SectUI.AssignmentMembers(state, false).Any(id => AssignmentSystem.Block(state, id, "build", ap) == null &&
                         state.CanPay(CostFor(id)));
@@ -742,9 +742,9 @@ namespace Wuxia
             ui.Message(buildChoice == null ? "目前銀兩或材料不足，尚無可直接興建的屋舍。" : $"已選【{buildChoice.name}】，點擊金框空地動工");
         }
 
-        private Cost BuildTotal(BuildingData building) => new Cost
+        private Cost BuildTotal(BuildingData building, string worker = null) => new Cost
         {
-            silver = state.BuildSilver(building.cost.silver + buildAction.cost.silver),
+            silver = state.BuildSilver(building.cost.silver + buildAction.cost.silver, worker),
             food = building.cost.food + buildAction.cost.food,
             materials = building.cost.materials + buildAction.cost.materials
         };
@@ -817,7 +817,7 @@ namespace Wuxia
                 AssignmentSystem.Block(state, worker, "build_plot", buildAction.apCost) != null) return;
             var before = ActionSnapshot();
             string grant = TutorialBuildAid();
-            var total = BuildTotal(buildChoice);
+            var total = BuildTotal(buildChoice, worker);
             int buildMonths = state.CalcBuildMonths(buildChoice, worker);
             if (!state.CanPay(total) || !SpendActionAp(buildAction)) return;
             state.Pay(total);

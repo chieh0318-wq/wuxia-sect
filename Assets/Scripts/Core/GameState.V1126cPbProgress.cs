@@ -50,6 +50,7 @@ namespace Wuxia
         internal void PracticeWork(string id, string skill)
         {
             if (skill == null || RankSystem.IsCombat(skill)) return;
+            SyncProductionMastery(id);
             var line = MemberLines(id).FirstOrDefault(entry => entry?.id == skill);
             if (line == null) return;
             var record = WorkPractice(id, skill);
@@ -65,7 +66,8 @@ namespace Wuxia
             RankSystem.Shift(line, Mathf.Max(0, target - RankSystem.Index(line.cap)), true);
             // v1129 T: the protagonist's 修習速度 talents on a life skill (家傳醫術、好為人師、陶朱遺風、藥王門徒…) speed its 熟練;
             // they used to touch combat lines only. Fractions round stochastically so +20% of 4 averages 4.8.
-            float gain = balance.xpPerTask * (id == HeroId ? StudyMultiplier(skill) : 1f);
+            float gain = balance.xpPerTask * (id == HeroId ? StudyMultiplier(skill) : DiscipleProductionStudy(id, skill));
+            AdvanceProductionMastery(id, skill, gain);
             int whole = Mathf.FloorToInt(gain);
             if (UnityEngine.Random.value < gain - whole) whole++;
             record.xp = Mathf.Min(record.xp + whole,

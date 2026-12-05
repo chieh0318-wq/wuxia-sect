@@ -143,8 +143,10 @@ namespace Wuxia
         internal static float StudyFactor(int wit) => Mathf.Max(.5f, 1 + StudyPerPoint * (wit - Base));
 
         /// <summary>Quality of dispatched work: skill rank plus the deciding attribute (口才 is centred on 15).</summary>
-        internal static float WorkQuality(int rank, int value, int basis) =>
-            Mathf.Clamp(.85f + .09f * rank + (value - basis) * CraftPerPoint, .6f, 1.8f);
+        internal const float WorkQualityRankStep = .09f;
+
+        internal static float WorkQuality(int rank, int value, int basis, float extra = 0f) =>
+            Mathf.Clamp(.85f + WorkQualityRankStep * rank + (value - basis) * CraftPerPoint + extra, .6f, 1.8f);
 
         /// <summary>Realm / defence / interception checks: +3 points per attribute point.</summary>
         internal static float CheckBonus(int value) => (value - Base) * CheckPerPoint;

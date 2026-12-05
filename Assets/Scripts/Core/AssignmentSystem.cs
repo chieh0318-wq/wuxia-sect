@@ -298,13 +298,13 @@ namespace Wuxia
                 baseQ, skillBonus, attrBonus, unclamped, clamped, talentKey, talentPct, withTalent - clamped, total);
         }
 
-        internal static (float Success, float Quality, string Detail) Predict(GameState state, string actionId, string id)
+        internal static (float Success, float Quality, string Detail) Predict(GameState state, string actionId, string id, float extraQuality = 0f)
         {
             var (skill, attribute) = Relevance(actionId);
             int rank = skill == null ? RankSystem.Index("D") : Skill(state, id, skill);
             int value = attribute == "cha" ? Eloquence(state, id) : Attribute(state, id, attribute);
             int basis = attribute == "cha" ? 15 : 10;
-            float quality = AttributeSystem.WorkQuality(rank, value, basis);
+            float quality = AttributeSystem.WorkQuality(rank, value, basis, extraQuality);
             string talentKey = TalentKeyFor(actionId, skill);
             quality *= 1 + (talentKey == null ? 0 : state.TalentValue(id, talentKey, 20)) / 100f;
             quality *= state.LoyaltyFactor(id);

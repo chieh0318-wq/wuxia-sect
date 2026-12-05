@@ -285,6 +285,8 @@ namespace Wuxia
                 state.MigrateT42Arts(); // v1129 T42: old saves that already earned faction 鎮派絕學
                 state.MigrateT50bTreasureManuals();
                 state.MigrateHeroTalentEffects();
+                state.SyncProductionMastery(HeroId);
+                foreach (var disciple in state.Disciples) state.SyncProductionMastery(disciple.id);
                 _ = state.HeroTalentCap;
                 state.ActionPoints = Mathf.Clamp(snapshot.actionPoints, 0, state.ApMax);
                 if (state.sandboxFightersAdded) state.Save(path);

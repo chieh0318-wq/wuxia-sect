@@ -440,6 +440,7 @@ namespace Wuxia
             // v1129 S2C: every other member sends up to 3 named non-掌門 fighters to the gate (各派三員助陣).
             army.foeHelpers = senders.Select(r => r.id).Where(id => id != commander)
                 .SelectMany(id => ComposeHelpers(FindFaction(id), AidMode.League, false)).ToArray();
+            MarkRaidWarned(army); // v1129 T44
             if (Story.sectRaid == null) Story.sectRaid = army;
             else FactionWorld.invasions = FactionWorld.invasions.Append(army).ToArray();
             FactionWorld.raids++;

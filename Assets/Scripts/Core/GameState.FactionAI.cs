@@ -113,6 +113,7 @@ namespace Wuxia
                 var raid = world.invasions.OrderBy(r => r.due).First();
                 world.invasions = world.invasions.Where(r => r != raid).ToArray();
                 raid.due = Math.Max(raid.due, MonthStamp + 1);
+                MarkRaidWarned(raid); // v1129 T44: pre-T44 queued raids
                 Story.sectRaid = raid;
                 news.Add(raid.detected ? $"【已證實】{NameOf(raid.faction)}來軍接近{WarNode(raid.target)}。"
                     : "【傳聞】山下另有一支人馬逼近。");
@@ -368,6 +369,7 @@ namespace Wuxia
                     faction = realm.id, target = HoldsNode(offer.target) ? offer.target : StartNode, fighters = MarchingPeople(realm.id).Select(p => p.id).ToArray(), due = MonthStamp + 3 - difficulty,
                     detected = WarWorks("spy_lodge") + WarWorks("watchtower") > 0
                 };
+                MarkRaidWarned(invasion); // v1129 T44
                 if (Story.sectRaid == null) Story.sectRaid = invasion;
                 else FactionWorld.invasions = FactionWorld.invasions.Append(invasion).ToArray();
                 FactionWorld.raids++;
@@ -431,7 +433,7 @@ namespace Wuxia
         {
             var raid = new SectRaid { faction = attacker.id, target = target, detected = true,
                 fighters = MarchingPeople(attacker.id).Select(p => p.id).ToArray() };
-            var defenders = DefenseRoster(raid);
+            var defenders = DefenseRoster(raid, ignoreDistance: true); // v1129 T44: AI estimate unchanged (whole sect)
             return defenders.Length == 0 || TakeCampaign(new SectCampaign(this, defenders, FindFaction(attacker.id), raid));
         }
 

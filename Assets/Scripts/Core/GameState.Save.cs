@@ -222,6 +222,7 @@ namespace Wuxia
                 state.Story = snapshot.story ?? new StoryProgress();
                 // JsonUtility can materialize absent inline objects with empty faction ids.
                 if (string.IsNullOrEmpty(state.Story.sectRaid?.faction)) state.Story.sectRaid = null;
+                state.MarkRaidWarned(state.Story.sectRaid); // v1129 T44: pre-T44 detected raids are warned from the load date
                 if (state.Story.factionCampaign is { } campaign && string.IsNullOrEmpty(campaign.envoy?.faction))
                     campaign.envoy = null;
                 state.Story.fieldDispatches ??= Array.Empty<FieldDispatch>();

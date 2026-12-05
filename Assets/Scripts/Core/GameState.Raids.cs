@@ -19,6 +19,8 @@ namespace Wuxia
         public bool league;
         public WarHelper[] helpers, foeHelpers;
         public string[] asked;
+        /// <summary>v1129 T44: 旬 stamp (XunStamp) of the first warning — sets how far help can come from. 0 = never warned.</summary>
+        public int warnXun;
     }
 
     internal enum RaidOrder { Scout, Garrison, Prepare, Reinforce, Rumor, Intercept, Bribe }
@@ -41,13 +43,17 @@ namespace Wuxia
         /// <summary>
         /// v1129 S2C 守方全員上場: the assigned 守將 first, then every other able member at home (not dispatched, not the
         /// 代掌門, injury &lt; 3). The 門派戰役 fields four at a time; the rest wait in reserve.
+        /// v1129 T44 守城支援距離: only people already at the target, or who can reach it between the warning and the arrival
+        /// (<see cref="DefenseReachOf"/>), take the field. <paramref name="ignoreDistance"/>: the AI's would-win estimate
+        /// (<c>WouldAttackPlayer</c>) keeps judging the whole sect, unchanged.
         /// </summary>
-        internal string[] DefenseRoster(SectRaid raid)
+        internal string[] DefenseRoster(SectRaid raid, bool ignoreDistance = false)
         {
             bool Able(string id) => !IsDispatched(id) && (id == HeroId ? Protagonist.injury < 3
                 : Disciples.Any(m => m.id == id && m.injury < 3 && id != Story.delegateId));
             var everyone = new[] { HeroId }.Concat(Disciples.Where(m => m != null).Select(m => m.id));
-            return (raid?.guards ?? Array.Empty<string>()).Concat(everyone).Where(Able).Distinct().ToArray();
+            bool Reach(string id) => ignoreDistance || raid == null || string.IsNullOrEmpty(raid.target) || DefenseReachOf(raid, id).Ok;
+            return (raid?.guards ?? Array.Empty<string>()).Concat(everyone).Where(Able).Where(Reach).Distinct().ToArray();
         }
 
         internal float RaidChance(RaidOrder order, string id)
@@ -102,7 +108,7 @@ namespace Wuxia
             foreach (string id in party) AssignmentSystem.Credit(this, id, 1);
             switch (order)
             {
-                case RaidOrder.Scout: raid.detected = true; return "細作已查清來軍動向。";
+                case RaidOrder.Scout: raid.detected = true; MarkRaidWarned(raid); return "細作已查清來軍動向。";
                 case RaidOrder.Garrison: raid.guards = party; return "守將已領命，將在敵軍抵達時參戰。";
                 case RaidOrder.Prepare: raid.preparation = 5 + Fortification(raid); return "已據險佈防，迎敵時獲得防護。";
                 default:

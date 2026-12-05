@@ -231,6 +231,16 @@ namespace Wuxia
                 state.Story.buildingLevels ??= Array.Empty<StoryValue>();
                 state.Story.relations ??= Array.Empty<StoryValue>();
                 state.Story.flags ??= Array.Empty<StoryValue>();
+                // Road scenes live in UI callbacks, so only legacy story flags need a save migration.
+                var legacyStall = state.Story.flags.FirstOrDefault(flag => flag?.id == T48ManualSources.LegacyBookstallId);
+                if (legacyStall != null)
+                {
+                    string stallId = T48ManualSources.MigrateRoadId(legacyStall.id);
+                    if (state.Story.flags.Any(flag => flag?.id == stallId))
+                        state.Story.flags = state.Story.flags.Where(flag => flag != legacyStall).ToArray();
+                    else
+                        legacyStall.id = stallId;
+                }
                 state.Story.characterRelations ??= Array.Empty<StoryValue>();
                 state.Story.questProgress ??= Array.Empty<QuestProgress>();
                 state.Story.queuedQuests ??= Array.Empty<QueuedQuest>();

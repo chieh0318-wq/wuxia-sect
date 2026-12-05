@@ -12,7 +12,13 @@ namespace Wuxia
     internal static class T48ManualSources
     {
         internal const string Pending = "待裕傑確認";
-        internal const string BookstallId = "road_bookstall", TempleId = "road_old_temple";
+        internal const string LegacyBookstallId = "road_bookstall";
+        internal const string MartialStallId = "road_bookstall_martial", CraftsStallId = "road_bookstall_crafts";
+        internal const string TempleId = "road_old_temple";
+        internal const int BookstallWeight = 3; // 待裕傑確認：原書攤權重 6 由兩攤均分。
+
+        internal static bool IsBookstall(string id) => id is MartialStallId or CraftsStallId;
+        internal static string MigrateRoadId(string id) => id == LegacyBookstallId ? MartialStallId : id;
 
         /// <summary>One wired manual: the road event that offers it, its value (silver price or 0 for a check) and its source.</summary>
         internal sealed class Row
@@ -20,15 +26,16 @@ namespace Wuxia
             internal string art, channel, copiedFrom, status = Pending;
             /// <summary>v1129 T49: bookstall price of this row at a price tier (破廟 rows are a free check, 0).</summary>
             internal int Price(PriceTier pick = SelectedPriceTier) =>
-                channel == BookstallId ? BookstallPrice(MartialArts.Find(art)?.tier, pick) : 0;
+                IsBookstall(channel) ? BookstallPrice(MartialArts.Find(art)?.tier, pick) : 0;
             /// <summary>Silver at the selected tier (what the UI／event text shows); 0 for 破廟.</summary>
             internal int value => Price();
         }
 
-        /// <summary>Event weights (also in realms.json); both copied from 江畔琴叟 road_qin_elder weight 6.</summary>
+        /// <summary>Effective visit weights applied when the realm catalog loads.</summary>
         internal static readonly (string id, int weight, string copiedFrom, string status)[] Weights =
         {
-            (BookstallId, 6, "road_qin_elder 江畔琴叟 weight 6（現有唯一給 B 秘笈的巡訪）", Pending),
+            (MartialStallId, BookstallWeight, "原書攤權重 6／2", Pending),
+            (CraftsStallId, BookstallWeight, "原書攤權重 6／2", Pending),
             (TempleId, 6, "road_qin_elder 江畔琴叟 weight 6（現有唯一給 B 秘笈的巡訪）", Pending),
         };
 
@@ -59,7 +66,8 @@ namespace Wuxia
         internal const float TempleFailureProgress = .5f;
         internal const string TempleSource = "road_qin_elder「靜心聽曲」wit／「以內力相和」qi，失手 progress 0.5";
 
-        private static Row Shop(string art) => new() { art = art, channel = BookstallId, copiedFrom = T49PriceSource };
+        private static Row Martial(string art) => new() { art = art, channel = MartialStallId, copiedFrom = T49PriceSource };
+        private static Row Crafts(string art) => new() { art = art, channel = CraftsStallId, copiedFrom = T49PriceSource };
         private static Row Temple(string art) => new() { art = art, channel = TempleId, copiedFrom = TempleSource };
 
         /// <summary>v1129 T49: the 15 new C-tier 入門冊 (one per line); combat C on 破廟舊經, production C on the bookstall.</summary>
@@ -103,27 +111,27 @@ namespace Wuxia
         /// </summary>
         internal static readonly Row[] Rows =
         {
-            Shop("tiexian_quan"), Shop("yangxin_jue"), Shop("hengdao"), Shop("jinchuang"), Shop("fubing_qiang"),
-            Shop("bigu_wan"), Shop("feihuang_shi"), Shop("guangang"), Shop("taxue"), Shop("husuan"), Shop("qutian"),
-            Shop("sunmao"), Shop("yincai"),
+            Martial("tiexian_quan"), Martial("yangxin_jue"), Martial("hengdao"), Crafts("jinchuang"), Martial("fubing_qiang"),
+            Crafts("bigu_wan"), Martial("feihuang_shi"), Crafts("guangang"), Martial("taxue"), Crafts("husuan"), Crafts("qutian"),
+            Crafts("sunmao"), Crafts("yincai"),
             Temple("art_e59f9995"), Temple("art_8abe665a"), Temple("art_929b5bef"), Temple("art_edc50eb4"),
             Temple("art_c3d8ae35"), Temple("art_f4cfd6f9"),
             // v1129 T49: remaining generic creation B books → bookstall (通用／創角冊).
-            Shop("kaibei_shou"), Shop("jiaodi"), Shop("qingping"), Shop("jinqian_biao"), Shop("zousuo_bu"), Shop("guixi"),
-            Shop("qimei_gun"), Shop("jiedu_san"), Shop("sangma"),
+            Martial("kaibei_shou"), Martial("jiaodi"), Martial("qingping"), Martial("jinqian_biao"), Martial("zousuo_bu"), Martial("guixi"),
+            Martial("qimei_gun"), Crafts("jiedu_san"), Crafts("sangma"),
             // v1129 T49: C 入門冊 — production C on the bookstall, combat C (old martial notes) in the 破廟.
-            Shop("c_bencao"), Shop("c_wansan"), Shop("c_datie"), Shop("c_jizhang"), Shop("c_fentian"), Shop("c_hangtu_rumen"),
-            Shop("c_mengxue"),
+            Crafts("c_bencao"), Crafts("c_wansan"), Crafts("c_datie"), Crafts("c_jizhang"), Crafts("c_fentian"), Crafts("c_hangtu_rumen"),
+            Crafts("c_mengxue"),
             Temple("c_changquan"), Temple("c_podao"), Temple("c_xiaoshan_rumen"), Temple("c_danwan"), Temple("c_dengshan_bu"),
             Temple("c_zhanzhuang"), Temple("c_bailagan"), Temple("c_wuyin_tiaoxi"),
             // v1129 T50: second C — combat on the bookstall, production in the 破廟 (inverse of T49).
-            Shop("c2_duanda"), Shop("c2_guntang"), Shop("c2_huishen"), Shop("c2_jili"), Shop("c2_yuejian"), Shop("c2_bengqi"),
-            Shop("c2_paigun"), Shop("c2_jiqing"),
+            Martial("c2_duanda"), Martial("c2_guntang"), Martial("c2_huishen"), Martial("c2_jili"), Martial("c2_yuejian"), Martial("c2_bengqi"),
+            Martial("c2_paigun"), Martial("c2_jiqing"),
             Temple("c2_tuina"), Temple("c2_jiantang"), Temple("c2_duanchui"), Temple("c2_shihuo"), Temple("c2_nongyan"),
             Temple("c2_shengmo"), Temple("c2_miaohong"),
         };
 
-        internal static Row[] Pool(string roadId) => Rows.Where(row => row.channel == roadId && MartialArts.Find(row.art) != null).ToArray();
+        internal static Row[] Pool(string roadId) => Rows.Where(row => row.channel == MigrateRoadId(roadId) && MartialArts.Find(row.art) != null).ToArray();
     }
 
     public sealed partial class GameState
@@ -172,7 +180,7 @@ namespace Wuxia
             return $"《{art.name}》門中已有：{lineName}經驗 {total / ManualShareXp} 份（{ShareText(total)}），由你分給同行且習{lineName}者（未分則平分）";
         }
 
-        /// <summary>Road choices; the 市集舊書攤 / 破廟舊經 events put two pool manuals (rotating each 旬) before their fixed exit.</summary>
+        /// <summary>Road choices; the two bookstalls and 破廟舊經 put two pool manuals (rotating each 旬) before their fixed exit.</summary>
         internal RoadChoice[] RoadChoicesFor(RoadEvent road)
         {
             var fixedChoices = road?.choices ?? Array.Empty<RoadChoice>();
@@ -189,7 +197,7 @@ namespace Wuxia
             var art = MartialArts.Find(row.art);
             string line = EffectText.LineName(art.category);
             var gain = new[] { new GameEffect { key = "art", @ref = art.id, value = 1 } };
-            if (row.channel == T48ManualSources.BookstallId)
+            if (T48ManualSources.IsBookstall(row.channel))
                 return new RoadChoice
                 {
                     label = $"購下《{art.name}》", type = "plain", text = $"{line} {art.tier} 級秘笈，攤主開價銀兩 {row.Price(pick)}。",

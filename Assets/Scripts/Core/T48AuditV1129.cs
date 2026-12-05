@@ -241,12 +241,14 @@ namespace Wuxia
 
         private static void ShopAndRoad(GameData data)
         {
-            var bookstall = RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.BookstallId);
+            var bookstall = RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.MartialStallId);
+            var crafts = RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.CraftsStallId);
             var temple = RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.TempleId);
             var shopPool = T48ManualSources.Pool(bookstall.id);
+            var craftsPool = T48ManualSources.Pool(crafts.id);
             var templePool = T48ManualSources.Pool(temple.id);
             Check(shopPool.Any(row => row.art == "tiexian_quan") && shopPool.Any(row => row.art == "yangxin_jue"), "鐵線拳／養心訣 on the bookstall");
-            Check(shopPool.Concat(templePool).All(row => MartialArts.Find(row.art)?.tier is "B" or "C"), "pools hold B arts and the T49 C 入門冊");
+            Check(shopPool.Concat(craftsPool).Concat(templePool).All(row => MartialArts.Find(row.art)?.tier is "B" or "C"), "pools hold B arts and the T49 C 入門冊");
 
             var state = WithWalkers(data);
             var offered = state.RoadChoicesFor(bookstall);
@@ -258,11 +260,12 @@ namespace Wuxia
                 state.RoadChoicesFor(temple)[1].attr == "qi", "破廟 shows two checks + exit");
             Check(state.RoadChoicesFor(RealmContent.Data.roadEvents.Single(entry => entry.id == "road_tiger")).Length == 2, "other roads unchanged");
 
-            foreach (var row in shopPool)
+            foreach (var row in shopPool.Concat(craftsPool))
             {
                 var buyer = WithWalkers(data);
                 // Each 旬 the stall's first slot moves one row, so every row is offered within pool-length 旬.
-                Check(Enumerable.Range(state.XunStamp, shopPool.Length).Any(stamp => shopPool[stamp % shopPool.Length].art == row.art),
+                var pool = T48ManualSources.Pool(row.channel);
+                Check(Enumerable.Range(state.XunStamp, pool.Length).Any(stamp => pool[stamp % pool.Length].art == row.art),
                     $"{row.art} rotates onto the bookstall");
                 var choice = GameState.PoolChoice(row, 0);
                 Check(choice.type == "plain" && choice.cost.silver == T48ManualSources.BookstallPrice(MartialArts.Find(row.art).tier),
@@ -296,10 +299,10 @@ namespace Wuxia
             int copiedPrice = swordsman.choices.Single(choice => choice.label == "贈藥療傷").cost.silver;
             Check(T48ManualSources.LegacyBookstallPrice == copiedPrice, "T48 reference price copied from 贈藥療傷 (T49 tiers replace it)");
             foreach (var (id, weight, copiedFrom, status) in T48ManualSources.Weights)
-                Check(roads.Single(entry => entry.id == id).weight == weight && weight == qin.weight &&
-                    status == T48ManualSources.Pending && copiedFrom.Contains("road_qin_elder"), $"{id} weight copied from 琴叟");
+                Check(roads.Single(entry => entry.id == id).weight == weight && (id == T48ManualSources.TempleId ? weight == qin.weight : weight * 2 == qin.weight) &&
+                    status == T48ManualSources.Pending && !string.IsNullOrEmpty(copiedFrom), $"{id} weight derived from the original weight 6");
             Check(T48ManualSources.Rows.All(row => row.status == T48ManualSources.Pending && !string.IsNullOrEmpty(row.copiedFrom) &&
-                (row.channel == T48ManualSources.BookstallId ? row.value == T48ManualSources.BookstallPrice(MartialArts.Find(row.art).tier) && row.value > copiedPrice
+                (T48ManualSources.IsBookstall(row.channel) ? row.value == T48ManualSources.BookstallPrice(MartialArts.Find(row.art).tier) && row.value > copiedPrice
                     : row.value == 0)), "every row sourced, bookstall rows on the T49 tier above the old 6");
             Check(Mathf.Approximately(T48ManualSources.TempleFailureProgress,
                 qin.choices[0].failureEffects.Single(effect => effect.key == "progress").value), "破廟 failure copied from 琴叟");

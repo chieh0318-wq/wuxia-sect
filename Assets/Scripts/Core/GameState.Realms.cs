@@ -89,6 +89,8 @@ namespace Wuxia
             catalog.scenes ??= Array.Empty<RealmScene>();
             catalog.roadEvents = (catalog.roadEvents ?? Array.Empty<RoadEvent>())
                 .Where(entry => entry != null && entry.choices is { Length: > 0 }).ToArray();
+            foreach (var road in catalog.roadEvents)
+                if (T48ManualSources.IsBookstall(road.id)) road.weight = T48ManualSources.BookstallWeight;
             catalog.treasures = (catalog.treasures ?? Array.Empty<TreasureSite>())
                 .Where(entry => entry != null && !string.IsNullOrEmpty(entry.id)).ToArray();
             foreach (var site in catalog.treasures)

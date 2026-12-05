@@ -175,7 +175,7 @@ namespace Wuxia
 
         private static void Pools(GameData data)
         {
-            var bookstall = RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.BookstallId);
+            var bookstall = RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.CraftsStallId);
             var temple = RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.TempleId);
             var shop = T48ManualSources.Pool(bookstall.id);
             var shrine = T48ManualSources.Pool(temple.id);
@@ -226,7 +226,7 @@ namespace Wuxia
 
         private static void WiredB(GameData data)
         {
-            var shop = T48ManualSources.Pool(T48ManualSources.BookstallId);
+            var shop = T48ManualSources.Pool(T48ManualSources.MartialStallId).Concat(T48ManualSources.Pool(T48ManualSources.CraftsStallId)).ToArray();
             foreach (string id in NewB)
             {
                 var art = MartialArts.Find(id);
@@ -330,7 +330,7 @@ namespace Wuxia
             Check(T48ManualSources.PriceBLow == data.Start.recruitCost, "B 低 = recruitCost");
             Check(new[] { T48ManualSources.PriceCLow, T48ManualSources.PriceBLow }.All(price => price > T48ManualSources.LegacyBookstallPrice),
                 "every tier is dearer than the T48 6 兩");
-            var shop = T48ManualSources.Pool(T48ManualSources.BookstallId);
+            var shop = T48ManualSources.Pool(T48ManualSources.CraftsStallId);
             foreach (var row in new[] { shop.First(entry => MartialArts.Find(entry.art).tier == "B"), shop.First(entry => MartialArts.Find(entry.art).tier == "C") })
             {
                 var prices = new[] { T48ManualSources.PriceTier.Low, T48ManualSources.PriceTier.Mid, T48ManualSources.PriceTier.High }
@@ -341,7 +341,7 @@ namespace Wuxia
                     $"{row.art}: switching the tier changes cost and text ({string.Join("/", prices.Select(p => p.cost.silver))})");
             }
             var state = new GameState(data);
-            var offered = state.RoadChoicesFor(RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.BookstallId));
+            var offered = state.RoadChoicesFor(RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.CraftsStallId));
             Check(offered.Take(2).All(choice => choice.cost.silver == T48ManualSources.BookstallPrice(MartialArts.Find(choice.successEffects[0].@ref).tier)),
                 "the live road event reads the constants");
             Debug.Log($"T49 PRICE C {T48ManualSources.PriceCLow}/{T48ManualSources.PriceCMid}/{T48ManualSources.PriceCHigh} B {T48ManualSources.PriceBLow}/{T48ManualSources.PriceBMid}/{T48ManualSources.PriceBHigh} default {T48ManualSources.SelectedPriceTier}");

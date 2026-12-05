@@ -30,10 +30,10 @@ namespace Wuxia
     public sealed partial class GameState
     {
         internal const string ShareOuting = "outing", ShareFaction = "faction";
-        internal const string SharePending = "待裕傑確認";
+        internal const string ShareRulesStatus = "已確認";
 
         /// <summary>
-        /// XP per share (待裕傑確認): the existing smallest 潛力 step, <see cref="RankSystem.CapProgressMaxFor"/>(E→D) = 40.
+        /// XP per share (已確認): the existing smallest 潛力 step, <see cref="RankSystem.CapProgressMaxFor"/>(E→D) = 40.
         /// No existing 20 was found in code／data. 80 → 2 shares, 120 → 3, 180 → 4 with a remainder of 20 that rides on the
         /// last share (or joins the fallback if the last share is not assigned).
         /// </summary>
@@ -105,7 +105,7 @@ namespace Wuxia
         }
 
         /// <summary>
-        /// Faction default (待裕傑確認): the eligible member whose line rank is highest — the 「依技能階位排序」 order of the
+        /// Faction default (已確認): the eligible member whose line rank is highest — the 「依技能階位排序」 order of the
         /// 專才 picker — ties keep the 庫房 order (掌門 first, then the roster). No new scoring.
         /// </summary>
         internal string ShareDefaultRecipient(ManualShareBag bag)

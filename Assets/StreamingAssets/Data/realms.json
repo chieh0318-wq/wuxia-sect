@@ -186,14 +186,33 @@
       ]
     },
     {
-      "id": "road_bookstall",
-      "title": "市集舊書攤",
+      "id": "road_bookstall_martial",
+      "title": "武學書攤",
       "scene": "realm_village_edge",
-      "weight": 6,
+      "weight": 3,
       "speaker": { "name": "舊書攤主", "subtitle": "市集書販", "portrait": "npc_mer02", "gender": "男" },
       "lines": [
         { "speaker": "narrator", "text": "縣城市集的角落擺著一張舊書攤，線裝冊子疊得比人還高，有些書頁上還沾著前人的汗漬。" },
-        { "speaker": "npc", "text": "拳經、刀譜、醫書、匠書，都是從各地收來的。銀子給足，挑去便是。" }
+        { "speaker": "npc", "text": "拳經、刀譜、身法、琴譜，都是從各地收來的。銀子給足，挑去便是。" }
+      ],
+      "choices": [
+        {
+          "label": "翻看一陣便走",
+          "type": "plain",
+          "text": "囊中另有用處，今日只看不買。",
+          "success": "你把冊子放回原處，攤主也不惱，低頭繼續打盹。"
+        }
+      ]
+    },
+    {
+      "id": "road_bookstall_crafts",
+      "title": "雜學書攤",
+      "scene": "realm_village_edge",
+      "weight": 3,
+      "speaker": { "name": "舊書攤主", "subtitle": "市集書販", "portrait": "npc_mer02", "gender": "男" },
+      "lines": [
+        { "speaker": "narrator", "text": "縣城市集的角落擺著一張舊書攤，線裝冊子疊得比人還高，有些書頁上還沾著前人的汗漬。" },
+        { "speaker": "npc", "text": "醫書、匠書、農書、蒙學，都是從各地收來的。銀子給足，挑去便是。" }
       ],
       "choices": [
         {

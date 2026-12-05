@@ -254,9 +254,12 @@ namespace Wuxia
 
         private static void Pools(GameData data)
         {
-            var bookstall = RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.BookstallId);
+            var bookstall = RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.MartialStallId);
+            var crafts = RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.CraftsStallId);
             var temple = RealmContent.Data.roadEvents.Single(entry => entry.id == T48ManualSources.TempleId);
-            var shop = T48ManualSources.Pool(bookstall.id);
+            var martialPool = T48ManualSources.Pool(bookstall.id);
+            var craftsPool = T48ManualSources.Pool(crafts.id);
+            var shop = martialPool.Concat(craftsPool).ToArray();
             var shrine = T48ManualSources.Pool(temple.id);
             foreach (string id in T48ManualSources.IntroC2)
             {
@@ -273,9 +276,9 @@ namespace Wuxia
             }
             Check(shop.Length == 37 && shrine.Length == 21, $"pool sizes 書攤 {shop.Length}（T49 29）／破廟 {shrine.Length}（T49 14）");
             var state = Walkers(data);
-            Check(state.RoadChoicesFor(bookstall).Length == 3 && state.RoadChoicesFor(temple).Length == 3, "rotation still two titles + exit (3 cards)");
+            Check(state.RoadChoicesFor(bookstall).Length == 3 && state.RoadChoicesFor(crafts).Length == 3 && state.RoadChoicesFor(temple).Length == 3, "rotation still two titles + exit (3 cards)");
             // Rotation unchanged (T48): first slot = XunStamp % length; a title shows at two consecutive stamps per cycle.
-            foreach (var (name, pool) in new[] { ("書攤", shop), ("破廟", shrine) })
+            foreach (var (name, pool) in new[] { ("武學書攤", martialPool), ("雜學書攤", craftsPool), ("破廟", shrine) })
             {
                 int longest = 0;
                 foreach (var row in pool)
@@ -351,7 +354,7 @@ namespace Wuxia
             Check(share == RankSystem.CapProgressMaxFor(0) && share == 40, "share size = existing CapProgressMaxFor(E→D) 40");
             Check(80 / share == 2 && 80 % share == 0 && 120 / share == 3 && 120 % share == 0 && 180 / share == 4 && 180 % share == 20,
                 "80 → 2, 120 → 3, 180 → 4 + remainder 20 (last share)");
-            Check(GameState.SharePending == "待裕傑確認" && GameState.ManualShareSource.Contains("CapProgressMaxFor"), "share size marked 待裕傑確認 with its source");
+            Check(GameState.ShareRulesStatus == "已確認" && GameState.ManualShareSource.Contains("CapProgressMaxFor"), "share size and faction default marked 已確認 with its source");
         }
 
         private static void OutingShares(GameData data)

@@ -17,6 +17,8 @@ namespace Wuxia
         public float weakness;
         /// <summary>Attacker marching roster grade ÷ defender roster grade.</summary>
         public float powerRatio;
+        /// <summary>v1129 T44B: the two sums behind powerRatio (attacker marching roster grade / our able roster grade).</summary>
+        public float attack, defence;
         public int days, food, fronts;
         public bool vigilance, recentLoss;
     }
@@ -148,8 +150,9 @@ namespace Wuxia
         /// v1129 T43: monthly chance that an AI realm opens an attack (最後通牒) on the player. Friendly (attitude ≥ 25) or tied
         /// realms: 0. Otherwise the opening — base + 守備空虛 + power edge + proximity + food — scaled down for warm realms
         /// (attitude 1–24 → ×(1 − attitude/25)), plus 敵對加成 (HostileBonusMax × −attitude/100, so −50 &gt; 0 always) and the 警戒
-        /// bonus, minus a recent defeat by the player and other fronts; clamped to [0, MaxChance]. The would-win battle check
-        /// (<see cref="WouldAttackPlayer"/>) stays as a hard sanity filter after the roll, so a strong defence is rarely attacked.
+        /// bonus, minus a recent defeat by the player and other fronts; clamped to [0, MaxChance]. v1129 T44B: after the roll the
+        /// strength-ratio gate (<see cref="StrengthGatePasses"/>, ≥ SiegeTuning.AttackStrengthRatioMin) replaces the old exact
+        /// would-win replay, so the AI also attacks fights it may lose.
         /// </summary>
         internal static float OpportunityChance(RaidOpportunity o)
         {
@@ -182,6 +185,7 @@ namespace Wuxia
                     HasTie(realm.id, Diplomacy.Pact | Diplomacy.Alliance | Diplomacy.Merged | Diplomacy.Vassal),
                 weakness = everyone.Length == 0 ? 1f : 1f - able.Length / (float)everyone.Length,
                 powerRatio = attack / Mathf.Max(1f, defence),
+                attack = attack, defence = defence,
                 days = days,
                 food = realm.food,
                 fronts = FactionWorld.wars.Count(w => w.defender == realm.id),

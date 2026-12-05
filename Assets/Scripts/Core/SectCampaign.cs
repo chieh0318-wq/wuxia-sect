@@ -79,6 +79,13 @@ namespace Wuxia
             foreach (var unit in Allies.Concat(Enemies)) unit.Deploy();
         }
 
+        internal bool ResolveToEnd()
+        {
+            Deploy();
+            while (!Finished) Advance(false);
+            return Won;
+        }
+
         internal bool CanDuel => !DuelUsed && !Finished && Allies[0].Alive && Enemies[0].Alive && !Allies[0].Rear && !Enemies[0].Rear && Round > 0;
 
         internal void ResolveDuel(bool won)

@@ -44,8 +44,8 @@ namespace Wuxia
         /// v1129 S2C 守方全員上場: the assigned 守將 first, then every other able member at home (not dispatched, not the
         /// 代掌門, injury &lt; 3). The 門派戰役 fields four at a time; the rest wait in reserve.
         /// v1129 T44 守城支援距離: only people already at the target, or who can reach it between the warning and the arrival
-        /// (<see cref="DefenseReachOf"/>), take the field. <paramref name="ignoreDistance"/>: the AI's would-win estimate
-        /// (<c>WouldAttackPlayer</c>) keeps judging the whole sect, unchanged.
+        /// (<see cref="DefenseReachOf"/>), take the field. The AI opportunity estimate uses the whole able sect
+        /// without a target; <paramref name="ignoreDistance"/> also exposes this roster to the raid desk and probes.
         /// </summary>
         internal string[] DefenseRoster(SectRaid raid, bool ignoreDistance = false)
         {

@@ -66,6 +66,11 @@ namespace Wuxia
         internal const float FrontPenalty = .05f;
         /// <summary>Hard filters kept from the old path: seat within 45 days, food ≥ 40, 4 months after the last raid resolved.</summary>
         internal const int AttackReachDays = 45, AttackFoodMin = 40, AttackCooldownMonths = 4;
+        /// <summary>
+        /// v1129 T44B: after the opportunity roll a realm sends its 最後通牒 only when its marching roster grade ÷ our able
+        /// roster grade (<see cref="RaidOpportunity.powerRatio"/>) is at least this. Replaces the exact would-win replay.
+        /// </summary>
+        internal const float AttackStrengthRatioMin = .85f;
     }
 
     /// <summary>

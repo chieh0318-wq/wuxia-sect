@@ -282,12 +282,13 @@ namespace Wuxia
                 Story.sectRaid?.faction != realm.id && !FactionWorld.invasions.Any(r => r.faction == realm.id);
             // v1129 S2ECON: 朝廷 never fights the player — it offers 互市 (resources / technique) instead.
             // v1129 T43: no more hard attitude ≤ −25 gate and flat 30% roll — any non-friendly realm rolls its 「有機可趁」
-            // chance (GameState.OpportunityChance, numbers in SiegeTuning); the would-win battle stays as the sanity filter.
+            // chance (GameState.OpportunityChance, numbers in SiegeTuning).
+            // v1129 T44B: the exact would-win replay (WouldAttackPlayer) is gone; the realm now goes when its marching
+            // strength is at least SiegeTuning.AttackStrengthRatioMin of ours (AttackGate), so it also starts fights it can lose.
             if (!faction.Court && freeFront && MonthStamp >= Story.raidResolvedMonth + SiegeTuning.AttackCooldownMonths &&
                 FactionWorld.envoy == null && realm.food >= SiegeTuning.AttackFoodMin &&
                 Attitude(faction) < SiegeTuning.FriendlyAttitude &&
-                UnityEngine.Random.value < OpportunityChance(EvaluateOpportunity(realm, faction, days)) &&
-                WouldAttackPlayer(realm, target))
+                AttackGate(realm, faction, days, target))
             {
                 FactionWorld.envoy = new FactionEnvoy { faction = faction.id, kind = "ultimatum",
                     target = target, due = MonthStamp + 1, silver = 35, food = 25 };
@@ -429,13 +430,27 @@ namespace Wuxia
             return people.Take(count).ToArray();
         }
 
-        private bool WouldAttackPlayer(FactionRealm attacker, string target)
+        /// <summary>
+        /// v1129 T44B: the 「有機可趁」 roll (one Random.value, as before) and then the strength-ratio gate — attacker marching
+        /// roster grade ÷ our roster grade (<see cref="RaidOpportunity.powerRatio"/>, the same numbers the opportunity model
+        /// uses) must be ≥ <see cref="SiegeTuning.AttackStrengthRatioMin"/>. Our side is the whole able sect (distance ignored,
+        /// T-44 decision: the AI cannot know who would arrive in time). Replaces the exact would-win replay WouldAttackPlayer.
+        /// </summary>
+        private bool AttackGate(FactionRealm realm, MapFaction faction, int days, string target)
         {
-            var raid = new SectRaid { faction = attacker.id, target = target, detected = true,
-                fighters = MarchingPeople(attacker.id).Select(p => p.id).ToArray() };
-            var defenders = DefenseRoster(raid, ignoreDistance: true); // v1129 T44: AI estimate unchanged (whole sect)
-            return defenders.Length == 0 || TakeCampaign(new SectCampaign(this, defenders, FindFaction(attacker.id), raid));
+            var opportunity = EvaluateOpportunity(realm, faction, days);
+            if (UnityEngine.Random.value >= OpportunityChance(opportunity)) return false;
+            bool go = StrengthGatePasses(opportunity);
+            AttackGateObserver?.Invoke(realm.id, target, opportunity.attack, opportunity.defence, go);
+            return go;
         }
+
+        /// <summary>v1129 T44B: attacker ÷ defender strength ≥ AttackStrengthRatioMin (0.85).</summary>
+        internal static bool StrengthGatePasses(RaidOpportunity opportunity) =>
+            opportunity.powerRatio >= SiegeTuning.AttackStrengthRatioMin;
+
+        /// <summary>v1129 T44B diagnostics (sim probe): realm, target, attacker strength, defender strength, sent.</summary>
+        [NonSerialized] internal Action<string, string, float, float, bool> AttackGateObserver;
 
         private bool ResolveFactionBattle(DiscipleData[] march, FactionRealm defender)
         {
@@ -450,12 +465,7 @@ namespace Wuxia
                 FactionWarUnits(defenders.ToArray()), defender.defenses));
         }
 
-        private static bool TakeCampaign(SectCampaign campaign)
-        {
-            campaign.Deploy();
-            while (!campaign.Finished) campaign.Advance(false);
-            return !campaign.Won;
-        }
+        private static bool TakeCampaign(SectCampaign campaign) => !campaign.ResolveToEnd();
 
         internal int FactionRosterGrade(string id) => FactionCombatRoster(FindFaction(id))
             .Sum(person => RankSystem.Index(FighterRank(person)) + 1);

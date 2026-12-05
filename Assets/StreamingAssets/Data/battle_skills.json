@@ -234,6 +234,14 @@
     {"id":"mv_c_dengshan_bu","label":"登山步","power":1.5,"element":"水","qi":24,"status":"slow"},
     {"id":"mv_c_zhanzhuang","label":"站樁吐納","power":1.5,"element":"火","qi":24,"status":"seal"},
     {"id":"mv_c_bailagan","label":"白蠟桿棍法","power":1.5,"element":"土","qi":24,"status":"sunder"},
-    {"id":"mv_c_wuyin_tiaoxi","label":"五音調息","power":1.45,"element":"水","qi":24,"status":"confuse","inner":true}
+    {"id":"mv_c_wuyin_tiaoxi","label":"五音調息","power":1.45,"element":"水","qi":24,"status":"confuse","inner":true},
+    {"id":"mv_c2_duanda","label":"短打八式","power":1.5,"element":"土","qi":24,"status":"sunder"},
+    {"id":"mv_c2_guntang","label":"滾堂刀","power":1.12,"element":"土","qi":50,"status":"wound","all":true},
+    {"id":"mv_c2_huishen","label":"迴身掃劍","power":1.12,"element":"金","qi":50,"status":"sunder","all":true},
+    {"id":"mv_c2_jili","label":"撒手蒺藜","power":1.12,"element":"木","qi":50,"status":"poison","all":true},
+    {"id":"mv_c2_yuejian","label":"越澗步","power":1.5,"element":"水","qi":24,"status":"slow"},
+    {"id":"mv_c2_bengqi","label":"丹田迸氣","power":1.12,"element":"火","qi":50,"status":"wound","all":true},
+    {"id":"mv_c2_paigun","label":"鄉團排棍","power":1.12,"element":"土","qi":50,"status":"sunder","all":true},
+    {"id":"mv_c2_jiqing","label":"擊磬清音","power":1.08,"element":"水","qi":48,"status":"shatter","all":true,"inner":true}
   ]
 }

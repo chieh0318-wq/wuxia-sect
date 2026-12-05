@@ -118,19 +118,34 @@ namespace Wuxia
             return true;
         }
 
-        public bool GrantManual(string memberId, string artId)
+        public bool GrantManual(string memberId, string artId) =>
+            GrantManual(memberId, MartialArts.Find(artId), out _);
+
+        private bool GrantManual(string memberId, MartialArt art, out string refusal)
         {
-            var art = MartialArts.Find(artId);
-            if (art == null || !art.Combat || MemberLines(memberId).All(line => line?.id != art.category)) return false;
-            if (memberId == HeroId)
-            {
-                if (KnowsArt(art.id)) return false;
-                LearnArt(art.id);
-                return true;
-            }
             var member = Disciples.Find(entry => entry.id == memberId);
-            if (member == null || ArtsOf(member).Contains(art)) return false;
-            return LearnDiscipleArt(member, art.id, false).Length > 0;
+            if (art == null)
+                refusal = "找不到此秘笈對應的武藝，秘笈仍存庫房。";
+            else if (memberId != HeroId && member == null)
+                refusal = "找不到指定的領用成員，秘笈仍存庫房。";
+            else if (memberId == HeroId ? KnowsArt(art.id) : ArtsOf(member).Contains(art))
+                refusal = "此人已習得此藝，秘笈仍存庫房。";
+            else
+            {
+                var line = Array.Find(MemberLines(memberId), entry => entry?.id == art.category);
+                if (art.Combat && line == null)
+                {
+                    refusal = $"此人未習{EffectText.LineName(art.category)}，秘笈仍存庫房。";
+                    return false;
+                }
+
+                refusal = null;
+                if (line == null) return RecordRewardArt(art, memberId);
+                return memberId == HeroId
+                    ? LearnArt(art.id).Length > 0
+                    : LearnDiscipleArt(member, art.id, false).Length > 0;
+            }
+            return false;
         }
 
         internal string StudyLabel(string id, bool compact = false)

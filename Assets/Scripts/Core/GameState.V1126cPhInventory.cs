@@ -30,26 +30,19 @@ namespace Wuxia
         internal string AssignStoredManual(string memberId, string artId)
         {
             string key = StoredManualPrefix + artId;
-            if (LegacySystem.GetInventory(Story, key) <= 0 || MartialArts.Find(artId) == null) return "";
-            var member = Disciples.Find(entry => entry.id == memberId);
-            if (memberId != HeroId && member == null) return "";
-            if (memberId == HeroId ? KnowsArt(artId) : ArtsOf(member).Any(art => art.id == artId))
-                return "此人已習得此藝，秘笈仍存庫房。";
-            if (!GrantManual(memberId, artId)) return "此人已習得此藝，秘笈仍存庫房。";
-            LegacySystem.AddInventory(Story, key, -1);
+            if (LegacySystem.GetInventory(Story, key) <= 0) return "庫房沒有這份秘笈。";
             var art = MartialArts.Find(artId);
-            string extra = "";
-            if (art != null && !string.IsNullOrEmpty(art.category))
-            {
-                var line = Array.Find(MemberLines(memberId) ?? Array.Empty<SkillLine>(), l => l?.id == art.category);
-                if (line != null)
-                {
-                    int capXp = RankSystem.Index(art.tier) >= RankSystem.Index("S") ? 180 : RankSystem.Index(art.tier) >= RankSystem.Index("A") ? 120 : 80;
-                    RankSystem.AddCapProgress(line, capXp, RankSystem.Index(RankSystem.NormalMaxCap));
-                    extra = $"（{EffectText.LineName(art.category)}潛力 +{capXp}）";
-                }
-            }
-            return $"習得《{art?.name}》{extra}";
+            if (!GrantManual(memberId, art, out string refusal)) return refusal;
+
+            LegacySystem.AddInventory(Story, key, -1);
+            var line = Array.Find(MemberLines(memberId), entry => entry?.id == art.category);
+            string learned = $"習得《{art.name}》";
+            if (line == null) return learned;
+
+            int tier = RankSystem.Index(art.tier);
+            int capXp = tier >= RankSystem.Index("S") ? 180 : tier >= RankSystem.Index("A") ? 120 : 80;
+            float applied = capXp - RankSystem.AddCapProgress(line, capXp, RankSystem.Index(RankSystem.NormalMaxCap));
+            return applied > 0 ? $"{learned}（{EffectText.LineName(art.category)}潛力 +{applied:0.##}）" : learned;
         }
     }
 }

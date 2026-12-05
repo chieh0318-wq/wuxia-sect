@@ -86,7 +86,7 @@ namespace Wuxia
                 string result = state.AssignStoredManual(id, artId);
                 if (!capturing) state.Save();
                 ShowSectInventory(2);
-                if (!string.IsNullOrEmpty(result)) ui.Message(result);
+                ui.Message(result);
             });
         }
     }

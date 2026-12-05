@@ -174,7 +174,7 @@ namespace Wuxia
             var everyone = new[] { HeroId }.Concat(Disciples.Where(m => m != null).Select(m => m.id)).ToArray();
             var able = DefenseRoster(null);
             float defence = able.Sum(PersonGrade);
-            float attack = MarchingPeople(realm.id).Sum(p => RankSystem.Index(FighterRank(p)) + 1);
+            float attack = MarchingPeople(realm.id).Sum(SafeGrade);
             return new RaidOpportunity
             {
                 attitude = Attitude(faction),
@@ -195,8 +195,12 @@ namespace Wuxia
         {
             if (id == HeroId) return HeroMajorTier + 1;
             var person = Disciples.FirstOrDefault(d => d?.id == id);
-            return person == null ? 0 : RankSystem.Index(FighterRank(person)) + 1;
+            return person == null ? 0 : SafeGrade(person);
         }
+
+        /// <summary>RankSystem index + 1 of a fighter; people without skill lines (old / sim recruits) count as the lowest grade.</summary>
+        private int SafeGrade(DiscipleData person) =>
+            RankSystem.Index(FighterRank(person.lines ?? Array.Empty<SkillLine>(), person.weapon)) + 1;
     }
 
     /// <summary>v1129 T43: player-facing 警戒 lines (江湖大事 / battle result / 軍情).</summary>

@@ -484,7 +484,7 @@ namespace Wuxia
                 ("建造", "興建宗門設施", Matching(action => action.type == "build")
                     .Append(("擴建山門 ›", "查看規模與擴建條件", (System.Action)ShowSectExpansion, false))
                     .Append(("山門堂口　›", $"已建 {halls}／{HallCatalog.Data.halls.Length}，{ready} 處可興建", (System.Action)OpenHalls, ready > 0))
-                    .Append(("據點分舵與資源點 ›", "切換轄下據點庭院、移駐掌門、或奪取外圍資源點", (System.Action)OpenStrongholdsAndResources, false))
+                    .Append(("據點分舵與資源點 ›", "切換轄下據點庭院、調動門人、或奪取外圍資源點", (System.Action)OpenStrongholdsAndResources, false))
                     .ToArray()),
                 ("人事", "招募弟子、查閱門派與主角資料", Matching(action => action.type == "recruit").Concat(new[]
                 {
@@ -508,7 +508,7 @@ namespace Wuxia
                 ("征伐", "前往江湖地圖派人出征", new[]
                 {
                     ("開啟江湖地圖　›", "點選據點查看路線與出兵條件", (System.Action)ToggleWorldMap, false),
-                    ("據點分舵與資源點 ›", "檢視轄下據點、移駐掌門，或奇襲削弱敵派資源點", (System.Action)OpenStrongholdsAndResources, false)
+                    ("據點分舵與資源點 ›", "檢視轄下據點、調動門人，或奇襲削弱敵派資源點", (System.Action)OpenStrongholdsAndResources, false)
                 }),
                 ("修練", "研習藏經閣功法，或在山門切磋", new[]
                 {

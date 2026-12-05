@@ -771,7 +771,7 @@ namespace Wuxia
                 else OpenIntel();
             }, null, 16);
             cardActions.Add(intelButton);
-            var confirm = MapUi.Button(panel, "選人啟程", 314, buttonY, buttonW, buttonH, () => StartTravel(route, node.id), MapUi.Red, 16);
+            var confirm = MapUi.Button(panel, "確認啟程", 314, buttonY, buttonW, buttonH, () => StartTravel(route, node.id), MapUi.Red, 16);
             confirm.interactable = route != null && host.ActionPoints >= host.TravelCost(route.Ap);
             if (host is GameState { ChooseMapParty: not null } staging && staging.HoldsNode(staging.PartyNode))
                 confirm.interactable |= staging.OwnedStrongholds().Where(id => id != staging.PartyNode && staging.PeopleAt(id).Length > 0)

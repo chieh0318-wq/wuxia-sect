@@ -156,7 +156,7 @@ namespace Wuxia
             s.MovePeople(new[] { GameState.HeroId }, node);
             s.AdvanceDays(days);
             Check(s.PersonNode(GameState.HeroId) == node && s.DefenseReachOf(raid, GameState.HeroId).Here,
-                "移駐掌門 there → the 掌門 is 「在此城」");
+                "moving the 掌門 there → the 掌門 is 「在此城」");
             Check(s.DefenseRoster(raid).SequenceEqual(new[] { GameState.HeroId }), "surprise roster = the stationed 掌門 only");
             Check(s.DefenseReachLines(raid)[0].Contains("敵情未明"), "軍情 desk says only the stationed can defend");
             // Scouting stamps the warning once.

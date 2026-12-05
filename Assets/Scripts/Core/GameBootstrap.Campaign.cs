@@ -38,6 +38,7 @@ namespace Wuxia
             var buttons = new List<(string, Action)> { ("關閉", () => ui.CloseModal(force: true)) };
             if (state.FactionWorld.envoy != null) buttons.Add(("來使 ›", ShowFactionEnvoy));
             // v1129 S2C: 包圍網 status, and joining a league against another realm.
+            if (state.VigilanceStatus() is string vigilLine) lines.Add(vigilLine); // v1129 T43: 警戒中／警戒解除
             if (state.LeagueStatus() is string leagueLine) lines.Add(leagueLine);
             bool canJoin = state.League.Active && state.LeagueJoinBlock() == null;
             if (canJoin) buttons.Add(("加入包圍網 ›", () => { ui.Message(state.JoinLeague()); ui.Refresh(state); if (!capturing) state.Save(); ShowRaidDesk(); }));

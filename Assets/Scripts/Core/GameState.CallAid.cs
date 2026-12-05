@@ -354,7 +354,7 @@ namespace Wuxia
         internal string LeagueStatus()
         {
             var league = League;
-            if (!league.Active) return null;
+            if (!league.Active) return LeagueReformStatus(); // v1129 T43: 再次結盟倒數
             string members = string.Join("、", league.members.Select(NameOf));
             int left = Mathf.Max(0, league.until - MonthStamp);
             string count = $"成軍 {league.founders} 家、今 {league.members.Length} 家";

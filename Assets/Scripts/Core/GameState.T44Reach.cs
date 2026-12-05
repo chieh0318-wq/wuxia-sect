@@ -38,19 +38,12 @@ namespace Wuxia
 
     public sealed partial class GameState
     {
-        /// <summary>
-        /// v1129 T44: where one of our people is right now. Field-dispatched people are on the road (null). Members of the
-        /// world-map party that has left the 總舵 stand at <see cref="PartyNode"/>; otherwise the 掌門 is at
-        /// <see cref="HeroStationId"/> (移駐掌門) and every disciple lives at the 總舵 (<see cref="StartNode"/>).
-        /// </summary>
         internal string PersonNode(string id)
         {
-            if (string.IsNullOrEmpty(id) || IsDispatched(id)) return null;
-            // v1129 T44B 據點駐守: a garrisoned disciple stands at the post; on the road (going or coming back) = nowhere.
-            if (id != HeroId && ActiveGarrison(id) is { } post) return GarrisonArrived(post) ? post.node : null;
-            var party = Story.arrivedMapParty is { Length: > 0 } ? Story.arrivedMapParty : travellingMembers;
-            if (PartyNode != StartNode && party != null && party.Contains(id)) return PartyNode;
-            return id == HeroId ? HeroStationId : StartNode;
+            if (string.IsNullOrEmpty(id) || IsDispatched(id) || IsMoving(id)) return null;
+            if (travellingMembers?.Contains(id) == true) return null;
+            if (Story.arrivedMapParty?.Contains(id) == true) return PartyNode;
+            return LocationOf(id)?.node ?? StartNode;
         }
 
         /// <summary>
@@ -93,16 +86,11 @@ namespace Wuxia
         internal DefenseReach DefenseReachOf(SectRaid raid, string id)
         {
             int left = RaidDaysLeft(raid);
-            if (raid == null || string.IsNullOrEmpty(raid.target)) return new DefenseReach(true, true, 0, left, "駐守於此");
-            if (PersonNode(id) == null && id != HeroId && ActiveGarrison(id) is { } post)
-            {
-                int eta = GarrisonDaysLeft(post);
-                return new DefenseReach(false, false, int.MaxValue, left, post.returning
-                    ? $"返回總舵途中（{eta} 日），無法回援" : $"前往{WarNode(post.node)}途中，無法回援");
-            }
+            if (raid == null || string.IsNullOrEmpty(raid.target)) return new DefenseReach(true, true, 0, left, "在此城");
+            if (IsMoving(id)) return new DefenseReach(false, false, int.MaxValue, left, LocationStatus(id));
             if (PersonNode(id) == null) return new DefenseReach(false, false, int.MaxValue, left, "外派在途，無法回援");
             int days = SupportDays(id, raid.target);
-            if (days == 0) return new DefenseReach(true, true, 0, left, "駐守於此");
+            if (days == 0) return new DefenseReach(true, true, 0, left, "在此城");
             if (days == int.MaxValue) return new DefenseReach(false, false, days, left, "無路可通，無法馳援");
             if (left < 0) return new DefenseReach(false, false, days, left, $"敵情未明，未及馳援（路程 {days} 日）");
             return days <= left
@@ -127,7 +115,7 @@ namespace Wuxia
             int left = RaidDaysLeft(raid);
             var lines = new List<string>
             {
-                left < 0 ? $"守城支援（{WarNode(raid.target)}）：敵情未明，只有駐守於此者能守。"
+                left < 0 ? $"守城支援（{WarNode(raid.target)}）：敵情未明，只有在此城者能守。"
                     : $"守城支援（{WarNode(raid.target)}）：示警至抵達共 {left} 日，路程在此之內者可馳援。"
             };
             string Names(IEnumerable<(string id, DefenseReach r)> list, bool days) =>
@@ -135,7 +123,7 @@ namespace Wuxia
             var here = reach.Where(e => e.r.Here).ToArray();
             var near = reach.Where(e => e.r.Ok && !e.r.Here).OrderBy(e => e.r.Days).ToArray();
             var far = reach.Where(e => !e.r.Ok && e.r.Days != int.MaxValue).OrderBy(e => e.r.Days).ToArray();
-            lines.Add(here.Length == 0 ? "駐守於此　無" : $"駐守於此　{Names(here, false)}");
+            lines.Add(here.Length == 0 ? "在此城　無" : $"在此城　{Names(here, false)}");
             if (near.Length > 0) lines.Add($"趕得及　{Names(near, true)}");
             if (far.Length > 0) lines.Add($"{(left < 0 ? "未及馳援" : "來不及")}　{Names(far, true)}");
             return lines.ToArray();

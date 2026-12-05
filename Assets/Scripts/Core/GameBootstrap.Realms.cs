@@ -380,7 +380,7 @@ namespace Wuxia
 
         private void StartTreasure(TreasureSite site, string[] party)
         {
-            string block = state.TreasureBlock(site);
+            string block = state.TreasureBlock(site, party);
             if (block != null)
             {
                 ui.Message(block);

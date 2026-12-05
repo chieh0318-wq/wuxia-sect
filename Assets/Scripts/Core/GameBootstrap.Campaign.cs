@@ -343,7 +343,7 @@ namespace Wuxia
                 LaunchMartialAssault(arrived);
                 return;
             }
-            // No pre-staged party: allow dispatching unlimited sect members (all-out sect assault!).
+            // No staged party: select people already at this node.
             ui.ChooseMapAssignment(state, $"舉派攻山・{node.Label}（不限人數）", LaunchMartialAssault, AssaultRanks(foe));
         }
 

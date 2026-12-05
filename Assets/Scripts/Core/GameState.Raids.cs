@@ -27,7 +27,7 @@ namespace Wuxia
 
     public sealed partial class GameState
     {
-        internal int WarWorks(string id) => Buildings.Count(building => building?.id == id);
+        internal int WarWorks(string id) => Buildings.Where((building, plot) => building?.id == id && !IsUnderConstruction(plot)).Count();
         internal string WarNode(string id) => WorldMapData.Load().NodeLabel(id);
         internal bool RaidReady => Story.sectRaid != null && Story.sectRaid.due <= MonthStamp;
         internal int Fortification(SectRaid raid) => raid.target == StartNode
@@ -49,7 +49,7 @@ namespace Wuxia
         /// </summary>
         internal string[] DefenseRoster(SectRaid raid, bool ignoreDistance = false)
         {
-            bool Able(string id) => !IsDispatched(id) && (id == HeroId ? Protagonist.injury < 3
+            bool Able(string id) => PersonNode(id) != null && (id == HeroId ? Protagonist.injury < 3
                 : Disciples.Any(m => m.id == id && m.injury < 3 && id != Story.delegateId));
             var everyone = new[] { HeroId }.Concat(Disciples.Where(m => m != null).Select(m => m.id));
             bool Reach(string id) => ignoreDistance || raid == null || string.IsNullOrEmpty(raid.target) || DefenseReachOf(raid, id).Ok;

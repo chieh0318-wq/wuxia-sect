@@ -45,7 +45,6 @@ namespace Wuxia
             (resourceCatalog ??= M2Data.Load<ResourceNodeCatalog>("resource_nodes"))?.nodes ?? Array.Empty<RegionalResourceNode>();
 
         internal string ActiveStrongholdId => string.IsNullOrEmpty(Story.activeStronghold) ? StartNode : Story.activeStronghold;
-        internal string HeroStationId => string.IsNullOrEmpty(Story.heroStationNode) ? StartNode : Story.heroStationNode;
 
         internal string[] OwnedStrongholds()
         {
@@ -105,12 +104,6 @@ namespace Wuxia
                 Buildings[i] = !string.IsNullOrEmpty(bid) && byId.TryGetValue(bid, out var bd) ? bd : null;
             }
             return true;
-        }
-
-        internal void RelocateHero(string targetNodeId)
-        {
-            if (string.IsNullOrEmpty(targetNodeId) || !OwnedStrongholds().Contains(targetNodeId)) return;
-            Story.heroStationNode = targetNodeId;
         }
 
         /// <summary>When player conquers an AI stronghold, inherit whatever buildings the living AI built there!</summary>

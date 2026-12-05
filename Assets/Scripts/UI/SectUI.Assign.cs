@@ -25,14 +25,15 @@ namespace Wuxia
             void Draw()
             {
                 var buttons = new List<(string, Action)> { ("返回", Back) };
-                if (picked.Count > 0) buttons.Add(("確認派遣", () =>
+                if (picked.Count > 0) buttons.Add((actionId == AssignmentSystem.MoveAction ? "選擇目的地" : "確認派遣", () =>
                 {
                     AssignmentBack = null;
                     CloseModal(force: true);
                     onConfirm(picked.ToArray());
                 }));
                 string lead = picked.FirstOrDefault() ?? GameState.HeroId;
-                string prompt = outing ? $"可派 1～{limit} 人。首選者領隊，每關由該屬性最高者出手。"
+                string prompt = actionId == AssignmentSystem.MoveAction ? "選擇一位或多位門人。調動不消耗行動力。"
+                    : outing ? $"可派 1～{limit} 人。首選者領隊，每關由該屬性最高者出手。"
                     : limit == 1 ? "挑選一位執行此事。"
                     : actionId == "campaign" ? $"可派 1～{limit} 人，首選者為主將。"
                     : $"可派 1～{limit} 人。首選者領隊，戰鬥與途中判定使用此次隊伍。";
@@ -100,19 +101,20 @@ namespace Wuxia
             bool assaultOrMarch = !string.IsNullOrEmpty(title) &&
                 (title.Contains("攻") || title.Contains("討") || title.Contains("征") || title.Contains("舉派") || title.Contains("前往") || title.Contains("行軍"));
             ChooseAboveMap(state, title, assaultOrMarch ? "campaign" : "secret_realm", assaultOrMarch ? 20 : 4, selected,
-                preview: opposition, townTravel: title?.StartsWith("行軍前往・", StringComparison.Ordinal) == true);
+                preview: opposition, townTravel: title?.StartsWith("行軍前往・", StringComparison.Ordinal) == true,
+                extraBlock: assaultOrMarch ? id => state.PersonNode(id) == state.PartyNode ? null : "尚未抵達出發地" : null);
         }
 
         private void ChooseAboveMap(GameState state, string title, string actionId, int limit,
             Action<string[]> selected, Func<string, float> chance = null,
-            Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null, string preview = null, bool townTravel = false)
+            Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null, string preview = null, bool townTravel = false, Func<string, string> extraBlock = null)
         {
             var layer = canvas.GetComponent<Canvas>();
             int order = layer.sortingOrder;
             layer.sortingOrder = 60;
             void Restore() => layer.sortingOrder = order;
             ChooseAssignment(state, title, actionId, limit,
-                party => { Restore(); selected(party); }, Restore, chance, preview: _ => preview, outcomes: outcomes, townTravel: townTravel);
+                party => { Restore(); selected(party); }, Restore, chance, preview: _ => preview, outcomes: outcomes, townTravel: townTravel, extraBlock: extraBlock);
         }
 
         private Action AssignmentBack

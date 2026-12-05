@@ -202,6 +202,7 @@ namespace Wuxia
             bool marched = MarchPaidForAssault(node, party);
             foreach (string id in party)
             {
+                if (PersonNode(id) != node.id) return $"{SparName(id)}：尚未抵達出征地點。";
                 string reason = AssignmentSystem.Block(this, id, "combat");
                 if (reason != null && !(marched && reason == "本旬行動已用完"))
                     return $"{SparName(id)}：{reason}。";

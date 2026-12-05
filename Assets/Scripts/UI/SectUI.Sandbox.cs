@@ -10,27 +10,26 @@ namespace Wuxia
         /// <summary>
         /// v1129 Koei Shinsei 「據點與資源點」 management screen:
         /// - Switch active courtyard to any owned stronghold/town (#9)
-        /// - Relocate protagonist to any owned stronghold (#9)
+        /// - Move members between owned strongholds
         /// - View &amp; raid regional resource nodes tethered to sects (#14)
         /// </summary>
         internal void ShowStrongholdsAndResources(GameState state, Action<string> onSwitchStronghold,
-            Action<string> onRelocateHero, Action<RegionalResourceNode> onRaidResource, Action<string> onViewOnMap, Action close)
+            Action onMove, Action<RegionalResourceNode> onRaidResource, Action<string> onViewOnMap, Action close)
         {
             var mapData = WorldMapData.Load();
             string activeLabel = mapData.NodeLabel(state.ActiveStrongholdId);
-            string heroLabel = mapData.NodeLabel(state.HeroStationId);
+            string heroLabel = state.LocationStatus(GameState.HeroId);
             string partyLabel = mapData.NodeLabel(state.PartyNode);
             ShowCreation("據點分舵與資源點",
-                new[] { $"目前庭院：{activeLabel}　｜　掌門駐守：{heroLabel}　｜　遠征隊位置：{partyLabel}（隊伍或轄下據點於鄰近 1 站內方可奇襲資源點）" },
+                new[] { $"目前庭院：{activeLabel}　｜　掌門：{heroLabel}　｜　遠征隊位置：{partyLabel}（隊伍或轄下據點於鄰近 1 站內方可奇襲資源點）" },
                 new[] { ("關閉", close) }, null);
 
             // ── Section 1: Owned Strongholds (Switch Courtyard & Relocate Hero) ──
-            SectionHeader("◆ 本門轄下據點（每處皆有獨立建設庭院，可切換建設或移駐掌門）");
+            SectionHeader("◆ 本門轄下據點（每處皆有獨立建設庭院，可切換建設）");
             foreach (string nodeId in state.OwnedStrongholds())
             {
                 string label = nodeId == state.StartNode ? $"{mapData.NodeLabel(nodeId)}（本門總舵）" : mapData.NodeLabel(nodeId);
                 bool isViewing = nodeId == state.ActiveStrongholdId;
-                bool heroHere = nodeId == state.HeroStationId;
                 var rec = state.GetOrCreateStronghold(nodeId, "player");
                 int bCount = (nodeId == state.ActiveStrongholdId ? state.Buildings.Count(b => b != null) : rec.buildingIds.Count(id => !string.IsNullOrEmpty(id)));
 
@@ -40,7 +39,7 @@ namespace Wuxia
                 KoeiUiKit.AddKoeiCorners(row, 10, 1.6f, isViewing ? KoeiUiKit.GoldBright : KoeiUiKit.GoldLine);
                 if (isViewing) UiKit.AccentStripe(row, KoeiUiKit.GoldBright, 5);
 
-                var tLbl = Label(row, $"{label}　{(heroHere ? "【掌門駐守】" : "")}", 21, TextAnchor.MiddleLeft);
+                var tLbl = Label(row, label, 21, TextAnchor.MiddleLeft);
                 tLbl.font = UiKit.Font("Names", font);
                 tLbl.color = isViewing ? KoeiUiKit.GoldBright : KoeiUiKit.Ivory;
                 Anchor(tLbl.rectTransform, new(0, 1), new(1, 1), new(18, -38), new(-310, -8));
@@ -56,45 +55,42 @@ namespace Wuxia
                     StyleKoeiButton(swBtn, true);
                     Anchor(swBtn, new(1, 0.5f), new(1, 0.5f), new(-286, -22), new(-156, 22));
                 }
-                if (!heroHere)
+                SectionHeader("在此城");
+                var orders = CreationRow("移動_" + nodeId, 42);
+                var move = Button(orders, "移動", () => ChooseAssignment(state, "選擇移動人員",
+                    AssignmentSystem.MoveAction, state.People.Count(), ChooseDestination, Redisplay,
+                    extraBlock: id => state.PersonNode(id) == captured ? null : "不在此城"));
+                StyleKoeiButton(move, true);
+                Anchor(move, new(1, 0), Vector2.one, new(-146, 1), new(-16, -1));
+                foreach (string member in state.PeopleAt(captured))
                 {
-                    var mvBtn = Button(row, "移駐掌門", () => onRelocateHero?.Invoke(captured));
-                    StyleKoeiButton(mvBtn, false);
-                    Anchor(mvBtn, new(1, 0.5f), new(1, 0.5f), new(-146, -22), new(-16, 22));
-                }
-
-                SectionHeader("駐守");
-                var orders = CreationRow("駐守指令_" + nodeId, 42);
-                var assign = Button(orders, "指派駐守", () => ChooseAssignment(state, $"指派駐守・{label}",
-                    AssignmentSystem.GarrisonAction, 1,
-                    party => UpdateGarrison(state.AssignGarrison(party[0], captured)),
-                    () => ShowStrongholdsAndResources(state, onSwitchStronghold, onRelocateHero, onRaidResource, onViewOnMap, close),
-                    extraBlock: id => state.GarrisonAssignBlock(id, captured),
-                    rowDetail: id => state.GarrisonAssignBlock(id, captured) != null ? null : id == GameState.HeroId
-                        ? "即時移駐" : $"路程 {state.GarrisonTravelDays(id, captured)} 日"));
-                StyleKoeiButton(assign, true);
-                Anchor(assign, new(1, 0), Vector2.one, new(-146, 1), new(-16, -1));
-                foreach (string member in state.GarrisonAt(captured))
-                {
-                    int days = state.GarrisonDaysLeft(state.GarrisonOf(member));
                     string weapon = member == GameState.HeroId ? state.Protagonist.weapon : state.Disciples.Find(d => d.id == member)?.weapon;
                     string rank = state.FighterRank(state.MemberLines(member), weapon);
-                    var postRow = CreationRow("駐守_" + member, 42);
-                    var text = Label(postRow, $"{state.SparName(member)}　{rank}　{(days == 0 ? "駐守中" : $"前往中 {days} 日")}", 18, TextAnchor.MiddleLeft);
+                    var personRow = CreationRow("在此城_" + member, 42);
+                    var text = Label(personRow, $"{state.SparName(member)}　{rank}", 18, TextAnchor.MiddleLeft);
                     text.color = KoeiUiKit.Ivory;
-                    Anchor(text.rectTransform, Vector2.zero, Vector2.one, new(18, 0), new(-156, 0));
-                    if (member == GameState.HeroId && captured == state.StartNode) continue;
-                    var withdraw = Button(postRow, "撤回", () => UpdateGarrison(state.WithdrawGarrison(member)));
-                    StyleKoeiButton(withdraw, false);
-                    Anchor(withdraw, new(1, 0), Vector2.one, new(-146, 1), new(-16, -1));
+                    Anchor(text.rectTransform, Vector2.zero, Vector2.one, new(18, 0), new(-16, 0));
                 }
             }
 
-            void UpdateGarrison(string message)
+            void Redisplay() => ShowStrongholdsAndResources(state, onSwitchStronghold, onMove, onRaidResource, onViewOnMap, close);
+
+            void ChooseDestination(string[] members)
             {
-                Refresh(state);
-                ShowStrongholdsAndResources(state, onSwitchStronghold, onRelocateHero, onRaidResource, onViewOnMap, close);
-                Message(message);
+                ShowCreation("選擇目的地", Array.Empty<string>(), new[] { ("返回據點", (Action)Redisplay) }, null);
+                foreach (string destination in state.OwnedStrongholds())
+                {
+                    string block = members.Select(id => state.MovePersonBlock(id, destination)).FirstOrDefault(reason => reason != null);
+                    string details = block ?? string.Join("\n", members.Select(id => $"{state.SparName(id)}　路程 {state.SupportDays(id, destination)} 日"));
+                    CreationChoice(mapData.NodeLabel(destination), details, null, block != null ? null : () =>
+                    {
+                        string message = state.MovePeople(members, destination);
+                        onMove?.Invoke();
+                        Refresh(state);
+                        Redisplay();
+                        Message(message);
+                    });
+                }
             }
 
             // ── Section 2: Regional Resource Nodes (#14 + proximity check + map jump) ──

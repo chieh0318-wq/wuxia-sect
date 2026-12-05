@@ -195,7 +195,7 @@ namespace Wuxia
                     (person.id == GameState.HeroId || rosterState.Disciples.Any(member => member?.id == person.id)))
                 {
                     bool used = AssignmentSystem.Remaining(rosterState, person.id) == 0;
-                    string tags = string.Join("・", new[] { rosterState.GarrisonStatus(person.id), used ? ActedTag : null }
+                    string tags = string.Join("・", new[] { rosterState.LocationStatus(person.id), used ? ActedTag : null }
                         .Where(tag => tag != null));
                     if (tags.Length > 0)
                     {

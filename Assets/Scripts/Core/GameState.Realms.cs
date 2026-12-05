@@ -169,11 +169,12 @@ namespace Wuxia
         internal int TreasuresClaimed => RealmContent.Data.treasures.Count(site => TreasureClaimed(site.id));
 
         /// <summary>Why the party cannot enter a treasure realm right now, or null when it can (1 AP).</summary>
-        internal string TreasureBlock(TreasureSite site)
+        internal string TreasureBlock(TreasureSite site, string[] party = null)
         {
             if (site == null) return "此處沒有秘境。";
             if (TreasureClaimed(site.id)) return "秘寶已經取走。";
-            if (WorldMapData.Load().Route(StartNode, site.node) == null && StartNode != site.node) return "沒有可通的道路。";
+            if (party != null && party.Any(id => PersonNode(id) is not string origin ||
+                (origin != site.node && WorldMapData.Load().Route(origin, site.node) == null))) return "沒有可通的道路。";
             if (ActionPoints < 1) return "行動力不足（需 1 點）。";
             if (Protagonist.injury >= 6) return "主角傷勢太重，先回山養傷。";
             return null;

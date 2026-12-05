@@ -23,10 +23,12 @@ namespace Wuxia
         internal bool CommitMapTravel(IEnumerable<string> party, int ap, string destination)
         {
             var members = party.ToArray();
-            if (members.Length == 0 || members.Any(id => AssignmentSystem.Block(this, id) != null) ||
+            if (members.Length == 0 || members.Any(id => AssignmentSystem.Block(this, id) != null || PersonNode(id) != PartyNode) ||
                 !TrySpendAp(ap, "travel:" + destination)) return false;
             AssignmentSystem.Commit(this, members);
             RecordTalentActivity(members, "march"); // v1129 T: 外派／行旅 歷練
+            foreach (string id in Story.arrivedMapParty ?? Array.Empty<string>())
+                if (HoldsNode(PartyNode)) SetPersonLocation(id, PartyNode);
             travellingMembers = members;
             Story.arrivedMapParty = members;
             Story.arrivedMapMarchXun = XunStamp;
@@ -50,7 +52,10 @@ namespace Wuxia
             get => string.IsNullOrEmpty(Story.partyNode) ? StartNode : Story.partyNode;
             set
             {
-                if (Story.partyNode == value) return;
+                if (Story.partyNode == value && travellingMembers == null) return;
+                if (travellingMembers != null && HoldsNode(value))
+                    foreach (string id in travellingMembers) SetPersonLocation(id, value);
+                travellingMembers = null;
                 Story.partyNode = value;
                 if (value == StartNode)
                 {

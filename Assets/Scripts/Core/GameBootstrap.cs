@@ -998,17 +998,12 @@ namespace Wuxia
             // v1125 #5: 「委任總管」 (the hero already is 代掌門); the button spells out the trade-off.
             string title = DiscipleTitle(disciple);
             if (AssignmentSystem.Remaining(state, disciple.id) == 0) title += "・已行動";
-            if (state.GarrisonStatus(disciple.id) is string garrison) title += "・" + garrison;
+            title += "・" + state.LocationStatus(disciple.id);
             ui.ShowCharacter(disciple.name, title, disciple.gender,
                 PortraitService.IdOrDefault(disciple.portrait, disciple.id), disciple.attrs, disciple.lines,
                 disciple.weapon, state.WeaponRankDelta(disciple.weapon),
                 senior ? (delegateRole ? "解除總管\n行動力−1・恢復練武生產" : "委任總管\n行動力+1・不練武・不計生產", () =>
                 {
-                    if (state.GarrisonBlock(disciple.id) is string block)
-                    {
-                        ui.Message(block);
-                        return;
-                    }
                     state.ToggleDelegate(disciple);
                     ui.Refresh(state);
                     ShowDisciple(disciple);
@@ -1202,13 +1197,7 @@ namespace Wuxia
                         ui.Message($"已切入「{mapData.NodeLabel(nodeId)}」據點庭院，可獨立興建或拆除屋舍。");
                     }
                 },
-                nodeId =>
-                {
-                    state.RelocateHero(nodeId);
-                    ui.Refresh(state);
-                    OpenStrongholdsAndResources();
-                    ui.Message($"掌門已移駐「{mapData.NodeLabel(nodeId)}」。");
-                },
+                () => { if (!capturing) state.Save(); },
                 res => RaidResourceNode(res),
                 nodeId =>
                 {

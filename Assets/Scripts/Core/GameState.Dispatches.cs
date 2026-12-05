@@ -31,15 +31,23 @@ namespace Wuxia
 
         internal string SendTreasureDispatch(TreasureSite site, string[] party)
         {
-            var route = WorldMapData.Load().Route(StartNode, site.node);
-            if (route == null) return "沒有可通的道路。";
             if (Story.fieldDispatches.Any(mission => mission.site == site.id)) return "已有隊伍前往此處。";
             if (party.Length is < 1 or > 3 || party.Any(worker => AssignmentSystem.Block(this, worker) != null)
-                || ActionPoints < 1 || !AssignmentSystem.Commit(this, party)) return "所選隊伍無法出勤。";
+                || ActionPoints < 1) return "所選隊伍無法出勤。";
+            var map = WorldMapData.Load();
+            var routes = party.Select(id => map.Route(PersonNode(id), site.node)).ToArray();
+            if (routes.Any(route => route == null)) return "沒有可通的道路。";
+            if (!AssignmentSystem.Commit(this, party)) return "所選隊伍無法出勤。";
+            foreach (string id in party)
+            {
+                string origin = PersonNode(id);
+                if (HoldsNode(origin)) SetPersonLocation(id, origin);
+                LeaveMapParty(id);
+            }
             TrySpendAp(1, "treasure:" + site.id);
             var mission = new FieldDispatch
             {
-                site = site.id, party = party, distance = route.Nodes.Count - 1,
+                site = site.id, party = party, distance = routes.Max(route => route.Nodes.Count - 1),
                 speed = party.Average(MarchSpeedOf)
             };
             Story.fieldDispatches = Story.fieldDispatches.Append(mission).ToArray();

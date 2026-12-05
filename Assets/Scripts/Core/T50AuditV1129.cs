@@ -239,6 +239,8 @@ namespace Wuxia
                     string result = state.AssignStoredManual(member, art.id);
                     Check(result == $"習得《{art.name}》（{EffectText.LineName(art.category)}潛力 +80；低階秘笈只加經驗，潛力上限與品級不變）" &&
                         Same(line, expected) && Count(state, art.id) == 0, $"{art.name} claim = XP 80 only, no cap／rank +1 ({member})");
+                    Check(SkillMastery.Find(art.id) == null && state.WorkerProductionBonus(member, art.category) == 0f,
+                        $"{art.name} no-cost claim grants no ProductionBonus ({member})");
                 }
                 Debug.Log($"T50 C2 {art.category}|{art.name}|{art.id}|production|claim XP 80, no move|破廟");
             }

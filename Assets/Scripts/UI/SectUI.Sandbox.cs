@@ -59,7 +59,7 @@ namespace Wuxia
                 var orders = CreationRow("移動_" + nodeId, 42);
                 var move = Button(orders, "移動", () => ChooseAssignment(state, "選擇移動人員",
                     AssignmentSystem.MoveAction, state.People.Count(), ChooseDestination, Redisplay,
-                    extraBlock: id => state.PersonNode(id) == captured ? null : "不在此城"));
+                    rowDetail: state.LocationStatus));
                 StyleKoeiButton(move, true);
                 Anchor(move, new(1, 0), Vector2.one, new(-146, 1), new(-16, -1));
                 foreach (string member in state.PeopleAt(captured))

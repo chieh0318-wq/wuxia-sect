@@ -100,21 +100,24 @@ namespace Wuxia
         {
             bool assaultOrMarch = !string.IsNullOrEmpty(title) &&
                 (title.Contains("攻") || title.Contains("討") || title.Contains("征") || title.Contains("舉派") || title.Contains("前往") || title.Contains("行軍"));
+            bool march = title?.StartsWith("行軍前往・", StringComparison.Ordinal) == true;
             ChooseAboveMap(state, title, assaultOrMarch ? "campaign" : "secret_realm", assaultOrMarch ? 20 : 4, selected,
-                preview: opposition, townTravel: title?.StartsWith("行軍前往・", StringComparison.Ordinal) == true,
-                extraBlock: assaultOrMarch ? id => state.PersonNode(id) == state.PartyNode ? null : "尚未抵達出發地" : null);
+                preview: opposition, townTravel: march,
+                extraBlock: assaultOrMarch && (!march || !state.HoldsNode(state.PartyNode))
+                    ? id => state.PersonNode(id) == state.PartyNode ? null : "尚未抵達出發地" : null,
+                rowDetail: march ? state.LocationStatus : null);
         }
 
         private void ChooseAboveMap(GameState state, string title, string actionId, int limit,
             Action<string[]> selected, Func<string, float> chance = null,
-            Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null, string preview = null, bool townTravel = false, Func<string, string> extraBlock = null)
+            Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null, string preview = null, bool townTravel = false, Func<string, string> extraBlock = null, Func<string, string> rowDetail = null)
         {
             var layer = canvas.GetComponent<Canvas>();
             int order = layer.sortingOrder;
             layer.sortingOrder = 60;
             void Restore() => layer.sortingOrder = order;
             ChooseAssignment(state, title, actionId, limit,
-                party => { Restore(); selected(party); }, Restore, chance, preview: _ => preview, outcomes: outcomes, townTravel: townTravel, extraBlock: extraBlock);
+                party => { Restore(); selected(party); }, Restore, chance, preview: _ => preview, outcomes: outcomes, townTravel: townTravel, extraBlock: extraBlock, rowDetail: rowDetail);
         }
 
         private Action AssignmentBack

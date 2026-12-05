@@ -20,10 +20,11 @@ namespace Wuxia
         private string[] travellingMembers;
         internal string[] ArrivedMapParty => Story.arrivedMapParty is { Length: > 0 } ? Story.arrivedMapParty : travellingMembers;
 
-        internal bool CommitMapTravel(IEnumerable<string> party, int ap, string destination)
+        internal bool CommitMapTravel(IEnumerable<string> party, int ap, string destination, string origin = null)
         {
-            var members = party.ToArray();
-            if (members.Length == 0 || members.Any(id => AssignmentSystem.Block(this, id) != null || PersonNode(id) != PartyNode) ||
+            var members = party.Distinct().ToArray();
+            origin ??= PartyNode;
+            if (members.Length == 0 || members.Any(id => AssignmentSystem.Block(this, id) != null || PersonNode(id) != origin) ||
                 !TrySpendAp(ap, "travel:" + destination)) return false;
             AssignmentSystem.Commit(this, members);
             RecordTalentActivity(members, "march"); // v1129 T: 外派／行旅 歷練

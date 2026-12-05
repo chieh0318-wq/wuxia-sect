@@ -771,8 +771,11 @@ namespace Wuxia
                 else OpenIntel();
             }, null, 16);
             cardActions.Add(intelButton);
-            var confirm = MapUi.Button(panel, "確認啟程", 314, buttonY, buttonW, buttonH, () => StartTravel(route, node.id), MapUi.Red, 16);
+            var confirm = MapUi.Button(panel, "選人啟程", 314, buttonY, buttonW, buttonH, () => StartTravel(route, node.id), MapUi.Red, 16);
             confirm.interactable = route != null && host.ActionPoints >= host.TravelCost(route.Ap);
+            if (host is GameState { ChooseMapParty: not null } staging && staging.HoldsNode(staging.PartyNode))
+                confirm.interactable |= staging.OwnedStrongholds().Where(id => id != staging.PartyNode && staging.PeopleAt(id).Length > 0)
+                    .Select(id => data.Route(id, node.id)).Any(trip => trip != null && host.ActionPoints >= host.TravelCost(trip.Ap));
             cardActions.Add(confirm);
 
             void Stat(int x, string caption, string value)
@@ -1009,8 +1012,33 @@ namespace Wuxia
             if (traveling) return;
             if (assigned == null && host is GameState { ChooseMapParty: not null } selecting)
             { selecting.ChooseMapParty($"行軍前往・{data.NodeLabel(destination)}", party => StartTravel(route, destination, party)); return; }
-            if (assigned != null && host is GameState state ? !state.CommitMapTravel(assigned, host.TravelCost(route.Ap), destination)
-                : !host.TrySpendAp(host.TravelCost(route.Ap), "travel:" + destination)) return;
+            if (assigned != null && host is GameState state)
+            {
+                var origins = assigned.Select(state.PersonNode).Distinct().ToArray();
+                if (origins.Length != 1 || origins[0] == null)
+                {
+                    status.text = "請選同一出發地的隊員。";
+                    return;
+                }
+                string origin = origins[0];
+                if (origin == destination)
+                {
+                    status.text = "所選隊員已在目的地。";
+                    return;
+                }
+                route = data.Route(origin, destination);
+                if (route == null)
+                {
+                    status.text = "出發地與目的地之間沒有道路。";
+                    return;
+                }
+                if (!state.CommitMapTravel(assigned, host.TravelCost(route.Ap), destination, origin))
+                {
+                    status.text = $"無法出發。此路程 {route.Days} 日，需 {host.TravelCost(route.Ap)} 點行動力。";
+                    return;
+                }
+            }
+            else if (route == null || !host.TrySpendAp(host.TravelCost(route.Ap), "travel:" + destination)) return;
             selected = destination;
             traveling = true;
             host.AdvanceDays(route.Days);

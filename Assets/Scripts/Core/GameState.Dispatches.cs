@@ -35,19 +35,19 @@ namespace Wuxia
             if (party.Length is < 1 or > 3 || party.Any(worker => AssignmentSystem.Block(this, worker) != null)
                 || ActionPoints < 1) return "所選隊伍無法出勤。";
             var map = WorldMapData.Load();
-            var routes = party.Select(id => map.Route(PersonNode(id), site.node)).ToArray();
-            if (routes.Any(route => route == null)) return "沒有可通的道路。";
+            var origins = party.Select(PersonNode).ToArray();
+            var hops = origins.Select(origin => origin == site.node ? 0 : (map.Route(origin, site.node)?.Nodes.Count ?? 0) - 1).ToArray();
+            if (hops.Any(distance => distance < 0)) return "沒有可通的道路。";
             if (!AssignmentSystem.Commit(this, party)) return "所選隊伍無法出勤。";
-            foreach (string id in party)
+            for (int i = 0; i < party.Length; i++)
             {
-                string origin = PersonNode(id);
-                if (HoldsNode(origin)) SetPersonLocation(id, origin);
-                LeaveMapParty(id);
+                if (HoldsNode(origins[i])) SetPersonLocation(party[i], origins[i]);
+                LeaveMapParty(party[i]);
             }
             TrySpendAp(1, "treasure:" + site.id);
             var mission = new FieldDispatch
             {
-                site = site.id, party = party, distance = routes.Max(route => route.Nodes.Count - 1),
+                site = site.id, party = party, distance = hops.Max(),
                 speed = party.Average(MarchSpeedOf)
             };
             Story.fieldDispatches = Story.fieldDispatches.Append(mission).ToArray();

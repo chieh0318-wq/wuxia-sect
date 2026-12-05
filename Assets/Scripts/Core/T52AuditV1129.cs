@@ -102,33 +102,68 @@ namespace Wuxia
             Near(forge.ForgeGearOdds(GameState.HeroId)[3], ordinary, "ordinary forge unaffected");
         }
 
+        private static void CommerceSettlement()
+        {
+            const string s = "s_dazong", ss = "ss_shanhai";
+            foreach (var (band, charm, mastery, level, quality, masteryFactor, oldCombined, none, withS, withSS) in new[]
+            {
+                ("below", 8, 0, 1, .97f, 1f, 1.1155f, 112, 115, 125),
+                ("between", 10, 0, 1, 1.03f, 1f, 1.1845f, 118, 118, 125),
+                ("above", 10, 10, 2, 1.03f, 1.15f, 1.56650125f, 196, 196, 196)
+            })
+            {
+                var state = Fixture("commerce", "C", null);
+                state.Protagonist.attrs = Enumerable.Repeat(10, AttributeSystem.Keys.Length).ToArray();
+                state.Protagonist.attrs[AttributeSystem.Index("cha")] = charm;
+                state.Protagonist.talents = Array.Empty<string>();
+                state.Protagonist.attributeBonuses = null;
+                state.Protagonist.skillLevels = Array.Empty<SkillProgress>();
+                if (mastery > 0)
+                {
+                    state.Protagonist.skills = new[] { "guifang" };
+                    state.Protagonist.skillLevels = new[] { new SkillProgress { id = "guifang", level = mastery } };
+                }
+                state.AssignSpecialistForSkill("commerce", GameState.HeroId);
+                var building = new BuildingData { id = "teahouse", income = new Yield { silver = 100 } };
+                state.Buildings[0] = building;
+                state.Story.buildingLevels = new[] { new StoryValue { id = building.id, value = level } };
+                float levelFactor = level == 1 ? 1f : 1.25f;
+                Near(AssignmentSystem.Predict(state, "commerce", GameState.HeroId).Quality, quality, $"{band} quality");
+                Near(1 + state.WorkerProductionBonus(GameState.HeroId, "commerce"), masteryFactor, $"{band} staff mastery");
+                float sectFactor = state.ProductionMultiplier("commerce");
+                Near(sectFactor, masteryFactor, $"{band} sect multiplier from commerce C and mastery");
+                Near(state.BuildingMonthAt(0, building).Silver * sectFactor / (100 * levelFactor),
+                    oldCombined, $"{band} actual legacy combined multiplier");
+
+                int plain = Silver();
+                int bookS = Silver(s);
+                int bookSS = Silver(ss);
+                int both = Silver(s, ss);
+                var merchant = new DiscipleData
+                {
+                    id = "merchant", learnedArts = new[] { ss },
+                    lines = new[] { new SkillLine { id = "commerce", rank = "E", cap = "E" } }
+                };
+                state.Disciples.Add(merchant);
+                int split = Silver(s);
+                Debug.Log($"T52c commerce {band} quality={quality:F4} staffMastery={masteryFactor:F4} " +
+                    $"sect={sectFactor:F4} level={level} levelFactor={levelFactor:F2} oldCombined={oldCombined:F8} " +
+                    $"none={plain} S={bookS} SS={bookSS} both={both} split={split}");
+                Check(bookSS >= bookS && bookS >= plain, $"{band} SS >= S >= none");
+                Check(plain == none && bookS == withS && bookSS == withSS, $"{band} exact monthly silver");
+                Check(both == bookSS && split == bookSS, $"{band} only the best book applies once");
+
+                int Silver(params string[] arts)
+                {
+                    state.Protagonist.arts = arts;
+                    return state.BuildingMonth().Silver;
+                }
+            }
+        }
+
         private static void BuildingWork()
         {
-            int Silver(string art, string other)
-            {
-                var state = Fixture("commerce", "SS", art);
-                state.Protagonist.skills = new[] { "guifang" };
-                state.Protagonist.skillLevels = new[] { new SkillProgress { id = "guifang", level = 10 } };
-                state.Disciples.Add(new DiscipleData
-                {
-                    id = "merchant", learnedArts = other == null ? Array.Empty<string>() : new[] { other },
-                    lines = new[] { new SkillLine { id = "commerce", rank = "SS", cap = "SS" } }
-                });
-                state.AssignSpecialistForSkill("commerce", GameState.HeroId);
-                state.Buildings[0] = new BuildingData { id = "teahouse", income = new Yield { silver = 100 } };
-                Check(state.ProductionMultiplier("commerce") > 1f, "sect commerce multiplier is present");
-                return state.BuildingMonth().Silver;
-            }
-
-            Check(Silver(null, null) > 125, "baseline applies staff and sect bonuses");
-            Check(Silver("s_dazong", null) == 115, "S commerce once");
-            Check(Silver("ss_shanhai", null) == 125, "SS commerce once");
-            Check(Silver("s_dazong", "ss_shanhai") == 125, "two holders use only best commerce book");
-            var both = Fixture("commerce", "SS", "s_dazong");
-            both.Protagonist.arts = new[] { "s_dazong", "ss_shanhai" };
-            both.AssignSpecialistForSkill("commerce", GameState.HeroId);
-            both.Buildings[0] = new BuildingData { id = "teahouse", income = new Yield { silver = 100 } };
-            Check(both.BuildingMonth().Silver == 125, "one holder with both commerce books");
+            CommerceSettlement();
 
             foreach (var (rank, art, extra) in new[]
             {

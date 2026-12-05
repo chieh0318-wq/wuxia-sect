@@ -226,6 +226,14 @@
     {"id":"mv_juntian_guangyue","label":"鈞天廣樂","power":1.36,"element":"水","qi":50,"status":"madness","all":true,"inner":true},
     {"id":"mv_juntian_guangyue_variant","label":"鈞天廣樂・變式","power":2.02,"element":"水","qi":58,"inner":true},
     {"id":"mv_pojun_zhanyue","label":"破軍斬月刀","power":1.9,"element":"土","qi":28,"status":"wound"},
-    {"id":"mv_pojun_zhanyue_variant","label":"破軍斬月刀・變式","power":2.23,"element":"土","qi":36}
+    {"id":"mv_pojun_zhanyue_variant","label":"破軍斬月刀・變式","power":2.23,"element":"土","qi":36},
+    {"id":"mv_c_changquan","label":"長拳十段","power":1.5,"element":"土","qi":24,"status":"sunder"},
+    {"id":"mv_c_podao","label":"樸刀入門","power":1.5,"element":"土","qi":24,"status":"wound"},
+    {"id":"mv_c_xiaoshan_rumen","label":"崤山開蒙劍","power":1.5,"element":"金","qi":24,"status":"bleed"},
+    {"id":"mv_c_danwan","label":"彈丸手法","power":1.5,"element":"木","qi":24,"status":"poison"},
+    {"id":"mv_c_dengshan_bu","label":"登山步","power":1.5,"element":"水","qi":24,"status":"slow"},
+    {"id":"mv_c_zhanzhuang","label":"站樁吐納","power":1.5,"element":"火","qi":24,"status":"seal"},
+    {"id":"mv_c_bailagan","label":"白蠟桿棍法","power":1.5,"element":"土","qi":24,"status":"sunder"},
+    {"id":"mv_c_wuyin_tiaoxi","label":"五音調息","power":1.45,"element":"水","qi":24,"status":"confuse","inner":true}
   ]
 }

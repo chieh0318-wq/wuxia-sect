@@ -354,13 +354,13 @@ namespace Wuxia
             if (target == null) return null;
             foreach (string node in spare.Where(n => !target.holdings.Contains(n)))
             {
-                if (target.holdings.Length >= LeagueFirstHeld) break;
+                if (target.holdings.Length >= AiLeagueFirstHeld) break;
                 target.holdings = target.holdings.Append(node).ToArray();
             }
             if (MonthStamp - 13 <= Policy.grace) Year += 1; // past the opening grace
             target.lastConquest = MonthStamp;
             League.nextTry = 0;
-            return target.holdings.Length >= LeagueFirstHeld ? target.id : null;
+            return target.holdings.Length >= AiLeagueFirstHeld ? target.id : null;
         }
 
         internal bool AuditFormAgainstRealm(List<string> news) => TryFormLeagueAgainstRealm(news);

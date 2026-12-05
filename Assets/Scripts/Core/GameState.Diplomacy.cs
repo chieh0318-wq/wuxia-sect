@@ -263,7 +263,8 @@ namespace Wuxia
             float gap = FameGap(faction) + FameAffinity(action, faction);
             float talent = TalentValue(worker ?? EnvoyId ?? HeroId, "diplomacy", 20) / 100f;
             float chance = talent + action.chance / 100f + (eloquence - 15) * AttributeSystem.DiplomacyPerPoint +
-                Attitude(faction) * .003f + gap + Legitimacy / 100f;
+                Attitude(faction) * .003f + gap + Legitimacy / 100f
+                - VigilanceDiploPenalty(faction); // v1129 T43: −15 points toward realms on 警戒 (SiegeTuning)
             return Mathf.Clamp(chance, .05f, .95f);
         }
 

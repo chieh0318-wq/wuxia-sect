@@ -14,6 +14,8 @@ namespace Wuxia
         public string[] holdings;
         /// <summary>v1129 S2C: month stamp of the last holding taken by war (包圍網: 「用武力擴張」). Old saves: 0.</summary>
         public int lastConquest;
+        /// <summary>v1129 T43: month stamp when the player last repelled this realm's army (opportunity penalty). Old saves: 0.</summary>
+        public int lastRepelled;
     }
 
     [Serializable] public sealed class FactionConflict
@@ -45,6 +47,8 @@ namespace Wuxia
         public SectRaid[] invasions = Array.Empty<SectRaid>();
         /// <summary>v1129 S: 包圍網 (coalition of nearby rivals against a fast-growing player) — see GameState.V1129Siege.</summary>
         public SiegeLeague league = new();
+        /// <summary>v1129 T43: 警戒 after a conquest (see GameState.V1129T43). Missing in old saves → no 警戒.</summary>
+        public SiegeVigilance vigilance = new();
         /// <summary>v1129 S: sandbox AI activity counters (evidence for the balance sim / report).</summary>
         public int playerAttacks, aiWarsDeclared, aiWarsResolved, aiWarsWon, aiAccords, aiGrowth;
         /// <summary>v1129 S2ECON: hired 客卿 (GameState.Guests), their cooldowns, AI claims on 無主 resource points, evidence counters.</summary>
@@ -269,15 +273,19 @@ namespace Wuxia
                     days = distance;
                 }
             }
-            if (days > 45 || realm.nextOffer > MonthStamp || realm.id == Story.patronFaction ||
+            if (days > SiegeTuning.AttackReachDays || realm.nextOffer > MonthStamp || realm.id == Story.patronFaction ||
                 HasTie(realm.id, Diplomacy.Pact | Diplomacy.Alliance | Diplomacy.Merged | Diplomacy.Vassal) ||
                 Protected(HeroId, realm.id)) return false;
-            bool hostile = Attitude(faction) <= -25;
+            bool hostile = Attitude(faction) <= -25; // only picks the envoy kind below (peace vs aid)
             bool freeFront = FactionWorld.invasions.Length + (Story.sectRaid == null ? 0 : 1) < difficulty + 1 &&
                 Story.sectRaid?.faction != realm.id && !FactionWorld.invasions.Any(r => r.faction == realm.id);
             // v1129 S2ECON: 朝廷 never fights the player — it offers 互市 (resources / technique) instead.
-            if (hostile && !faction.Court && freeFront && MonthStamp >= Story.raidResolvedMonth + 4 &&
-                FactionWorld.envoy == null && realm.food >= 40 && UnityEngine.Random.value < .30f &&
+            // v1129 T43: no more hard attitude ≤ −25 gate and flat 30% roll — any non-friendly realm rolls its 「有機可趁」
+            // chance (GameState.OpportunityChance, numbers in SiegeTuning); the would-win battle stays as the sanity filter.
+            if (!faction.Court && freeFront && MonthStamp >= Story.raidResolvedMonth + SiegeTuning.AttackCooldownMonths &&
+                FactionWorld.envoy == null && realm.food >= SiegeTuning.AttackFoodMin &&
+                Attitude(faction) < SiegeTuning.FriendlyAttitude &&
+                UnityEngine.Random.value < OpportunityChance(EvaluateOpportunity(realm, faction, days)) &&
                 WouldAttackPlayer(realm, target))
             {
                 FactionWorld.envoy = new FactionEnvoy { faction = faction.id, kind = "ultimatum",

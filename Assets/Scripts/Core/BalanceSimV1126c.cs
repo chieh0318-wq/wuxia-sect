@@ -694,9 +694,9 @@ namespace Wuxia
             s.FinishRaid(won);
         }
 
-        // v1129 T43: 警戒 probes (0 before T43 — the baseline tree has no 警戒 state).
-        private static int SimVigilance(GameState s) => 0;
-        private static int SimVigilanceConquests(GameState s) => 0;
+        // v1129 T43: 警戒 probes (the baseline tree had no 警戒 state and reported 0).
+        private static int SimVigilance(GameState s) => s.VigilanceActive ? 1 : 0;
+        private static int SimVigilanceConquests(GameState s) => s.Vigil.conquests;
 
         /// <summary>v1129 T43: per-year raid origin table + league / 警戒 summary (before/after comparison).</summary>
         private static void T43Section(StringBuilder md, List<Run> runs, int years)

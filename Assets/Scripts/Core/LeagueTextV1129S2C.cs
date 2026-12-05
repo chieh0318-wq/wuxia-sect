@@ -12,8 +12,10 @@ namespace Wuxia
     {
         private static string List(IEnumerable<string> names) => string.Join("、", names);
 
-        internal static string FormedAgainstPlayer(string leader, IEnumerable<string> members, int held) =>
-            $"【包圍網】{leader}登高一呼，{List(members)}歃血為盟，誓要合力圍堵本門（據點 {held} 處）。" +
+        // v1129 T43: formed by 警戒 conquests (3 → first league; 7 → the top-tier sects may join).
+        internal static string FormedAgainstPlayer(string leader, IEnumerable<string> members, int conquests, bool second) =>
+            $"【包圍網】本門警戒期間連取 {conquests} 處據點，{leader}登高一呼，{List(members)}歃血為盟，誓要合力圍堵本門" +
+            (second ? "——此番連威震天下的大派也已入盟。" : "。") +
             "盟約以一年為期；擊退聯軍三次，或盟中門派離散逾三分之一，包圍網便撐不下去。";
 
         internal static string FormedAgainstRealm(string leader, IEnumerable<string> members, string target, string why) =>

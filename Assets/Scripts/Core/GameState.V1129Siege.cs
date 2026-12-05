@@ -6,6 +6,88 @@ using UnityEngine;
 namespace Wuxia
 {
     /// <summary>
+    /// v1129 T43: EVERY tunable number of 警戒 (vigilance after a conquest), the player 包圍網 thresholds and the AI's
+    /// opportunity-based 主動攻擊, in one block. Units: months = the game's month counter (<see cref="GameState.MonthStamp"/>),
+    /// days = road days on the world map, chances = probability per AI realm per month (0.05 = 5%).
+    /// </summary>
+    internal static class SiegeTuning
+    {
+        // ── 警戒 ──
+        /// <summary>The first 武力征服 (a 城寨／根據地／town taken by 攻山) puts nearby realms on 警戒 for this many months.</summary>
+        internal const int VigilanceMonths = 6;
+        /// <summary>Each further conquest while 警戒 lasts adds this many months to the remaining end.</summary>
+        internal const int VigilanceExtendMonths = 6;
+        /// <summary>「附近勢力」: a realm whose seat is within this many road days of any player stronghold (same 45 as the league / raids).</summary>
+        internal const int VigilanceReachDays = 45;
+        /// <summary>
+        /// Diplomacy success chance lost toward a realm under 警戒 (subtracted in <see cref="GameState.DiploChance"/>, same units:
+        /// 0.15 = −15 percentage points). Benchmarks in that formula: talk modifiers are capped at ±15 points, a 50 attitude gives
+        /// +15, the 善惡 affinity tops out at +18/+20, base chances step by 10 (結義 50 / 共同防禦 60 / 通商 70).
+        /// </summary>
+        internal const float VigilanceDiploPenalty = .15f;
+        /// <summary>The repo's 友善 line (Diplomacy.AttitudeLabel: 25+ = 友善). Friendly realms never join a league or attack.</summary>
+        internal const int FriendlyAttitude = 25;
+
+        // ── 包圍網 against the player (replaces the old held-node thresholds) ──
+        /// <summary>Conquests made while 警戒 lasts (the first counts as 1) that raise the first league: nearby, non-friendly, NOT top tier.</summary>
+        internal const int LeagueFirstConquests = 3;
+        /// <summary>From this many conquests the league may also take the top-tier realms (highest 掌門 rank among AI realms).</summary>
+        internal const int LeagueSecondConquests = 7;
+        /// <summary>After a league against the player ends it re-forms only when MORE than this many months have passed.</summary>
+        internal const int LeagueReformDelayMonths = 3;
+        /// <summary>Too few eligible members → try again after this many months.</summary>
+        internal const int LeagueRetryMonths = 3;
+        internal const int LeagueMinMembers = 2;
+        /// <summary>Attitude shift for each member when the league forms (kept from v1129 S).</summary>
+        internal const int LeagueFormAttitudeShift = -20;
+
+        // ── AI 主動攻擊 (最後通牒 → 來犯): P = clamp((Base + weights) × warmth + hostile + 警戒 − penalties, 0, Max) ──
+        /// <summary>Every non-friendly, untied realm in reach starts from this (a neutral realm at attitude 0 with no opening).</summary>
+        internal const float BaseChance = .01f;
+        /// <summary>Cap on the monthly chance.</summary>
+        internal const float MaxChance = .30f;
+        /// <summary>× share of the player's people who cannot defend (dispatched / badly hurt): 守備空虛.</summary>
+        internal const float WeightWeakness = .03f;
+        /// <summary>× (attacker roster grade ÷ defender roster grade − 1), clamped 0–1 (twice as strong = full weight).</summary>
+        internal const float WeightPower = .03f;
+        /// <summary>× (1 − road days ÷ AttackReachDays): closer realms see the opening more clearly.</summary>
+        internal const float WeightProximity = .015f;
+        /// <summary>× (food − AttackFoodMin) ÷ FoodFull, clamped 0–1.</summary>
+        internal const float WeightFood = .01f;
+        internal const int FoodFull = 160;
+        /// <summary>敵對加成: added in full at attitude −100, linear down to 0 at attitude 0 (−50 → half). Neutral gets none.</summary>
+        internal const float HostileBonusMax = .20f;
+        /// <summary>Added for a realm under 警戒.</summary>
+        internal const float VigilanceAggressionBonus = .04f;
+        /// <summary>Subtracted for a realm whose army the player repelled within RecentLossMonths.</summary>
+        internal const float RecentLossPenalty = .10f;
+        internal const int RecentLossMonths = 6;
+        /// <summary>Subtracted per AI war the realm is currently defending.</summary>
+        internal const float FrontPenalty = .05f;
+        /// <summary>Hard filters kept from the old path: seat within 45 days, food ≥ 40, 4 months after the last raid resolved.</summary>
+        internal const int AttackReachDays = 45, AttackFoodMin = 40, AttackCooldownMonths = 4;
+    }
+
+    /// <summary>
+    /// v1129 T43: 警戒 state (persisted in <see cref="FactionCampaign.vigilance"/>; missing in old saves → all zero = no 警戒).
+    /// </summary>
+    [Serializable] public sealed class SiegeVigilance
+    {
+        /// <summary>Month stamp at which 警戒 ends (active while MonthStamp &lt; until).</summary>
+        public int until;
+        /// <summary>Conquests counted in the current 警戒 window (league thresholds 3 / 7).</summary>
+        public int conquests;
+        /// <summary>Leagues against the player formed in the current window.</summary>
+        public int windowLeagues;
+        /// <summary>Month the last league against the player ended (0 = never).</summary>
+        public int lastLeagueEnd;
+        /// <summary>True while 警戒 is announced (so its end is reported once).</summary>
+        public bool on;
+        /// <summary>Counters for the sim / audit.</summary>
+        public int starts, extends, ends, total;
+    }
+
+    /// <summary>
     /// v1129 S: state of the 包圍網 (a coalition of nearby rival realms against a fast-growing player).
     /// Missing in old saves → JsonUtility gives an empty league (no members, never formed).
     /// </summary>
@@ -24,7 +106,7 @@ namespace Wuxia
         public int founders;
         /// <summary>The player accepted the league's invitation (only for an AI target).</summary>
         public bool playerJoined;
-        /// <summary>Every AI realm a league has formed against (its 5 / 11 / 17 threshold steps per target).</summary>
+        /// <summary>Every AI realm a league has formed against (AI-vs-AI only: per-target held-node steps, see AiLeagueFirstHeld).</summary>
         public string[] aiTargets = Array.Empty<string>();
         /// <summary>Wave number of the last counted repulse (an AI target repels one wave once, however many members failed).</summary>
         public int repelWave = -1;
@@ -42,9 +124,11 @@ namespace Wuxia
 
     public sealed partial class GameState
     {
-        // ── 包圍網 rules (v1129 S, small & explicit) ──
-        // Forms when the player holds ≥ 5 / 11 / 17 strongholds (one league at a time) and ≥ 2 rival realms within
-        // 45 days of any player stronghold are not bound to the player by pact / alliance / vassalage. Members stop
+        // ── 包圍網 rules (v1129 S, small & explicit; v1129 T43 thresholds) ──
+        // v1129 T43: against the player it forms from 警戒 conquests (SiegeTuning: 3 → first league without the top-tier realms,
+        // 7 → the top tier may join; re-forms more than 3 months after the last one ended while 警戒 lasts), one league at a
+        // time, with ≥ 2 nearby non-friendly realms within 45 days of any player stronghold, not bound by pact / alliance /
+        // vassalage. Members stop
         // fighting each other (a 「league」 accord) and every 3 months they send one
         // joint army at the player stronghold nearest the leader. The league breaks when the player repels 3 of its
         // attacks or takes a member's seat — the members are 「驚潰」 for 12 months (−0.2 assault difficulty, −30%
@@ -56,7 +140,8 @@ namespace Wuxia
         //  · the target repels 3 waves → the old 驚潰 break (kept as is).
         // The target may be the player OR an AI realm that is the strongest or is expanding by force; the player may join
         // a league against an AI realm. Fame never cancels a league.
-        internal const int LeagueFirstHeld = 5, LeagueStepHeld = 6, LeagueMonths = 12, LeagueWaveMonths = 3,
+        // AiLeagueFirstHeld / AiLeagueStepHeld: AI-vs-AI leagues only (unchanged S2C rule, per-target held-node steps).
+        internal const int AiLeagueFirstHeld = 5, AiLeagueStepHeld = 6, LeagueMonths = 12, LeagueWaveMonths = 3,
             LeagueRepelToBreak = 3, LeagueShakenMonths = 12, LeagueMaxMembers = 4, LeagueReachDays = 45;
         /// <summary>v1129 S2C: an AI realm that took a holding by war within this many months counts as 「用武力擴張」.</summary>
         internal const int LeagueForceMonths = 12;
@@ -162,6 +247,7 @@ namespace Wuxia
         internal void OnPlayerConquered(string nodeId)
         {
             if (FactionWorld.realms == null || string.IsNullOrEmpty(nodeId)) return;
+            VigilanceOnConquest(nodeId); // v1129 T43: 警戒 starts / extends
             foreach (var realm in FactionWorld.realms.Where(r => r.holdings != null && r.holdings.Contains(nodeId)))
             {
                 bool seat = FindFaction(realm.id)?.seat == nodeId;
@@ -225,6 +311,7 @@ namespace Wuxia
             league.lastEnd = "repel";
             league.playerJoined = false;
             league.nextTry = MonthStamp + 6;
+            if (player) LeagueEndedAgainstPlayer();
             if (player)
             {
                 int fameBefore = Reputation;
@@ -239,11 +326,13 @@ namespace Wuxia
         {
             var league = League;
             if (!league.Active) return;
+            bool player = LeagueTargetsPlayer;
             FactionWorld.accords = FactionWorld.accords.Where(a => a.kind != "league").ToArray();
             league.members = Array.Empty<string>();
             league.lastEnd = kind;
             league.playerJoined = false;
             league.nextTry = MonthStamp + 6;
+            if (player) LeagueEndedAgainstPlayer();
             if (kind == "time") { league.timedOut++; league.expired++; }
             else if (kind == "dwindle") league.dwindled++;
             else league.expired++;
@@ -288,6 +377,7 @@ namespace Wuxia
         {
             var league = League;
             NormalizeLeague();
+            VigilanceMonth(news); // v1129 T43
             if (league.Active) LeagueUpkeep();
             news.AddRange(pendingLeagueNews);
             pendingLeagueNews.Clear();
@@ -392,33 +482,64 @@ namespace Wuxia
         private static bool LeagueEligible(MapFaction faction) =>
             faction != null && !faction.Court && !faction.special && faction.type != "foreign";
 
+        /// <summary>
+        /// v1129 T43: the league against the player forms only from 警戒 conquests (<see cref="SiegeVigilance.conquests"/>):
+        /// ≥ 3 → nearby (45 days to any player stronghold), non-friendly (attitude &lt; 25), untied realms that are NOT of the top
+        /// tier; ≥ 7 → the top tier may join too. The same rule decides a re-formation (after the last league ended + more than
+        /// 3 months, see <see cref="LeagueEndedAgainstPlayer"/>). 朝廷／special／外邦 stay excluded (<see cref="LeagueEligible"/>).
+        /// </summary>
         private bool TryFormLeagueAgainstPlayer(List<string> news)
         {
             var league = League;
-            int held = ConqueredNodeCount;
-            int threshold = LeagueFirstHeld + LeagueStepHeld * league.formedCount;
-            if (held < threshold) return false;
-            var map = FactionMap;
-            var owned = OwnedStrongholds();
-            var candidates = FactionWorld.realms.Where(r => Active(r) && r.patron != HeroId)
-                .Select(r => (realm: r, faction: FindFaction(r.id)))
-                .Where(e => LeagueEligible(e.faction) &&
-                    e.realm.id != Story.patronFaction &&
-                    !HasTie(e.realm.id, Diplomacy.Pact | Diplomacy.Alliance | Diplomacy.Merged | Diplomacy.Vassal) &&
-                    Attitude(e.faction) <= 20)
-                .Select(e => (e.realm, e.faction, days: owned.Min(n => map.Route(e.faction.seat, n)?.Days ?? 999)))
-                .Where(e => e.days <= LeagueReachDays)
-                .OrderBy(e => e.days - LeagueFamePriority(e.faction)).ThenByDescending(e => FactionRosterGrade(e.realm.id)).Take(LeagueMaxMembers).ToArray();
-            if (candidates.Length < 2) { league.nextTry = MonthStamp + 3; return false; }
-            Form(candidates.Select(c => c.realm).ToArray(), HeroId);
+            int count = Vigil.conquests;
+            if (!VigilanceActive || count < SiegeTuning.LeagueFirstConquests) return false;
+            bool second = count >= SiegeTuning.LeagueSecondConquests;
+            var candidates = LeagueCandidatesAgainstPlayer(second);
+            if (candidates.Length < SiegeTuning.LeagueMinMembers) { league.nextTry = MonthStamp + SiegeTuning.LeagueRetryMonths; return false; }
+            Form(candidates.Select(Realm).ToArray(), HeroId);
             league.formedCount++;
-            for (int i = 0; i < candidates.Length; i++) ShiftAttitude(candidates[i].faction, -20);
-            news.Add(LeagueText.FormedAgainstPlayer(NameOf(league.leader), candidates.Select(c => c.faction.Label), held));
+            Vigil.windowLeagues++;
+            foreach (string id in candidates) ShiftAttitude(FindFaction(id), SiegeTuning.LeagueFormAttitudeShift);
+            news.Add(LeagueText.FormedAgainstPlayer(NameOf(league.leader), candidates.Select(NameOf), count, second));
             return true;
         }
 
         /// <summary>
-        /// v1129 S2C: a league may also form against an AI realm that holds ≥ 5 / 11 / 17 strongholds (per-target steps) and
+        /// v1129 T43 「最高等級」: the highest 掌門 rank (factions.json <c>leaderRank</c>, the field the 叩關 gate already uses) among
+        /// the living league-eligible AI realms. With the shipped data that is SS: 少林寺、華嶽派、夜雨樓、黑山鐵騎.
+        /// </summary>
+        internal int TopRealmTier()
+        {
+            SeedFactionWorld();
+            return FactionWorld.realms.Where(r => Active(r) && LeagueEligible(FindFaction(r.id)))
+                .Select(r => RankSystem.Index(FindFaction(r.id).leaderRank)).DefaultIfEmpty(-1).Max();
+        }
+
+        internal bool TopTierRealm(string id) => RankSystem.Index(FindFaction(id)?.leaderRank) >= TopRealmTier();
+
+        /// <summary>v1129 T43: eligible members of a league against the player, nearest first (fame priority, then roster grade).</summary>
+        internal string[] LeagueCandidatesAgainstPlayer(bool allowTopTier, int max = LeagueMaxMembers)
+        {
+            SeedFactionWorld();
+            var map = FactionMap;
+            var owned = OwnedStrongholds();
+            int top = TopRealmTier();
+            return FactionWorld.realms.Where(r => Active(r) && r.patron != HeroId)
+                .Select(r => (realm: r, faction: FindFaction(r.id)))
+                .Where(e => LeagueEligible(e.faction) &&
+                    e.realm.id != Story.patronFaction &&
+                    !HasTie(e.realm.id, Diplomacy.Pact | Diplomacy.Alliance | Diplomacy.Merged | Diplomacy.Vassal) &&
+                    Attitude(e.faction) < SiegeTuning.FriendlyAttitude &&
+                    (allowTopTier || RankSystem.Index(e.faction.leaderRank) < top))
+                .Select(e => (e.realm, e.faction, days: owned.Min(n => map.Route(e.faction.seat, n)?.Days ?? 999)))
+                .Where(e => e.days <= LeagueReachDays)
+                .OrderBy(e => e.days - LeagueFamePriority(e.faction)).ThenByDescending(e => FactionRosterGrade(e.realm.id))
+                .Take(max).Select(e => e.realm.id).ToArray();
+        }
+
+        /// <summary>
+        /// v1129 S2C: a league may also form against an AI realm that holds ≥ AiLeagueFirstHeld (+ AiLeagueStepHeld per earlier
+        /// league against it) strongholds and
         /// is either expanding by force (took a holding by war within 12 months) or the strongest power (≥ the player's holdings).
         /// Members: up to 4 eligible realms within 45 days of any of its holdings, not its client, not bound to it by 立約互援.
         /// The player's own league is checked first (unchanged priority).
@@ -435,7 +556,7 @@ namespace Wuxia
             var strongest = realms.OrderByDescending(r => r.holdings.Length).ThenByDescending(r => FactionRosterGrade(r.id)).First();
             foreach (var target in realms.OrderByDescending(r => r.holdings.Length))
             {
-                int threshold = LeagueFirstHeld + LeagueStepHeld * league.aiTargets.Count(t => t == target.id);
+                int threshold = AiLeagueFirstHeld + AiLeagueStepHeld * league.aiTargets.Count(t => t == target.id);
                 if (target.holdings.Length < threshold) continue;
                 bool forceful = target.lastConquest > 0 && MonthStamp - target.lastConquest <= LeagueForceMonths;
                 bool top = target == strongest && target.holdings.Length >= playerHeld &&

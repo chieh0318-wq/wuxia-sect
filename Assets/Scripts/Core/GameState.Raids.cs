@@ -148,6 +148,7 @@ namespace Wuxia
             if (won)
             {
                 LeagueRepelled(raid.faction); // v1129 S: 包圍網 members lose heart when repelled
+                if (Realm(raid.faction) is FactionRealm beaten) beaten.lastRepelled = MonthStamp; // v1129 T43: lowers its next opportunity
                 int goodBefore = GoodFame;
                 Apply(new Yield { silver = 15 });
                 GainReputation(4, ReputationKind.Good);

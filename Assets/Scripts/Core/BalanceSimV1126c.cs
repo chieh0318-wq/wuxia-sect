@@ -31,6 +31,8 @@ namespace Wuxia
             public int hostile, realms, maxRealmHold, playerAttacks, defWin, defLoss, league, leagueFormed, leagueBroken,
                 assaults, assaultWins, aiWars, aiResolved, aiWins, aiAccords, aiGrowth, discTop;
             public float assaultDiff;
+            // v1129 T43: raids split by origin (ultimatum vs 包圍網 wave), defence results, nodes lost, 警戒 month flag
+            public int ultRaids, leagueRaids, ultWin, ultLoss, leagueWin, leagueLoss, nodesLost, vigil, vigilConquests, playerLeague;
         }
 
         private sealed class Run
@@ -45,6 +47,8 @@ namespace Wuxia
             public readonly List<string> personalGrowth = new(); public float diffSum;
             // v1129 S2C: how leagues ended (last sample) and how many were aimed at AI realms
             public int leagueTime, leagueDwindle, leagueRepel, leagueAi, leagueJoined;
+            // v1129 T43: raid origin counters (cumulative), first 包圍網 vs the player, months under 警戒
+            public int ultRaids, leagueRaids, ultWin, ultLoss, leagueWin, leagueLoss, nodesLost, vigilMonths, sampled;
         }
 
         private static string style;
@@ -130,6 +134,7 @@ namespace Wuxia
                     $"{SourceName(src)} {(runs.Count == 0 ? 0 : runs.Average(run => run.repBySource[src])):0}")));
                 md.AppendLine();
                 SandboxSection(md, runs, years, style == "conqueror");
+                T43Section(md, runs, years);
                 md.AppendLine($"攻山：勝 {runs.Sum(r => r.assaultWins)}／敗 {runs.Sum(r => r.assaults - r.assaultWins)}；"
                     + $"守城／來犯：勝 {runs.Sum(r => r.defWin)}／敗 {runs.Sum(r => r.defLoss)}；"
                     + $"AI 宣戰 {runs.Sum(r => r.months.LastOrDefault()?.aiWars ?? 0)} 次、交戰 {runs.Sum(r => r.months.LastOrDefault()?.aiResolved ?? 0)} 次、易主 {runs.Sum(r => r.months.LastOrDefault()?.aiWins ?? 0)} 次；"
@@ -328,8 +333,13 @@ namespace Wuxia
                     assaults = current.assaults, assaultWins = current.assaultWins,
                     aiWars = world.aiWarsDeclared, aiResolved = world.aiWarsResolved, aiWins = world.aiWarsWon, aiAccords = world.aiAccords, aiGrowth = world.aiGrowth,
                     discTop = s.Disciples.Select(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>()))).DefaultIfEmpty(0).Max(),
-                    assaultDiff = current.assaults == 0 ? 0 : current.diffSum / current.assaults
+                    assaultDiff = current.assaults == 0 ? 0 : current.diffSum / current.assaults,
+                    ultRaids = current.ultRaids, leagueRaids = current.leagueRaids, ultWin = current.ultWin, ultLoss = current.ultLoss,
+                    leagueWin = current.leagueWin, leagueLoss = current.leagueLoss, nodesLost = current.nodesLost,
+                    vigil = SimVigilance(s), vigilConquests = SimVigilanceConquests(s), playerLeague = s.LeagueTargetsPlayer ? 1 : 0
                 });
+                current.sampled++;
+                if (SimVigilance(s) > 0) current.vigilMonths++;
                 silverBefore = s.Silver;
             }
             return samples.ToArray();
@@ -675,10 +685,43 @@ namespace Wuxia
             var raid = s.Story.sectRaid;
             var foe = GameState.FindFaction(raid.faction);
             var guards = s.DefenseRoster(raid); // v1129 S2C 守方全員上場 (same as the game)
-            if (guards.Length == 0) { current.defLoss++; s.FinishRaid(false); return; }
-            bool won = foe != null && Fight(new SectCampaign(s, guards, foe, raid));
+            bool won = guards.Length > 0 && foe != null && Fight(new SectCampaign(s, guards, foe, raid));
             if (won) current.defWin++; else current.defLoss++;
+            // v1129 T43: split by origin; a lost non-home target is a stronghold lost (FinishRaid removes it from heldNodes)
+            if (raid.league) { current.leagueRaids++; if (won) current.leagueWin++; else current.leagueLoss++; }
+            else { current.ultRaids++; if (won) current.ultWin++; else current.ultLoss++; }
+            if (!won && raid.target != s.StartNode && s.HoldsNode(raid.target)) current.nodesLost++;
             s.FinishRaid(won);
+        }
+
+        // v1129 T43: 警戒 probes (0 before T43 — the baseline tree has no 警戒 state).
+        private static int SimVigilance(GameState s) => 0;
+        private static int SimVigilanceConquests(GameState s) => 0;
+
+        /// <summary>v1129 T43: per-year raid origin table + league / 警戒 summary (before/after comparison).</summary>
+        private static void T43Section(StringBuilder md, List<Run> runs, int years)
+        {
+            if (runs.Count == 0) return;
+            md.AppendLine("### T43 出兵表（各局合計／每局平均；「年內」新增）");
+            md.AppendLine();
+            md.AppendLine("| 年 | 據點(中位) | 通牒來犯 合計(每局) | 聯軍來犯 合計(每局) | 通牒守 勝/敗 | 聯軍守 勝/敗 | 失守據點 合計 | 年末對玩家包圍網中 | 年末警戒中 |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|---|");
+            for (int year = 1; year <= years; year++)
+            {
+                int index = year * 12 - 1, prev = index - 12;
+                var live = runs.Where(r => r.months.Length > index).ToArray();
+                int Sum(Func<Sample, int> pick) => live.Sum(r => pick(r.months[index]) - (prev >= 0 ? pick(r.months[prev]) : 0));
+                float Avg(Func<Sample, int> pick) => live.Length == 0 ? 0 : Sum(pick) / (float)live.Length;
+                md.AppendLine($"| {year} | {Median(live.Select(r => r.months[index].held))} | {Sum(x => x.ultRaids)} ({Avg(x => x.ultRaids):0.0}) | {Sum(x => x.leagueRaids)} ({Avg(x => x.leagueRaids):0.0}) | " +
+                    $"{Sum(x => x.ultWin)}/{Sum(x => x.ultLoss)} | {Sum(x => x.leagueWin)}/{Sum(x => x.leagueLoss)} | {Sum(x => x.nodesLost)} | " +
+                    $"{live.Count(r => r.months[index].playerLeague > 0)}/{live.Length} | {live.Count(r => r.months[index].vigil > 0)}/{live.Length} |");
+            }
+            md.AppendLine();
+            md.AppendLine($"- 對玩家包圍網首次成立：{Percentiles(runs.Select(r => r.firstLeague).ToArray(), runs.Count)}");
+            md.AppendLine($"- 對玩家包圍網成立次數（各局）：{string.Join("、", runs.Select(r => r.months.LastOrDefault()?.leagueFormed ?? 0))}；合計 {runs.Sum(r => r.months.LastOrDefault()?.leagueFormed ?? 0)}");
+            md.AppendLine($"- 警戒覆蓋率（處於警戒的月份比例）：{(runs.Sum(r => r.sampled) == 0 ? 0 : runs.Sum(r => r.vigilMonths) * 100f / runs.Sum(r => r.sampled)):0}%");
+            md.AppendLine($"- 守城總計：勝 {runs.Sum(r => r.defWin)}／敗 {runs.Sum(r => r.defLoss)}（勝率 {runs.Sum(r => r.defWin) * 100f / Math.Max(1, runs.Sum(r => r.defWin + r.defLoss)):0}%）");
+            md.AppendLine();
         }
     }
 }

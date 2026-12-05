@@ -49,6 +49,15 @@ namespace Wuxia
             public int leagueTime, leagueDwindle, leagueRepel, leagueAi, leagueJoined;
             // v1129 T43: raid origin counters (cumulative), first 包圍網 vs the player, months under 警戒
             public int ultRaids, leagueRaids, ultWin, ultLoss, leagueWin, leagueLoss, nodesLost, vigilMonths, sampled;
+            // v1129 T44: one read-only probe per 守城 (strengths at the moment of the raid; no RNG consumed)
+            public readonly List<DefenseProbe> probes = new();
+        }
+
+        /// <summary>v1129 T44 守城探針: who stood, how strong, and what the AI's would-win check says now.</summary>
+        private sealed class DefenseProbe
+        {
+            public bool home, detected, league, won, predictedAttackerWin;
+            public int guards, homeAll, everyone, defGrade, allGrade, attGrade, attCount, foeHelpers, allyHelpers, heroGrade, maxDisciple, prep, warnLeft;
         }
 
         private static string style;
@@ -135,6 +144,7 @@ namespace Wuxia
                 md.AppendLine();
                 SandboxSection(md, runs, years, style == "conqueror");
                 T43Section(md, runs, years);
+            T44Section(md, runs);
                 md.AppendLine($"攻山：勝 {runs.Sum(r => r.assaultWins)}／敗 {runs.Sum(r => r.assaults - r.assaultWins)}；"
                     + $"守城／來犯：勝 {runs.Sum(r => r.defWin)}／敗 {runs.Sum(r => r.defLoss)}；"
                     + $"AI 宣戰 {runs.Sum(r => r.months.LastOrDefault()?.aiWars ?? 0)} 次、交戰 {runs.Sum(r => r.months.LastOrDefault()?.aiResolved ?? 0)} 次、易主 {runs.Sum(r => r.months.LastOrDefault()?.aiWins ?? 0)} 次；"
@@ -685,13 +695,69 @@ namespace Wuxia
             var raid = s.Story.sectRaid;
             var foe = GameState.FindFaction(raid.faction);
             var guards = s.DefenseRoster(raid); // v1129 S2C 守方全員上場 (same as the game)
+            var probe = ProbeDefense(s, raid, foe, guards); // v1129 T44 (read-only, RNG state restored)
             bool won = guards.Length > 0 && foe != null && Fight(new SectCampaign(s, guards, foe, raid));
+            probe.won = won;
+            current.probes.Add(probe);
             if (won) current.defWin++; else current.defLoss++;
             // v1129 T43: split by origin; a lost non-home target is a stronghold lost (FinishRaid removes it from heldNodes)
             if (raid.league) { current.leagueRaids++; if (won) current.leagueWin++; else current.leagueLoss++; }
             else { current.ultRaids++; if (won) current.ultWin++; else current.ultLoss++; }
             if (!won && raid.target != s.StartNode && s.HoldsNode(raid.target)) current.nodesLost++;
             s.FinishRaid(won);
+        }
+
+        private static DefenseProbe ProbeDefense(GameState s, SectRaid raid, MapFaction foe, string[] guards)
+        {
+            var random = UnityEngine.Random.state;
+            try
+            {
+                var all = s.DefenseRoster(raid, ignoreDistance: true);
+                var attackers = s.RaidRoster(raid);
+                return new DefenseProbe
+                {
+                    home = raid.target == s.StartNode, detected = raid.detected, league = raid.league,
+                    guards = guards.Length, homeAll = all.Length, everyone = 1 + s.Disciples.Count(d => d != null),
+                    defGrade = guards.Sum(s.SimPersonGrade), allGrade = all.Sum(s.SimPersonGrade),
+                    attGrade = attackers.Sum(s.SimSafeGrade), attCount = attackers.Length,
+                    foeHelpers = raid.foeHelpers?.Length ?? 0, allyHelpers = s.RaidAidUnits(raid).Length,
+                    heroGrade = s.SimPersonGrade(GameState.HeroId),
+                    maxDisciple = s.Disciples.Where(d => d != null).Select(d => s.SimPersonGrade(d.id)).DefaultIfEmpty(0).Max(),
+                    prep = raid.preparation, warnLeft = s.RaidDaysLeft(raid),
+                    predictedAttackerWin = foe != null && s.SimWouldAttackNow(raid)
+                };
+            }
+            finally { UnityEngine.Random.state = random; }
+        }
+
+        /// <summary>v1129 T44: 守城探針 summary (Part C evidence; read-only).</summary>
+        private static void T44Section(StringBuilder md, List<Run> runs)
+        {
+            var all = runs.SelectMany(r => r.probes).ToArray();
+            if (all.Length == 0) return;
+            md.AppendLine("### T44 守城探針（每次守城當下；唯讀）");
+            md.AppendLine();
+            md.AppendLine("| 類別 | 次數 | 守勝 | 上場/在家可戰/全門(平均) | 守方品級和(上場/在家) | 攻方品級和(人數) | 攻/守比 | 各派助攻(平均) | 我方助陣(平均) | 佈防 | 已探明 | 掌門品級 | 最強弟子品級 | AI 此刻仍判攻方勝 | 空陣 |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+            void Row(string label, DefenseProbe[] p)
+            {
+                if (p.Length == 0) return;
+                float A(Func<DefenseProbe, float> f) => p.Average(f);
+                md.AppendLine($"| {label} | {p.Length} | {p.Count(x => x.won)} | {A(x => x.guards):0.0}/{A(x => x.homeAll):0.0}/{A(x => x.everyone):0.0} | " +
+                    $"{A(x => x.defGrade):0.0}/{A(x => x.allGrade):0.0} | {A(x => x.attGrade):0.0}({A(x => x.attCount):0.0}) | {A(x => x.attGrade) / Math.Max(1f, A(x => x.defGrade)):0.00} | " +
+                    $"{A(x => x.foeHelpers):0.0} | {A(x => x.allyHelpers):0.0} | {A(x => x.prep):0.0} | {p.Count(x => x.detected)} | {A(x => x.heroGrade):0.0} | {A(x => x.maxDisciple):0.0} | " +
+                    $"{p.Count(x => x.predictedAttackerWin)}（其中守敗 {p.Count(x => x.predictedAttackerWin && !x.won)}） | {p.Count(x => x.guards == 0)} |");
+            }
+            Row("全部", all);
+            Row("總舵", all.Where(x => x.home).ToArray());
+            Row("外地據點", all.Where(x => !x.home).ToArray());
+            Row("通牒", all.Where(x => !x.league).ToArray());
+            Row("包圍網", all.Where(x => x.league).ToArray());
+            var remote = all.Where(x => !x.home).ToArray();
+            if (remote.Length > 0)
+                md.AppendLine($"\n- 外地據點：距離規則使上場人數由在家可戰 {remote.Average(x => x.homeAll):0.0} 降為 {remote.Average(x => x.guards):0.0}；" +
+                    $"已探明 {remote.Count(x => x.detected)}/{remote.Length}，示警至抵達平均 {remote.Where(x => x.warnLeft >= 0).Select(x => (float)x.warnLeft).DefaultIfEmpty(0).Average():0} 日。");
+            md.AppendLine();
         }
 
         // v1129 T43: 警戒 probes (the baseline tree had no 警戒 state and reported 0).

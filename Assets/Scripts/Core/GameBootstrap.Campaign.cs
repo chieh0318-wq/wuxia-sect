@@ -68,6 +68,7 @@ namespace Wuxia
                     lines.Add("守山時全員上場：場上四人，其餘在後備輪替。");
                 }
                 else lines.Add(state.RaidReady ? "敵軍突然現身，守軍來不及選陣。" : "山道出現陌生人馬，來犯者身分未明。");
+                lines.AddRange(state.DefenseReachLines(raid)); // v1129 T44 守城支援距離
                 if (state.RaidReady)
                 {
                     buttons.Add(("門派戰役 ›", StartDefensiveCampaign));
@@ -98,13 +99,17 @@ namespace Wuxia
                     lines.Add($"{label}｜{blocked}");
                     return;
                 }
+                // v1129 T44: a 守將 must be at the target or reach it in time; the picker shows the real days.
+                bool garrison = order == RaidOrder.Garrison;
                 buttons.Add((label + " ›", () => ui.ChooseAssignment(state, label, "campaign", limit, party =>
                 {
                     string result = state.RunRaidOrder(order, party);
                     ui.Refresh(state);
                     ShowRaidDesk();
                     ui.Message(result);
-                }, ShowRaidDesk, id => state.RaidChance(order, id))));
+                }, ShowRaidDesk, id => state.RaidChance(order, id),
+                    preview: garrison ? (Func<string, string>)(id => $"{state.SparName(id)}：{state.DefenseReachOf(raid, id).Reason}") : null,
+                    extraBlock: garrison ? (Func<string, string>)(id => state.DefenseReachBlock(raid, id)) : null)));
             }
         }
 
@@ -115,7 +120,7 @@ namespace Wuxia
             var foe = GameState.FindFaction(raid.faction);
             // v1129 S2C 守方全員上場: assigned 守將 first, then everyone able at home (four on the field, the rest in reserve).
             var guards = state.DefenseRoster(raid);
-            if (guards.Length == 0) { ui.Message(state.FinishRaid(false, "山中無將可出戰。")); ShowRaidDesk(); return; }
+            if (guards.Length == 0) { ui.Message(state.FinishRaid(false, NoDefenderPrefix(raid))); ShowRaidDesk(); return; }
             ui.CloseModal(force: true);
             OpenCampaign(new SectCampaign(state, guards, foe, raid),
                 $"門派戰役　{state.WarNode(raid.target)}守備", foe, 0, () => state.RaidReady, won =>
@@ -128,6 +133,10 @@ namespace Wuxia
                 }, ShowRaidDesk);
         }
 
+        /// <summary>v1129 T44: same empty-roster outcome as before; the prefix says when distance (not injury) left the node bare.</summary>
+        private string NoDefenderPrefix(SectRaid raid) =>
+            state.DefenseRoster(raid, ignoreDistance: true).Length > 0 ? "無人趕得及馳援，" : "山中無將可出戰。";
+
         private void StartGateDefense()
         {
             if (!state.RaidReady || campaignOpen || ui.BattleOpen) return;
@@ -135,7 +144,7 @@ namespace Wuxia
             var foe = GameState.FindFaction(raid.faction);
             if (foe == null) return;
             var guards = state.DefenseRoster(raid);
-            if (guards.Length == 0) { ui.Message(state.FinishRaid(false, "山中無將可出戰。")); ShowRaidDesk(); return; }
+            if (guards.Length == 0) { ui.Message(state.FinishRaid(false, NoDefenderPrefix(raid))); ShowRaidDesk(); return; }
             ui.CloseModal(force: true);
             if (controls != null) controls.enabled = false;
             foreach (string id in guards) state.StrainRecruit(id);

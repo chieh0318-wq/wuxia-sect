@@ -122,6 +122,7 @@ namespace Wuxia
             ShowCommands();
             if (!string.IsNullOrEmpty(message)) ui.Message(message);
             if (!capturing) state.Save();
+            if (!capturing && state.PendingShareBags.Length > 0) ShowPendingShares(null); // v1129 T50: duplicate-manual shares
         }
 
         private static List<(string, string)> Rows(IEnumerable<GameEffect> effects, IList<string> texts)

@@ -69,6 +69,20 @@ namespace Wuxia
             "c_bencao", "c_wansan", "c_datie", "c_jizhang", "c_fentian", "c_hangtu_rumen", "c_mengxue",
         };
 
+        /// <summary>
+        /// v1129 T50: the second C-tier 入門冊 on each line (15). Placed the inverse of T49 so both pools carry both kinds:
+        /// combat second C on the bookstall, production second C in the 破廟. Kept apart from <see cref="IntroC"/> so the
+        /// T49 derivation checks stay on the first C.
+        /// </summary>
+        internal static readonly string[] IntroC2 =
+        {
+            "c2_duanda", "c2_guntang", "c2_huishen", "c2_jili", "c2_yuejian", "c2_bengqi", "c2_paigun", "c2_jiqing",
+            "c2_tuina", "c2_jiantang", "c2_duanchui", "c2_shihuo", "c2_nongyan", "c2_shengmo", "c2_miaohong",
+        };
+
+        /// <summary>Any T49／T50 C 入門冊 (kept out of the sandbox NPC fallback kit).</summary>
+        internal static bool IsIntroC(string id) => IntroC.Contains(id) || IntroC2.Contains(id);
+
         /// <summary>v1129 T49: B arts deliberately left out of both pools (story／personal／sect-signature), with the reason.</summary>
         internal static readonly (string art, string reason)[] Excluded =
         {
@@ -102,6 +116,11 @@ namespace Wuxia
             Shop("c_mengxue"),
             Temple("c_changquan"), Temple("c_podao"), Temple("c_xiaoshan_rumen"), Temple("c_danwan"), Temple("c_dengshan_bu"),
             Temple("c_zhanzhuang"), Temple("c_bailagan"), Temple("c_wuyin_tiaoxi"),
+            // v1129 T50: second C — combat on the bookstall, production in the 破廟 (inverse of T49).
+            Shop("c2_duanda"), Shop("c2_guntang"), Shop("c2_huishen"), Shop("c2_jili"), Shop("c2_yuejian"), Shop("c2_bengqi"),
+            Shop("c2_paigun"), Shop("c2_jiqing"),
+            Temple("c2_tuina"), Temple("c2_jiantang"), Temple("c2_duanchui"), Temple("c2_shihuo"), Temple("c2_nongyan"),
+            Temple("c2_shengmo"), Temple("c2_miaohong"),
         };
 
         internal static Row[] Pool(string roadId) => Rows.Where(row => row.channel == roadId && MartialArts.Find(row.art) != null).ToArray();
@@ -121,9 +140,8 @@ namespace Wuxia
             FactionUltimateIssued(artId));
 
         /// <summary>
-        /// A source grants a manual: first copy goes to the warehouse; a duplicate stays out and the on-claim 潛力 XP of
-        /// its tier (80／120／180, no cap／rank +1) is split among the outing members exactly like <see cref="OutingCapRewards"/>
-        /// (v1129 T49: 平分 — integer share, remainder to the worker, per-member ceiling).
+        /// A source grants a manual: first copy goes to the warehouse; a duplicate stays out and the on-claim 潛力 XP of its
+        /// tier (80／120／180, no cap／rank +1) becomes player-assigned shares (v1129 T50, <see cref="DuplicateManualXp"/>).
         /// </summary>
         internal string StoreOrConvertManual(string artId, string worker, IEnumerable<string> members)
         {
@@ -133,33 +151,15 @@ namespace Wuxia
             return DuplicateManualXp(art, worker, members);
         }
 
+        /// <summary>
+        /// v1129 T50: an outing duplicate → shares for the members who went out AND train the line. With a live UI the bag
+        /// waits for the picker; otherwise (sim／AI／audit) it is written at once by the T49 OutingCapRewards even split.
+        /// </summary>
         internal string DuplicateManualXp(MartialArt art, string worker, IEnumerable<string> members)
         {
             var people = (members ?? Array.Empty<string>()).Where(id => !string.IsNullOrEmpty(id)).Distinct().ToArray();
-            string head = $"《{art.name}》秘笈門中已有，不再入庫";
-            if (people.Length == 0) return $"{head}（此來源沒有出行的人，不發經驗）。";
-            int total = ManualClaimXp(art.tier);
-            string lineName = EffectText.LineName(art.category);
-            // Same share as OutingCapRewards: total / n, remainder to the worker (or the first member), per-member ceiling.
-            var shares = people.Select(id =>
-            {
-                int share = OutingShare(total, worker, people, id);
-                var line = Array.Find(MemberLines(id), entry => entry?.id == art.category);
-                float applied = line == null ? 0 : share - RankSystem.AddCapProgress(line, share, RankSystem.Index(OutingCeiling(id)));
-                return (id, share, lineless: line == null, applied);
-            }).ToArray();
-            if (people.Length == 1)
-            {
-                var (id, _, lineless, applied) = shares[0];
-                if (lineless) return $"{head}：{SparName(id)}未習{lineName}，無從吸收。";
-                return $"{head}：{SparName(id)}因重複的《{art.name}》獲得 {applied:0.##} 點{lineName}潛力經驗。";
-            }
-            string Note((string id, int share, bool lineless, float applied) s) =>
-                s.lineless ? $"（未習{lineName}，無從吸收）" : s.applied < s.share ? $"（可用 {s.applied:0.##}）" : "";
-            bool plain = total % people.Length == 0 && shares.All(s => Note(s).Length == 0);
-            string split = plain ? $"平分各 {total / people.Length}"
-                : "平分：" + string.Join("、", shares.Select(s => $"{SparName(s.id)} {s.share}{Note(s)}"));
-            return $"{head}：{string.Join("、", people.Select(SparName))}因重複的《{art.name}》共獲 {total} 點{lineName}潛力經驗，{split}。";
+            if (people.Length == 0) return $"《{art.name}》秘笈門中已有，不再入庫（此來源沒有出行的人，不發經驗）。";
+            return OfferShares(art, NewShareBag(art, ShareOuting, worker, people));
         }
 
         /// <summary>Preview for the 「影響」 line of an outing choice that grants a manual.</summary>
@@ -167,13 +167,9 @@ namespace Wuxia
         {
             var art = MartialArts.Find(artId);
             if (art == null || !SectObtainedManual(artId)) return $"《{art?.name ?? artId}》秘笈 ×1 入庫";
-            var people = (members ?? Array.Empty<string>()).Where(id => !string.IsNullOrEmpty(id)).Distinct().ToArray();
             int total = ManualClaimXp(art.tier);
             string lineName = EffectText.LineName(art.category);
-            if (people.Length <= 1)
-                return $"《{art.name}》門中已有：{(people.Length == 1 ? SparName(people[0]) : "同行者")}得{lineName}潛力經驗 +{total}";
-            return $"《{art.name}》門中已有：同行者平分{lineName}潛力經驗 {total}（" +
-                string.Join("、", people.Select(id => $"{SparName(id)} {OutingShare(total, worker, people, id)}")) + "）";
+            return $"《{art.name}》門中已有：{lineName}經驗 {total / ManualShareXp} 份（{ShareText(total)}），由你分給同行且習{lineName}者（未分則平分）";
         }
 
         /// <summary>Road choices; the 市集舊書攤 / 破廟舊經 events put two pool manuals (rotating each 旬) before their fixed exit.</summary>

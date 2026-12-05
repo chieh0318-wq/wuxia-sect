@@ -42,7 +42,15 @@ namespace Wuxia
             {
                 var manuals = (state.Story.inventory ?? Array.Empty<StoryValue>()).Where(entry => entry != null &&
                     entry.value > 0 && entry.id.StartsWith(GameState.StoredManualPrefix, StringComparison.Ordinal)).ToArray();
-                if (manuals.Length == 0) Empty();
+                // v1129 T50: duplicate-manual XP shares still waiting for the player.
+                foreach (var bag in state.PendingShareBags.Where(entry => entry != null).ToArray())
+                {
+                    var owed = MartialArts.Find(bag.art);
+                    ui.CreationChoice($"待分配：《{owed?.name ?? bag.art}》{EffectText.LineName(owed?.category)}經驗 {GameState.RemainingShares(bag)}／{bag.shares} 份",
+                        $"{GameState.ShareText(bag.total)}；逾一旬未分配則交由門規。", null,
+                        () => ShowShareBag(bag, () => ShowSectInventory(2)), icon: owed == null ? null : UiKit.SkillIcon(owed.category));
+                }
+                if (manuals.Length == 0 && state.PendingShareBags.Length == 0) Empty();
                 foreach (var entry in manuals)
                 {
                     string artId = entry.id.Substring(GameState.StoredManualPrefix.Length);

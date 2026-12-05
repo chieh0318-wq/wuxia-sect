@@ -182,11 +182,12 @@ namespace Wuxia
             Check(Count(state, art.id) == 1, "first 秘境 copy goes to the warehouse");
             var a = LineOf(state, Walker, "fist");
             var b = LineOf(state, Second, "fist");
-            // v1129 T49: the duplicate's claim XP is split (OutingCapRewards): two members → 60 each.
+            // v1129 T49／T50: the duplicate's claim XP becomes shares; with no picker (audit) the fallback is the
+            // OutingCapRewards even split among members who train the line: two members → 60 each.
             var ea = XpOnly(a, 60);
             var eb = XpOnly(b, 60);
             var lines = state.GrantRealmRewards(site.rewards, Walker, party, _ => 1);
-            string expected = "《蘭花拂穴手》秘笈門中已有，不再入庫：行者甲、行者乙因重複的《蘭花拂穴手》共獲 120 點拳掌潛力經驗，平分各 60。";
+            string expected = "《蘭花拂穴手》秘笈門中已有，不再入庫：未分配的 3 份（共 120 點）依門規平分給同行且習拳掌者：行者甲 60、行者乙 60。";
             Check(Count(state, art.id) == 1 && lines.Contains(expected) && Same(a, ea) && Same(b, eb), "second 秘境 copy → party XP, no stack");
 
             // Road visit (琴叟) with a two-person patrol, after the art was already claimed (not in the warehouse any more).
@@ -201,8 +202,8 @@ namespace Wuxia
             var otherExpected = XpOnly(other, 40);
             lines = patrol.ResolveRoad(road.choices[1], true, Walker, party);
             Check(Count(patrol, "pingsha_luoyan") == 0 && Same(other, otherExpected) &&
-                lines.Any(line => line.Contains("行者甲、行者乙因重複的《平沙落雁》共獲 80 點音律潛力經驗，平分各 40")), "already-claimed art → patrol XP (split)");
-            Check(patrol.RoadImpact(road.choices[0], Walker, party).Contains("《平沙落雁》門中已有：同行者平分音律潛力經驗 80（行者甲 40、行者乙 40）"),
+                lines.Any(line => line.Contains("未分配的 2 份（共 80 點）依門規平分給同行且習音律者：行者甲 40、行者乙 40")), "already-claimed art → patrol XP (split)");
+            Check(patrol.RoadImpact(road.choices[0], Walker, party).Contains("《平沙落雁》門中已有：音律經驗 2 份（每份 40，共 80），由你分給同行且習音律者（未分則平分）"),
                 "impact line shows the split");
 
             // A disciple who learned it elsewhere counts as 已取得.
@@ -222,21 +223,20 @@ namespace Wuxia
             var heroExpected = XpOnly(hero, 80);
             var lines = solo.ResolveRoad(road.choices[0], true);
             Check(Count(solo, "pingsha_luoyan") == 1 && Same(hero, heroExpected) &&
-                lines.Any(line => line.Contains($"{solo.Protagonist.name}因重複的《平沙落雁》獲得 80 點音律潛力經驗")), "琴叟 solo patrol → worker XP");
+                lines.Any(line => line.Contains($"未分配的 2 份（共 80 點）依門規全數給 {solo.Protagonist.name}")), "琴叟 solo patrol → worker XP");
 
-            // 征服勢力: no outing party → no warehouse stack, no XP, one log line.
+            // 征服勢力: no warehouse stack; v1129 T50: the XP becomes shares for any in-sect member who trains the line,
+            // default (no picker) = the member highest on that line.
             var conquest = new GameState(data);
             conquest.Story.mapNode = "xiaoshan";
             conquest.RegisterHomeTerritory();
             conquest.StoreRealmManual("luohan_quan");
-            var fist = LineOf(conquest, Hero, "fist");
-            string fistBefore = JsonUtility.ToJson(fist);
             conquest.Story.heldNodes = (conquest.Story.heldNodes ?? Array.Empty<string>()).Append("songshan").ToArray();
             lines = conquest.GrantFactionUltimates();
             Check(Count(conquest, "luohan_quan") == 1 && conquest.FactionUltimateIssued("luohan_quan") &&
-                Count(conquest, "art_dc7742b0") == 1 && JsonUtility.ToJson(fist) == fistBefore &&
-                lines.Contains("《伏虎羅漢拳》秘笈門中已有，不再入庫（此來源沒有出行的人，不發經驗）。") &&
-                lines.Any(line => line.StartsWith("門派武學：") && !line.Contains("伏虎羅漢拳")), "征服勢力 duplicate: no stack, no XP, logged");
+                Count(conquest, "art_dc7742b0") == 1 &&
+                lines.Any(line => line.StartsWith("《伏虎羅漢拳》秘笈門中已有，不再入庫：未分配的 2 份（共 80 點）依門規給門中拳掌階位最高的 ")) &&
+                lines.Any(line => line.StartsWith("門派武學：") && !line.Contains("伏虎羅漢拳")), "征服勢力 duplicate: no stack, shares → highest on the line, logged");
         }
 
         private static void ShopAndRoad(GameData data)
@@ -277,7 +277,7 @@ namespace Wuxia
                 var line = buyer.MemberLines(Walker).FirstOrDefault(entry => entry.id == art.category);
                 var lines = buyer.ResolveRoad(choice, true, Walker, new[] { Walker });
                 Check(Count(buyer, row.art) == 1 && lines.Any(text => text.Contains(line == null
-                    ? $"行者甲未習{EffectText.LineName(art.category)}，無從吸收" : $"行者甲因重複的《{art.name}》獲得 80 點")),
+                    ? $"同行者無人習{EffectText.LineName(art.category)}，80 點經驗無人可得" : "未分配的 2 份（共 80 點）依門規全數給 行者甲")),
                     $"duplicate buy {row.art} → buyer XP");
             }
             var reader = WithWalkers(data);

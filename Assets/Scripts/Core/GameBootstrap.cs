@@ -62,6 +62,7 @@ namespace Wuxia
                 if (Screen.width < 1600 || Screen.height < 900)
                     Screen.SetResolution(sysW, sysH, FullScreenMode.FullScreenWindow);
             }
+            GameState.ShareUiLive = !Application.isBatchMode && capture < 0 && diplomacyCapture < 0; // v1129 T50 share picker
             BootStep("scene", ConfigureScene);
             AudioManager.Initialize(); // M2-B audio
             BootStep("HUD", () => ui = new SectUI(RequestEndMonth)); // v1126e #5: confirm while AP is left
@@ -469,6 +470,7 @@ namespace Wuxia
 
         private void OnDestroy()
         {
+            GameState.ShareUiLive = false;
             ui?.Destroy();
             world?.Destroy();
             Destroy(mountainSky);

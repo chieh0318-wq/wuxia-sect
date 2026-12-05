@@ -15,7 +15,7 @@ namespace Wuxia
             var data = GameData.Load();
             // v1129 T49: the new C 入門冊 are covered by T49AuditV1129; T46 keeps its two A+ production manuals.
             var production = MartialArts.All.Where(art => !art.Combat && art.source is "realm" or "manual" &&
-                !T48ManualSources.IntroC.Contains(art.id)).ToArray();
+                !T48ManualSources.IsIntroC(art.id)).ToArray();
             Check(production.Select(art => art.id).OrderBy(id => id)
                 .SequenceEqual(new[] { "jiangshen_cuiren", "taiyi_huandan" }), "production manual catalogue");
             foreach (var art in production)

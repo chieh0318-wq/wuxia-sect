@@ -208,7 +208,7 @@ namespace Wuxia
                 buyer.ResolveRoad(choice, true, A, new[] { A });
                 Check(Count(buyer, row.art) == 1 && buyer.Silver == silver - choice.cost.silver, $"buy {art.name}");
                 var lines = buyer.ResolveRoad(choice, true, A, new[] { A });
-                Check(Count(buyer, row.art) == 1 && lines.Any(text => text.Contains($"行者甲因重複的《{art.name}》獲得 80 點")), $"duplicate {art.name} → solo XP 80");
+                Check(Count(buyer, row.art) == 1 && lines.Any(text => text.Contains("未分配的 2 份（共 80 點）依門規全數給 行者甲")), $"duplicate {art.name} → solo XP 80 (T50 fallback)");
             }
             foreach (var row in shrine.Where(row => T48ManualSources.IntroC.Contains(row.art)))
             {
@@ -267,57 +267,55 @@ namespace Wuxia
             Debug.Log($"T49 B NO SOURCE|{string.Join("、", unsourced.Select(art => art.name))}");
         }
 
+        /// <summary>
+        /// v1129 T50: the T49 even split is now the fallback of the share bag (no live picker in audits). Eligible = members
+        /// who train the line, so a lineless member no longer holds a share.
+        /// </summary>
         private static void Split(GameData data)
         {
-            var art = MartialArts.Find("tiexian_quan"); // B, 80
+            const string Head = "《鐵線拳》秘笈門中已有，不再入庫：";
+            var art = MartialArts.Find("tiexian_quan"); // B, 80 = 2 shares of 40
             // N = 3, uneven: 80 / 3 = 26 each, remainder 2 to the worker (OutingCapRewards rule).
             var state = Walkers(data);
             var members = new[] { A, B, C };
             var before = members.Select(id => XpOnly(LineOf(state, id, "fist"), id == A ? 28 : 26, RankSystem.CreationMaxCap)).ToArray();
             string text = state.DuplicateManualXp(art, A, members);
-            Check(text == "《鐵線拳》秘笈門中已有，不再入庫：行者甲、行者乙、行者丙因重複的《鐵線拳》共獲 80 點拳掌潛力經驗，平分：行者甲 28、行者乙 26、行者丙 26。" &&
+            Check(text == Head + "未分配的 2 份（共 80 點）依門規平分給同行且習拳掌者：行者甲 28、行者乙 26、行者丙 26。" &&
                 members.Select((id, i) => Same(LineOf(state, id, "fist"), before[i])).All(ok => ok), $"N=3 remainder to the worker: {text}");
             var preview = state.OutingCapRewards(80, A, members, preview: true).ToArray();
             Check(preview[0].EndsWith("+28") && preview[1].EndsWith("+26") && preview[2].EndsWith("+26"), "same shares as OutingCapRewards");
-            // Worker outside the party → remainder to the first member.
             var outside = Walkers(data);
-            Check(outside.DuplicateManualXp(art, Hero, new[] { B, C, A }).EndsWith("平分：行者乙 28、行者丙 26、行者甲 26。"), "remainder to the first member when the worker is not in the party");
-            // N = 2, even (A tier 120) → plain 平分各 60.
+            Check(outside.DuplicateManualXp(art, Hero, new[] { B, C, A }).EndsWith("：行者乙 28、行者丙 26、行者甲 26。"), "remainder to the first member when the worker is not in the party");
             var even = Walkers(data);
             var lan = MartialArts.Find("lanhua_fuxue");
             Check(even.DuplicateManualXp(lan, A, new[] { A, B }) ==
-                "《蘭花拂穴手》秘笈門中已有，不再入庫：行者甲、行者乙因重複的《蘭花拂穴手》共獲 120 點拳掌潛力經驗，平分各 60。", "N=2 even split");
-            // N = 1 → the whole amount.
+                "《蘭花拂穴手》秘笈門中已有，不再入庫：未分配的 3 份（共 120 點）依門規平分給同行且習拳掌者：行者甲 60、行者乙 60。", "N=2 even split");
             var solo = Walkers(data);
             var soloLine = LineOf(solo, A, "fist");
             var soloExpected = XpOnly(soloLine, 80, RankSystem.CreationMaxCap);
-            Check(solo.DuplicateManualXp(art, A, new[] { A }) == "《鐵線拳》秘笈門中已有，不再入庫：行者甲因重複的《鐵線拳》獲得 80 點拳掌潛力經驗。" &&
+            Check(solo.DuplicateManualXp(art, A, new[] { A }) == Head + "未分配的 2 份（共 80 點）依門規全數給 行者甲。" &&
                 Same(soloLine, soloExpected), "N=1 gets the whole 80");
-            // Lineless member keeps its share slot (OutingCapRewards does not re-divide) and absorbs nothing.
+            // T50: a lineless member is not a recipient — the two who train 拳掌 split the 80.
             var lineless = Walkers(data);
             lineless.Disciples.Find(d => d.id == C).lines = new[] { new SkillLine { id = "sword", rank = "E", cap = "E" } };
-            Check(lineless.DuplicateManualXp(art, A, members).EndsWith("平分：行者甲 28、行者乙 26、行者丙 26（未習拳掌，無從吸收）。"), "lineless member: share shown, not absorbed");
-            // Ceiling: a disciple already at the creation cap A+ cannot absorb (OutingCapRewards ceiling).
+            Check(lineless.DuplicateManualXp(art, A, members).EndsWith("同行且習拳掌者：行者甲 40、行者乙 40。"), "lineless member excluded from the split");
             var capped = Walkers(data);
             var top = LineOf(capped, B, "fist");
             top.rank = top.cap = RankSystem.CreationMaxCap;
             top.capProgress = 0;
             Check(capped.DuplicateManualXp(lan, A, new[] { A, B }).Contains("行者乙 60（可用 0）"), "per-member ceiling from OutingCapRewards");
-            // Real flow: 秘境 duplicate with three members (A tier 120 → 40 each).
             var site = RealmContent.Treasure("tr_suzhou_villa");
             var realm = Walkers(data);
             realm.ClaimTreasure(site, A, members, _ => 1);
             var lines = realm.GrantRealmRewards(site.rewards, A, members, _ => 1);
-            Check(lines.Contains("《蘭花拂穴手》秘笈門中已有，不再入庫：行者甲、行者乙、行者丙因重複的《蘭花拂穴手》共獲 120 點拳掌潛力經驗，平分各 40。"),
+            Check(lines.Contains("《蘭花拂穴手》秘笈門中已有，不再入庫：未分配的 3 份（共 120 點）依門規平分給同行且習拳掌者：行者甲 40、行者乙 40、行者丙 40。"),
                 "秘境 duplicate split three ways");
-            // 影響 preview.
             var road = RealmContent.Data.roadEvents.Single(entry => entry.id == "road_qin_elder");
             var patrol = Walkers(data);
             patrol.StoreRealmManual("pingsha_luoyan");
-            Check(patrol.RoadImpact(road.choices[0], A, members).Contains("《平沙落雁》門中已有：同行者平分音律潛力經驗 80（行者甲 28、行者乙 26、行者丙 26）"),
-                "impact preview shows each share");
-            // Conquest has no party: unchanged T48 line, no XP.
-            Check(state.DuplicateManualXp(art, null, null) == "《鐵線拳》秘笈門中已有，不再入庫（此來源沒有出行的人，不發經驗）。", "conquest no-party unchanged");
+            Check(patrol.RoadImpact(road.choices[0], A, members).Contains("《平沙落雁》門中已有：音律經驗 2 份（每份 40，共 80），由你分給同行且習音律者（未分則平分）"),
+                "impact preview shows the shares");
+            Check(state.DuplicateManualXp(art, null, null) == "《鐵線拳》秘笈門中已有，不再入庫（此來源沒有出行的人，不發經驗）。", "outing call with nobody listed");
             foreach (string sample in new[] { text, even.DuplicateManualXp(lan, A, new[] { A, B }), lineless.DuplicateManualXp(art, A, members) })
                 Debug.Log($"T49 SPLIT SAMPLE {sample}");
         }

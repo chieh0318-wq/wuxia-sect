@@ -77,13 +77,14 @@ namespace Wuxia
                 var issued = new List<string>();
                 foreach (var art in (fullSet ? all : ss).Where(art => !FactionUltimateIssued(art.id)))
                 {
-                    // v1129 T48: a conquest has no outing party — a copy the sect already has is not stored again, no XP.
+                    // v1129 T48／T50: a copy the sect already has is not stored again; its XP becomes shares for any
+                    // in-sect member who trains the line (default without the picker: the highest on that line).
                     bool duplicate = SectObtainedManual(art.id);
                     SetValue(ref Story.flags, FactionUltimateFlag + art.id, 1, false);
                     if (KnowsArt(art.id)) continue;
                     if (duplicate)
                     {
-                        lines.Add(DuplicateManualXp(art, null, null));
+                        lines.Add(FactionDuplicateXp(art));
                         continue;
                     }
                     StoreRealmManual(art.id);

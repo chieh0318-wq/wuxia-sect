@@ -83,12 +83,12 @@ namespace Wuxia
                 .Select(a => a.id).Distinct().ToArray();
             if (arts.Length == 0)
             {
-                // v1129 T49: the new C 入門冊 stay out of NPC kits so existing sandbox fighters keep their seeded art.
+                // v1129 T49／T50: the C 入門冊 (first and second) stay out of NPC kits so existing sandbox fighters keep their seeded art.
                 var choices = MartialArts.All.Where(a => a.category == major && !string.IsNullOrEmpty(a.move)
-                    && RankSystem.Index(a.tier) <= RankSystem.Index(rank) && !T48ManualSources.IntroC.Contains(a.id)).ToArray();
+                    && RankSystem.Index(a.tier) <= RankSystem.Index(rank) && !T48ManualSources.IsIntroC(a.id)).ToArray();
                 if (choices.Length == 0)
                     choices = MartialArts.All.Where(a => a.category == major && !string.IsNullOrEmpty(a.move)
-                        && !T48ManualSources.IntroC.Contains(a.id)).ToArray();
+                        && !T48ManualSources.IsIntroC(a.id)).ToArray();
                 if (choices.Length > 0) arts = new[] { choices[seed % choices.Length].id };
             }
 

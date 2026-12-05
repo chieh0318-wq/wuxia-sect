@@ -353,6 +353,7 @@ namespace Wuxia
                 PatronMonth(report);
                 SandboxAiMonth(report);
             }
+            SettlePendingShares(report); // v1129 T50: share bags left unassigned over a settlement → fallback
             T42ArtsMonth(report); // v1129 T42B: faction arts earned by seat conquest (full set) / 附庸 (SS only)
             report.Lines.Add($"行動力已恢復 {ActionPoints}／{ApMax}。");
             report.Lines.Add($"本旬結餘　銀兩 {Silver}、糧食 {Food}、聲望 {Reputation}");

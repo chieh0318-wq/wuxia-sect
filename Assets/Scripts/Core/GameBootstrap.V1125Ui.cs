@@ -407,9 +407,15 @@ namespace Wuxia
             string advName = friend?.name ?? "軍師";
             ui.ShowMonthScroll(title, lines, net, () =>
             {
-                read?.Invoke();
-                if (capturing || ui.ModalOpen) return;
-                PlayMonthTalks(net, null);
+                void Continue()
+                {
+                    read?.Invoke();
+                    if (capturing || ui.ModalOpen) return;
+                    PlayMonthTalks(net, null);
+                }
+                // v1129 T50: duplicate-manual shares (征服／附庸／併入 or an earlier outing) are assigned before the 旬 opens.
+                if (!capturing && state.PendingShareBags.Length > 0) ShowPendingShares(Continue);
+                else Continue();
             }, advPortrait, advGender, advName);
         }
 

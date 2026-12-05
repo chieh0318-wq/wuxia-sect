@@ -71,9 +71,11 @@ namespace Wuxia
 
         private static void HallWork()
         {
-            float Heal(string art)
+            float Heal(int wit, params string[] arts)
             {
-                var state = Fixture("medicine", "SS", art);
+                var state = Fixture("medicine", "SS", null);
+                state.Protagonist.attrs[AttributeSystem.Index("wit")] = wit;
+                state.Protagonist.arts = arts;
                 var patient = new DiscipleData { id = "patient", injury = 10 };
                 state.Disciples.Add(patient);
                 state.RunHallFunction(HallFor("treat"), new HallFunction { id = "treat" }, null, GameState.HeroId);
@@ -89,9 +91,14 @@ namespace Wuxia
                 return line.progress;
             }
 
-            float healed = Heal(null);
-            Near(Heal("s_huimai"), healed + 1, "S medicine +1");
-            Near(Heal("ss_qihuang"), healed + 2, "SS medicine +2");
+            const string medicineS = "s_huimai", medicineSS = "ss_qihuang";
+            float healed = Heal(10);
+            float boostedHeal = Heal(30);
+            Check(boostedHeal > healed, "medicine attributes improve base healing");
+            Near(Heal(10, medicineS), healed + 1, "S medicine +1");
+            Near(Heal(10, medicineSS), healed + 2, "SS medicine +2");
+            Near(Heal(10, medicineS, medicineSS), healed + 2, "both medicine books use SS");
+            Near(Heal(30, medicineS, medicineSS), boostedHeal + 2, "both medicine books preserve attribute gain");
             Near(Lecture("ss_chuanxin"), Lecture(null) * 1.15f, "SS lecture XP");
             var forge = Fixture("forging", "SS", null);
             float ordinary = forge.ForgeGearOdds(GameState.HeroId)[3];
@@ -165,24 +172,33 @@ namespace Wuxia
         {
             CommerceSettlement();
 
-            foreach (var (rank, art, extra) in new[]
-            {
-                ("S", "s_yinquan", .09f), ("SS", "ss_jiurang", .18f)
-            })
-            {
-                var farm = Fixture("farming", rank, art);
-                var field = new BuildingData { id = "field", income = new Yield { food = 100 } };
-                Near(farm.BuildingMonthAt(0, field).Food, 100f, "farm book needs an assignment");
-                farm.AssignSpecialistForSkill("farming", GameState.HeroId);
-                float quality = AssignmentSystem.Predict(farm, "farming", GameState.HeroId).Quality;
-                Near(farm.FarmingManualQuality(GameState.HeroId), extra, "farm pre-clamp quality step");
-                Near(farm.BuildingMonthAt(0, field).Food, 100 * Mathf.Clamp((quality + extra) * 1.15f, .9f, 1.85f),
-                    "farm monthly specialist yield");
-            }
+            const string farmS = "s_yinquan", farmSS = "ss_jiurang";
+            var farm = Fixture("farming", "C", farmSS);
+            var field = new BuildingData { id = "field", income = new Yield { food = 100 } };
+            int constitution = AttributeSystem.Index("con");
+            farm.Protagonist.attrs[constitution] = 10;
+            Near(farm.BuildingMonthAt(0, field).Food, 100f, "farm book needs an assignment");
+            farm.AssignSpecialistForSkill("farming", GameState.HeroId);
+            float baseQuality = AssignmentSystem.Predict(farm, "farming", GameState.HeroId).Quality;
+            Near(Food(farmS), 100 * (baseQuality + .09f) * 1.15f, "S farm yield");
+            float bestFood = Food(farmSS);
+            Near(bestFood, 100 * (baseQuality + .18f) * 1.15f, "SS farm yield");
+            Near(Food(farmS, farmSS), bestFood, "both farming books use SS");
+            farm.Protagonist.attrs[constitution] = 14;
+            float betterQuality = AssignmentSystem.Predict(farm, "farming", GameState.HeroId).Quality;
+            float betterFood = Food(farmS, farmSS);
+            Check(betterFood > bestFood, "both farming books preserve attribute gain");
+            Near(betterFood, 100 * (betterQuality + .18f) * 1.15f, "boosted farm yield uses SS once");
 
-            foreach (var (art, price) in new[] { ("s_gongliang", 90), ("ss_tiangong", 85) })
+            float Food(params string[] arts)
             {
-                var state = Fixture("construction", "C", art);
+                farm.Protagonist.arts = arts;
+                return farm.BuildingMonthAt(0, field).Food;
+            }
+            foreach (var (arts, price) in new[] { (new[] { "s_gongliang" }, 90), (new[] { "ss_tiangong" }, 85), (new[] { "s_gongliang", "ss_tiangong" }, 85) })
+            {
+                var state = Fixture("construction", "C", null);
+                state.Protagonist.arts = arts;
                 int raw = Mathf.RoundToInt(100 * state.ProductionMultiplier("construction"));
                 Check(state.BuildSilver(raw, GameState.HeroId) == price, "assigned build quote");
                 state.Apply(new Yield { silver = 200 });
@@ -194,6 +210,21 @@ namespace Wuxia
                 Check(result.Contains("落成") && silver - state.Silver == expected,
                     $"actual hall payment: {result} paid {silver - state.Silver}, expected {expected}");
             }
+
+            const string buildS = "s_gongliang", buildSS = "ss_tiangong";
+            var builder = Fixture("construction", "C", null);
+            builder.Protagonist.arts = new[] { buildS, buildSS };
+            int quote = builder.BuildSilver(100, GameState.HeroId);
+            builder.Protagonist.skills = new[] { "luban_chi" };
+            builder.Protagonist.skillLevels = new[] { new SkillProgress { id = "luban_chi", level = 10 } };
+            builder.Story.buildCostPct -= 10;
+            float production = builder.ProductionMultiplier("construction");
+            Check(production > 1f, "construction mastery is active");
+            int boostedQuote = builder.BuildSilver(100, GameState.HeroId);
+            Check(boostedQuote < quote, "both construction books preserve mastery and cost discounts");
+            Check(boostedQuote == Mathf.RoundToInt(100 * .90f / production * .85f), "both construction books discount the boosted quote once");
+            builder.Protagonist.arts = new[] { buildSS };
+            Check(builder.BuildSilver(100, GameState.HeroId) == boostedQuote, "both construction books use SS");
         }
 
         private static void Mastery()

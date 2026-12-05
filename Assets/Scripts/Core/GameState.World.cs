@@ -35,6 +35,12 @@ namespace Wuxia
             return true;
         }
 
+        internal void ReturnMapPartyHome(IEnumerable<string> party)
+        {
+            foreach (string id in party) SetPersonLocation(id, StartNode);
+            PartyNode = StartNode;
+        }
+
         public int Day => Mathf.Clamp(Story.day, 1, DaysPerMonth);
         public string DateText => DateWithDay;
 

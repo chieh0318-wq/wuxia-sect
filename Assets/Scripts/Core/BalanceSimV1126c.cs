@@ -297,6 +297,7 @@ namespace Wuxia
                     if (s.RaidReady) DefendRaid(s);
                     if (s.PendingDiploEvent != null) s.ResolveDiploEvent(0);
                     var report = s.EndMonth();
+                    if (skipTurns == 0 && s.PartyNode != partyNode) s.PartyNode = partyNode;
                     if (playTalentChoices)
                     {
                         foreach (var rule in GameState.TalentGrowth.upgrades)
@@ -597,27 +598,26 @@ namespace Wuxia
                     Why("rank");
                     continue; // leader too strong for now: next target
                 }
+                var party = s.PeopleAt(partyNode).OrderBy(id => id != GameState.HeroId)
+                    .ThenByDescending(s.SimPersonGrade).ThenBy(id => id, StringComparer.Ordinal)
+                    .Where(id => AssignmentSystem.Block(s, id) == null).Take(6).ToArray();
                 if (partyNode != node.id)
                 {
                     var route = map.Route(partyNode, node.id);
                     if (route == null || route.Nodes.Count < 2) continue;
                     var leg = map.Route(partyNode, route.Nodes[1]);
                     int ap = s.TravelCost(leg.Ap);
-                    // Leave with full AP only when the leg itself needs it; never start a leg we cannot pay for.
-                    if (s.ActionPoints < ap || !s.TrySpendAp(ap, "sim:travel")) { Why("travelAp"); return false; }
+                    if (!s.CommitMapTravel(party, ap, route.Nodes[1])) { Why("travelAp"); return false; }
                     Why("travel");
                     partyNode = route.Nodes[1];
-                    s.PartyNode = partyNode;
                     carryDays += leg.Days;
                     skipTurns = carryDays / 10;
                     carryDays %= 10;
+                    if (skipTurns == 0) s.PartyNode = partyNode;
                     return true;
                 }
                 if (s.ActionPoints < 2) { Why("attackAp"); return false; }
-                var party = new[] { GameState.HeroId }.Concat(s.Disciples
-                    .OrderByDescending(d => RankSystem.Index(RankSystem.Martial(d.lines ?? Array.Empty<SkillLine>()))).Select(d => d.id))
-                    .Where(id => AssignmentSystem.Block(s, id) == null).Take(6).ToArray();
-                if (!AssignmentSystem.Commit(s, party, "combat", 2) || !s.TrySpendAp(2, "sim:campaign")) return false;
+                if (s.BeginAssault(node, f, party, null) != null) return false;
                 float diff = s.AssaultDifficulty(f);
                 var request = s.AssaultBattleRequest(f, party);
                 var (team, foes) = BattleSetup.Create(s, request, Catalog);
@@ -643,7 +643,7 @@ namespace Wuxia
                     var home = map.Route(partyNode, start);
                     if (home != null) { carryDays += home.Days; skipTurns = carryDays / 10; carryDays %= 10; }
                     partyNode = start;
-                    s.PartyNode = start;
+                    s.ReturnMapPartyHome(party);
                 }
                 return true;
             }
@@ -678,6 +678,9 @@ namespace Wuxia
         internal static readonly Dictionary<string, int> WhyCount = new();
         private static void Why(string key) => WhyCount[key] = WhyCount.TryGetValue(key, out int n) ? n + 1 : 1;
 
+        private const int FrontlineTownStaff = 3;
+        private const int CampaignReserve = 5;
+
         private static void ManageRaidIntel(GameState state, bool expansion)
         {
             var raid = state.Story.sectRaid;
@@ -694,7 +697,7 @@ namespace Wuxia
                     int remaining = raid.due * GameState.DaysPerMonth - state.CalendarDay;
                     var defenders = state.DefenseRoster(raid).Where(id => state.PersonNode(id) != raid.target &&
                         state.SupportDays(id, raid.target) <= remaining && state.MovePersonBlock(id, raid.target) == null)
-                        .OrderByDescending(state.SimPersonGrade).Take(3).ToArray();
+                        .OrderByDescending(state.SimPersonGrade).Take(FrontlineTownStaff).ToArray();
                     if (defenders.Length > 0) state.MovePeople(defenders, raid.target);
                 }
             }
@@ -715,7 +718,7 @@ namespace Wuxia
                     materials = building.cost.materials + (action?.cost?.materials ?? 0)
                 };
                 int plot = Enumerable.Range(0, state.Buildings.Length)
-                    .FirstOrDefault(i => state.PlotUnlocked(i) && state.CanPlaceInCells(i, building), -1);
+                    .Where(i => state.PlotUnlocked(i) && state.CanPlaceInCells(i, building)).DefaultIfEmpty(-1).First();
                 int ap = action?.apCost ?? 1;
                 var worker = AvailableWorker(state, "build_plot", ap);
                 if (plot < 0 || !state.CanPay(cost) || !SpendWork(state, worker, "build_plot", ap)) return false;
@@ -734,10 +737,10 @@ namespace Wuxia
             var posts = state.OwnedStrongholds().Where(node => node != state.StartNode)
                 .OrderBy(node => state.PeopleBoundFor(node)).ThenBy(node => node, StringComparer.Ordinal).ToArray();
             // Fill empty posts first. Keep five available disciples for the next campaign.
-            for (int count = 0; count < 3 && candidates.Count > 5; count++)
+            for (int count = 0; count < FrontlineTownStaff && candidates.Count > CampaignReserve; count++)
                 foreach (string node in posts)
                 {
-                    if (candidates.Count <= 5) return;
+                    if (candidates.Count <= CampaignReserve) return;
                     if (state.PeopleBoundFor(node) != count) continue;
                     string id = candidates.FirstOrDefault(member => state.MovePersonBlock(member, node) == null);
                     if (id == null) continue;

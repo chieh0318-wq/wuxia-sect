@@ -41,7 +41,6 @@ namespace Wuxia
         internal string PersonNode(string id)
         {
             if (string.IsNullOrEmpty(id) || IsDispatched(id) || IsMoving(id)) return null;
-            if (travellingMembers?.Contains(id) == true) return null;
             if (Story.arrivedMapParty?.Contains(id) == true) return PartyNode;
             return LocationOf(id)?.node ?? StartNode;
         }

@@ -217,7 +217,7 @@ namespace Wuxia
         }
 
         internal (float Silver, float Food, float Reputation, float Materials, float Upkeep, int Service) BuildingMonthAt(
-            int slot, BuildingData building, float? commerceRate = null)
+            int slot, BuildingData building, float? commerceRate = null, float? commerceMultiplier = null)
         {
             var record = ConstructionRecord(slot, building);
             if (record != null && record.monthsLeft > 0)
@@ -240,7 +240,12 @@ namespace Wuxia
             float extraRep = building.id == "library" ? Mathf.Max(0, BuildingLevel("library") - 1) * 3f
                 : (building.id == "hall" && BuildingLevel("hall") >= 2 ? 1f : 0f);
             float tradeRate = skillId == "commerce" ? commerceRate ?? CommerceManualRate() : 0f;
-            float silver = building.income.silver * (tradeRate > 0f ? levelMult * (1f + tradeRate) : output);
+            // Output already includes staff quality, staff mastery and building level.
+            // The legacy silver multiplier also includes the sect commerce multiplier (with its own mastery).
+            float silverMultiplier = tradeRate > 0f
+                ? Mathf.Max(output * (commerceMultiplier ?? ProductionMultiplier("commerce")), levelMult * (1f + tradeRate))
+                : output;
+            float silver = building.income.silver * silverMultiplier;
             return (silver, building.income.food * output,
                 building.income.reputation * output + extraRep,
                 building.income.materials * output, upkeep, service);
@@ -250,12 +255,13 @@ namespace Wuxia
         {
             float silver = 0, manualSilver = 0, food = 0, reputation = 0, materials = 0, upkeep = 0;
             float commerceRate = CommerceManualRate();
+            float commerceMultiplier = ProductionMultiplier("commerce");
             int service = 0;
             for (int slot = 0; slot < Buildings.Length; slot++)
             {
                 var building = Buildings[slot];
                 if (building == null) continue;
-                var flow = BuildingMonthAt(slot, building, commerceRate);
+                var flow = BuildingMonthAt(slot, building, commerceRate, commerceMultiplier);
                 if (commerceRate > 0f && BuildingSkillId(building) == "commerce")
                     manualSilver += flow.Silver;
                 else
@@ -266,8 +272,8 @@ namespace Wuxia
                 upkeep += flow.Upkeep;
                 service += flow.Service;
             }
-            // Manual silver replaces both production multipliers on the qualifying building subtotal.
-            return (Mathf.RoundToInt(manualSilver + silver * ProductionMultiplier("commerce")),
+            // Qualifying manual silver already includes its final multiplier.
+            return (Mathf.RoundToInt(manualSilver + silver * commerceMultiplier),
                 Mathf.RoundToInt(food * ProductionMultiplier("farming")), Mathf.RoundToInt(reputation),
                 Mathf.RoundToInt(materials), Mathf.RoundToInt(upkeep), service);
         }

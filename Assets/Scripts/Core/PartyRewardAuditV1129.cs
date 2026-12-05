@@ -37,13 +37,13 @@ namespace Wuxia
             var leader = NewLeader();
             var caveEntry = RankSystem.Catalog.breakthroughs.Single(entry => entry.id == cave);
             var pool = GameState.BreakthroughArtPool(caveEntry).Select(value => value.id).ToArray();
-            // T42: the original 10 plus the new SS 拳掌 / 暗器 / 輕功 / 音律 arts.
-            Check(pool.Length == 14 && pool.Contains(art) && caveEntry.artPool.Length == pool.Length &&
-                new[] { "jiuyao_luoxing", "liuguang_xingyu", "xinghe_tayue", "juntian_guangyue" }.All(pool.Contains) &&
+            // T42: the original 10 plus the new SS 拳掌 / 暗器 / 輕功 / 音律 arts; T45 adds the SS 刀法 破軍斬月刀.
+            Check(pool.Length == 15 && pool.Contains(art) && caveEntry.artPool.Length == pool.Length &&
+                new[] { "jiuyao_luoxing", "liuguang_xingyu", "xinghe_tayue", "juntian_guangyue", "pojun_zhanyue" }.All(pool.Contains) &&
                 !pool.Contains("xiaoshan13_true") && GameState.BreakthroughArtPool(caveEntry).All(value => value.source != "faction" &&
                     value.source != "mentor" && value.Combat) &&
                 GameState.BreakthroughArtPool(caveEntry).Select(value => value.category).Distinct().Count() >= 8,
-                "cave pool: 14 non-faction arts across all eight combat categories, 無名古劍訣 kept");
+                "cave pool: 15 non-faction arts across all eight combat categories, 無名古劍訣 kept");
             var companion = new DiscipleData { id = "party_audit_companion", name = "杜衡" };
             state.Disciples.AddRange(new[] { leader, companion });
             string worker = new[] { leader.id, companion.id }.First();

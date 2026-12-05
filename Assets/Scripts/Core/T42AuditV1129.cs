@@ -152,7 +152,7 @@ namespace Wuxia
             var entry = RankSystem.Catalog.breakthroughs.Single(value => value.id == GameState.PatrolBreakthrough);
             var pool = GameState.BreakthroughArtPool(entry);
             var newSs = NewArts.Where(art => art.tier == "SS").Select(art => art.id).ToArray();
-            Check(newSs.All(id => pool.Any(art => art.id == id)) && pool.Length == entry.artPool.Length && pool.Length == 14 &&
+            Check(newSs.All(id => pool.Any(art => art.id == id)) && pool.Length == entry.artPool.Length && pool.Length == 15 /* T45: + 破軍斬月刀 */ &&
                 pool.Any(art => art.id == "wuming_gujian") && new[] { "fist", "hidden", "qinggong", "music" }
                     .All(category => pool.Any(art => art.category == category && art.tier == "SS")),
                 "斷崖古洞 pool keeps its 10 arts and adds every new SS");

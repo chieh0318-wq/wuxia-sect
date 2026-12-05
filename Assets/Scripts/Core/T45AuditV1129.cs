@@ -141,11 +141,13 @@ namespace Wuxia
             Check(lines.Any(line => line.Contains("破軍斬月刀")) && LegacySystem.GetInventory(state.Story, key) == 1 &&
                 !state.KnowsArt(Art) && state.TreasureClaimed(Site) && state.TreasureBlock(site) == "秘寶已經取走。",
                 "clearing it stores the manual once and closes the 秘境: " + string.Join(" / ", lines));
+            foreach (var line in state.Protagonist.lines) line.rank = line.cap = "S";
             Check(state.AssignStoredManual(Hero, Art).Contains("習得《") && state.KnowsArt(Art) && LegacySystem.GetInventory(state.Story, key) == 0,
                 "the manual teaches the 掌門 through the warehouse");
             var disciple = state.Disciples.FirstOrDefault(member => !state.IsGuestOfficer(member.id));
             if (disciple != null)
             {
+                foreach (var line in disciple.lines) line.rank = line.cap = "S";
                 state.StoreRealmManual(Art);
                 Check(state.AssignStoredManual(disciple.id, Art).Contains("習得《") && state.ArtsOf(disciple).Any(art => art.id == Art),
                     "and can be assigned to a disciple");
@@ -244,6 +246,7 @@ namespace Wuxia
             // A T42-era save that already cleared 碣石觀星臺 and used up 斷崖古洞: loads, the new 秘境 is still open.
             var legacy = new GameState(data);
             legacy.ClaimTreasure(RealmContent.Treasure("tr_linyu_star"), attributeRoll: _ => 0);
+            foreach (var line in legacy.Protagonist.lines) line.rank = line.cap = "S";
             legacy.AssignStoredManual(Hero, "jiuyao_luoxing");
             legacy.Story.flags = (legacy.Story.flags ?? Array.Empty<StoryValue>())
                 .Append(new StoryValue { id = "breakthrough_" + GameState.PatrolBreakthrough, value = 1 }).ToArray();

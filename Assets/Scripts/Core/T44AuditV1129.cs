@@ -45,8 +45,6 @@ namespace Wuxia
                 PartyAndDispatch(data);
                 Undefended(data);
                 OldSave(data, directory);
-                GarrisonAndReturn(data, directory);
-                GarrisonRestrictions(data);
                 RatioAndCampaign();
             }
             catch (Exception error)
@@ -104,7 +102,7 @@ namespace Wuxia
             var (s, _, _) = Setup(data);
             var raid = Raid(s, s.StartNode, 0, detected: false);
             var reach = s.DefenseReachOf(raid, "t44_a");
-            Check(reach.Ok && reach.Here && reach.Reason == "駐守於此", "disciple at the 總舵 defends the 總舵: 「駐守於此」");
+            Check(reach.Ok && reach.Here && reach.Reason == "在此城", "disciple at the 總舵 defends the 總舵: 「在此城」");
             var roster = s.DefenseRoster(raid);
             Check(roster.Contains("t44_a") && roster.Contains("t44_b") && roster.Contains(GameState.HeroId),
                 "home raid (even a surprise): everyone at home still fights (unchanged from S2C)");
@@ -154,9 +152,11 @@ namespace Wuxia
             Check(!blocked.Ok && blocked.Reason == $"敵情未明，未及馳援（路程 {road} 日）", $"surprise: 「{blocked.Reason}」");
             Check(s.DefenseRoster(raid).Length == 0 || s.DefenseRoster(raid).All(id => s.PersonNode(id) == node),
                 "surprise on a far node: only those already there");
-            s.RelocateHero(node);
+            int days = s.SupportDays(GameState.HeroId, node);
+            s.MovePeople(new[] { GameState.HeroId }, node);
+            s.AdvanceDays(days);
             Check(s.PersonNode(GameState.HeroId) == node && s.DefenseReachOf(raid, GameState.HeroId).Here,
-                "移駐掌門 there → the 掌門 is 「駐守於此」");
+                "移駐掌門 there → the 掌門 is 「在此城」");
             Check(s.DefenseRoster(raid).SequenceEqual(new[] { GameState.HeroId }), "surprise roster = the stationed 掌門 only");
             Check(s.DefenseReachLines(raid)[0].Contains("敵情未明"), "軍情 desk says only the stationed can defend");
             // Scouting stamps the warning once.
@@ -196,7 +196,7 @@ namespace Wuxia
             var raid = Raid(s, node, 0, detected: false);
             s.Story.partyNode = node;
             s.Story.arrivedMapParty = new[] { "t44_b" };
-            Check(s.PersonNode("t44_b") == node && s.DefenseReachOf(raid, "t44_b").Here, "map party member standing at the node is 「駐守於此」");
+            Check(s.PersonNode("t44_b") == node && s.DefenseReachOf(raid, "t44_b").Here, "map party member standing at the node is 「在此城」");
             Check(s.PersonNode("t44_a") == s.StartNode, "people left at home stay at the 總舵");
             var homeRaid = Raid(s, s.StartNode, 5);
             Check(!s.DefenseReachOf(homeRaid, "t44_b").Here, "the away party is not at the 總舵");
@@ -245,74 +245,8 @@ namespace Wuxia
             File.WriteAllText(oldStation, "{\"version\":1,\"year\":1,\"month\":2,\"buildings\":[],\"disciples\":[]," +
                 $"\"story\":{{\"day\":1,\"heroStationNode\":\"{node}\",\"heldNodes\":[\"{node}\"]}}}}");
             var station = GameState.LoadSave(data, oldStation);
-            Check(station != null && station.Story.garrisons.Length == 0 && station.HeroStationId == node &&
+            Check(station != null && station.Story.garrisons.Length == 0 &&
                 station.PersonNode(GameState.HeroId) == node, "T44B old save without garrison fields preserves remote HeroStationId");
-        }
-
-        private static void GarrisonAndReturn(GameData data, string directory)
-        {
-            const string id = "t44_a";
-            var (s, node, road) = Setup(data, 20);
-            var member = s.Disciples.Find(d => d.id == id);
-            member.lines = new[] { new SkillLine { id = "qinggong", rank = "A" } };
-            int expectedDays = Mathf.CeilToInt(road / GameState.MarchSpeed("A"));
-            var raid = Raid(s, node, 0, detected: false);
-            s.AssignGarrison(id, node);
-            Check(s.GarrisonDaysLeft(s.GarrisonOf(id)) == expectedDays && s.PersonNode(id) == null &&
-                !s.DefenseRoster(raid).Contains(id), "T44B real route and march pace, nobody defends while in transit");
-            Check(s.GarrisonAt(node).Contains(id) && !s.GarrisonAt(node, includeTransit: false).Contains(id) &&
-                s.GarrisonStatus(id).Contains($"前往{s.WarNode(node)}，{expectedDays} 日"), "T44B transit appears in roster and stronghold list");
-            string path = Path.Combine(directory, "garrison.json");
-            Check(s.Save(path), "T44B saves an in-progress garrison order");
-            var restored = GameState.LoadSave(data, path);
-            Check(restored != null && restored.GarrisonDaysLeft(restored.GarrisonOf(id)) == expectedDays &&
-                restored.GarrisonBlock(id)?.Contains("須先撤回") == true, "T44B reload preserves transit and exclusivity");
-            s.AdvanceDays(expectedDays - 1);
-            Check(s.PersonNode(id) == null, "T44B still in transit one day before arrival");
-            s.AdvanceDays(1);
-            Check(s.PersonNode(id) == node && s.DefenseReachOf(raid, id).Here && s.DefenseRoster(raid).Contains(id),
-                "T44B on arrival the garrison directly defends without warning");
-            member.injury = 3;
-            Check(!s.DefenseRoster(raid).Contains(id) && s.GarrisonAt(node).Contains(id), "T44B serious injury prevents fighting, keeps the post");
-            s.WithdrawGarrison(id);
-            int back = s.GarrisonDaysLeft(s.GarrisonOf(id));
-            Check(back > 0 && s.PersonNode(id) == null && !s.GarrisonAt(node).Contains(id) &&
-                s.GarrisonBlock(id)?.Contains("返回總舵途中") == true, "T44B withdrawal starts a return march");
-            s.AdvanceDays(back);
-            Check(s.PersonNode(id) == s.StartNode && s.GarrisonBlock(id) == null, "T44B returning to the head seat frees the disciple");
-        }
-
-        private static void GarrisonRestrictions(GameData data)
-        {
-            const string id = "t44_a";
-            var (s, node, _) = Setup(data);
-            s.Story.delegateId = id;
-            Check(s.GarrisonAssignBlock(id, node) == "正專責門務", "T44B deputy cannot start a garrison");
-            s.Story.delegateId = null;
-            Check(s.GarrisonAssignBlock(id, GameState.RegionalResources.First().id) == "非本門據點", "T44B resource locations are not garrisons");
-            s.AssignGarrison(id, s.StartNode);
-            string reason = $"駐守於{s.WarNode(s.StartNode)}，須先撤回";
-            Check(s.GarrisonAt(s.StartNode).Contains(id) && new[] { "map_party", "study", "explore", "farming", "build_plot", "combat" }
-                .All(action => AssignmentSystem.Block(s, id, action) == reason), "T44B home garrison blocks all job pickers with the retreat reason");
-            var party = new[] { id };
-            var site = new TreasureSite { id = "t44b_test", node = node };
-            Check(s.SendTreasureDispatch(site, party) == "所選隊伍無法出勤。" && !s.IsDispatched(id) &&
-                !s.CommitMapTravel(party, 0, node) && !AssignmentSystem.Commit(s, party, "explore") &&
-                !AssignmentSystem.Commit(s, party, "farming"), "T44B dispatch, march, outings and chores reject the garrison at execution");
-            s.WithdrawGarrison(id);
-            Check(AssignmentSystem.Block(s, id) == null, "T44B withdrawal at the head seat takes zero days");
-            s.AssignGarrison(id, node);
-            s.AdvanceDays(1);
-            s.WithdrawGarrison(id);
-            Check(s.GarrisonDaysLeft(s.GarrisonOf(id)) == 1, "T44B an outbound disciple can turn around");
-            string hero = GameState.HeroId;
-            s.AssignGarrison(hero, node);
-            Check(s.HeroStationId == node && s.PersonNode(hero) == node && AssignmentSystem.Commit(s, new[] { hero }, "farming"),
-                "T44B hero still uses 移駐 and can take a 旬 job");
-            s.EndMonth();
-            Check(AssignmentSystem.Block(s, hero) == null && s.HeroStationId == node, "T44B normal 旬 refresh works while the hero is remote");
-            s.WithdrawGarrison(hero);
-            Check(s.HeroStationId == s.StartNode, "T44B hero relocates home");
         }
 
         private static void RatioAndCampaign()

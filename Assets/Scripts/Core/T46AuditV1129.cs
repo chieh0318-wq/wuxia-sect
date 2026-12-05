@@ -30,7 +30,7 @@ namespace Wuxia
         private static void Claim(GameData data, MartialArt art, bool hero, bool hasLine)
         {
             var state = new GameState(data);
-            var lines = hasLine ? new[] { new SkillLine { id = art.category, rank = "C", cap = "B" } }
+            var lines = hasLine ? new[] { new SkillLine { id = art.category, rank = "A", cap = "A" } }
                 : new[] { new SkillLine { id = "sword", rank = "C", cap = "B" } };
             var member = new DiscipleData { id = "t46_reader", name = "領用者", lines = lines };
             if (hero) state.Protagonist.lines = lines;
@@ -46,7 +46,7 @@ namespace Wuxia
             Check(result.StartsWith($"習得《{art.name}》") && Count(state, art.id) == 0 &&
                 (hero ? state.KnowsArt(art.id) : state.ArtsOf(member).Contains(art)), $"{label}: learned and consumed");
             Check(state.MemberLines(id).SequenceEqual(lines), $"{label}: line list unchanged");
-            Check(hasLine ? lines[0].rank == "B" && lines[0].cap == "A" && lines[0].capProgress == 180 &&
+            Check(hasLine ? lines[0].rank == "A+" && lines[0].cap == "A+" && lines[0].capProgress == 180 &&
                     result.Contains("潛力 +180") :
                     JsonUtility.ToJson(lines[0]) == before && result == $"習得《{art.name}》",
                 $"{label}: matching line bonus or exact no-line result");
@@ -82,6 +82,7 @@ namespace Wuxia
             try
             {
                 var previous = new GameState(data);
+                foreach (var line in previous.Protagonist.lines) line.rank = line.cap = "A";
                 foreach (var art in production)
                     previous.StoreRealmManual(art.id);
                 Check(previous.Save(path), "write pre-fix inventory fixture");

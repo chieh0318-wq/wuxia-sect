@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Wuxia
 {
@@ -83,6 +84,7 @@ namespace Wuxia
                 ui.CloseBattle();
                 var choice = new RoadChoice { successEffects = new[] { new GameEffect { key = "art", @ref = "tiedan_dao", value = 1 } } };
                 var clean = new GameState(data);
+                clean.MemberLines(GameState.HeroId).Single(line => line.id == "blade").rank = "A";
                 clean.ResolveRoad(choice, true);
                 string key = GameState.StoredManualPrefix + "tiedan_dao";
                 if (LegacySystem.GetInventory(clean.Story, key) != 1 ||

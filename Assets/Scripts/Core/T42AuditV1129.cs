@@ -132,11 +132,17 @@ namespace Wuxia
                 }
                 Check(LegacySystem.GetInventory(state.Story, key) == before + 1 && !state.KnowsArt(entry.id),
                     $"{entry.id} manual waits in the warehouse");
+                var art = MartialArts.Find(entry.id);
+                string rank = GameState.ManualRequiredRank(art.tier) ?? "E";
+                var readerLine = state.MemberLines(Hero).FirstOrDefault(line => line.id == art.category);
+                if (readerLine != null) readerLine.rank = readerLine.cap = rank;
                 Check(state.AssignStoredManual(Hero, entry.id).Contains("習得《") && state.KnowsArt(entry.id) &&
                     LegacySystem.GetInventory(state.Story, key) == before, $"{entry.id} manual assigns to the hero");
                 var disciple = state.Disciples.FirstOrDefault(member => !state.IsGuestOfficer(member.id));
                 if (disciple != null)
                 {
+                    var line = state.MemberLines(disciple.id).FirstOrDefault(value => value.id == art.category);
+                    if (line != null) line.rank = line.cap = rank;
                     state.StoreRealmManual(entry.id);
                     Check(state.AssignStoredManual(disciple.id, entry.id).Contains("習得《") &&
                         state.ArtsOf(disciple).Any(art => art.id == entry.id), $"{entry.id} manual also assigns to a disciple");
@@ -295,6 +301,7 @@ namespace Wuxia
             Hold(conquest, "huashan");
             Check(conquest.GrantFactionUltimates().Count == 0 && huayue.arts.Concat(huayue.rest).All(art => Manual(conquest, art) == 1),
                 "a second capture of 華山 does not duplicate");
+            foreach (var line in conquest.Protagonist.lines) line.rank = line.cap = "S";
             Check(conquest.AssignStoredManual(Hero, "art_3a375b88").Contains("習得《太華十九式》") && conquest.KnowsArt("art_3a375b88"),
                 "the issued manual teaches the 掌門 through the existing assignment");
             // Every conquest grants exactly its own full set (court / foreign 安西 / 吐蕃 included).

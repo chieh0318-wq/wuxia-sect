@@ -29,7 +29,7 @@ namespace Wuxia
 
         internal static string ManualRequiredRank(string tier) => tier switch
         {
-            "SSS" => "SS", "SS" => "S", "S" or "A+" => "A",
+            "SSS" => "SS", "SS" or "S+" => "S", "S" or "A+" => "A",
             "A" => "B", "B" => "C", "C" => "D", "D" => "E", _ => null
         };
 

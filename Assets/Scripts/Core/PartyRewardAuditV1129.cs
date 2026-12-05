@@ -126,7 +126,8 @@ namespace Wuxia
             {
                 new GameEffect { key = "cap", @ref = "sword", value = 1 },
                 new GameEffect { key = "qi", value = 2 },
-                new GameEffect { key = "art", @ref = art },
+                // v1129 T48: the leader already knows 無名古劍訣, so a second copy would become party XP; store an unowned manual.
+                new GameEffect { key = "art", @ref = "nichang_yuyi" },
                 new GameEffect { key = "gear", @ref = "護腕", value = 1 },
                 new GameEffect { key = "silver", value = 15 }
             }};
@@ -135,7 +136,8 @@ namespace Wuxia
             Check(sword.cap == "A" && sword.capProgress == 0 && line.capProgress == 120 &&
                 state.DiscipleAttributes(loaded)[qi] == baseQi + 2 &&
                 JsonUtility.ToJson(new DiscipleData { attrs = loaded.attrs }) == allocation, "treasure cap and saved attribute bonus");
-            Check(LegacySystem.GetInventory(state.Story, GameState.StoredManualPrefix + art) == 1 &&
+            Check(LegacySystem.GetInventory(state.Story, GameState.StoredManualPrefix + "nichang_yuyi") == 1 &&
+                LegacySystem.GetInventory(state.Story, GameState.StoredManualPrefix + art) == 0 &&
                 leader.learnedArts.Length == 1 && state.Story.armoury.Length == gear + 1 && state.Silver == silver + 15 &&
                 JsonUtility.ToJson(state.Protagonist) == heroBefore, "treasure manual, gear and silver stay with the sect");
 

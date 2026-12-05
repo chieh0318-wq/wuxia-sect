@@ -45,6 +45,9 @@ namespace Wuxia
                 PartyAndDispatch(data);
                 Undefended(data);
                 OldSave(data, directory);
+                GarrisonAndReturn(data, directory);
+                GarrisonRestrictions(data);
+                RatioAndCampaign();
             }
             catch (Exception error)
             {
@@ -212,7 +215,7 @@ namespace Wuxia
             var raid = Raid(s, node, 0, detected: false);
             raid.due = s.MonthStamp;
             Check(s.DefenseRoster(raid).Length == 0, "far node, surprise, nobody stationed → empty roster");
-            Check(s.DefenseRoster(raid, ignoreDistance: true).Length > 0, "the AI's would-win estimate still counts the whole sect");
+            Check(s.DefenseRoster(null).Length > 0, "the AI's strength estimate still counts the whole able sect");
             string result = s.FinishRaid(false, "無人趕得及馳援，");
             Check(s.Story.sectRaid == null && !s.HoldsNode(node) && result.Contains("失守"),
                 "empty roster keeps the old path: FinishRaid(false) → node lost, no crash");
@@ -237,6 +240,97 @@ namespace Wuxia
                 $"\"story\":{{\"day\":1,\"sectRaid\":{{\"faction\":\"funiu\",\"target\":\"{s.StartNode}\",\"due\":16,\"detected\":false}}}}}}");
             var b = GameState.LoadSave(data, undetected);
             Check(b?.Story.sectRaid != null && b.Story.sectRaid.warnXun == 0, "old undetected raid stays unwarned (0)");
+            var (_, node, _) = Setup(data);
+            string oldStation = Path.Combine(directory, "pre_t44b.json");
+            File.WriteAllText(oldStation, "{\"version\":1,\"year\":1,\"month\":2,\"buildings\":[],\"disciples\":[]," +
+                $"\"story\":{{\"day\":1,\"heroStationNode\":\"{node}\",\"heldNodes\":[\"{node}\"]}}}}");
+            var station = GameState.LoadSave(data, oldStation);
+            Check(station != null && station.Story.garrisons.Length == 0 && station.HeroStationId == node &&
+                station.PersonNode(GameState.HeroId) == node, "T44B old save without garrison fields preserves remote HeroStationId");
+        }
+
+        private static void GarrisonAndReturn(GameData data, string directory)
+        {
+            const string id = "t44_a";
+            var (s, node, road) = Setup(data, 20);
+            var member = s.Disciples.Find(d => d.id == id);
+            member.lines = new[] { new SkillLine { id = "qinggong", rank = "A" } };
+            int expectedDays = Mathf.CeilToInt(road / GameState.MarchSpeed("A"));
+            var raid = Raid(s, node, 0, detected: false);
+            s.AssignGarrison(id, node);
+            Check(s.GarrisonDaysLeft(s.GarrisonOf(id)) == expectedDays && s.PersonNode(id) == null &&
+                !s.DefenseRoster(raid).Contains(id), "T44B real route and march pace, nobody defends while in transit");
+            Check(s.GarrisonAt(node).Contains(id) && !s.GarrisonAt(node, includeTransit: false).Contains(id) &&
+                s.GarrisonStatus(id).Contains($"前往{s.WarNode(node)}，{expectedDays} 日"), "T44B transit appears in roster and stronghold list");
+            string path = Path.Combine(directory, "garrison.json");
+            Check(s.Save(path), "T44B saves an in-progress garrison order");
+            var restored = GameState.LoadSave(data, path);
+            Check(restored != null && restored.GarrisonDaysLeft(restored.GarrisonOf(id)) == expectedDays &&
+                restored.GarrisonBlock(id)?.Contains("須先撤回") == true, "T44B reload preserves transit and exclusivity");
+            s.AdvanceDays(expectedDays - 1);
+            Check(s.PersonNode(id) == null, "T44B still in transit one day before arrival");
+            s.AdvanceDays(1);
+            Check(s.PersonNode(id) == node && s.DefenseReachOf(raid, id).Here && s.DefenseRoster(raid).Contains(id),
+                "T44B on arrival the garrison directly defends without warning");
+            member.injury = 3;
+            Check(!s.DefenseRoster(raid).Contains(id) && s.GarrisonAt(node).Contains(id), "T44B serious injury prevents fighting, keeps the post");
+            s.WithdrawGarrison(id);
+            int back = s.GarrisonDaysLeft(s.GarrisonOf(id));
+            Check(back > 0 && s.PersonNode(id) == null && !s.GarrisonAt(node).Contains(id) &&
+                s.GarrisonBlock(id)?.Contains("返回總舵途中") == true, "T44B withdrawal starts a return march");
+            s.AdvanceDays(back);
+            Check(s.PersonNode(id) == s.StartNode && s.GarrisonBlock(id) == null, "T44B returning to the head seat frees the disciple");
+        }
+
+        private static void GarrisonRestrictions(GameData data)
+        {
+            const string id = "t44_a";
+            var (s, node, _) = Setup(data);
+            s.Story.delegateId = id;
+            Check(s.GarrisonAssignBlock(id, node) == "正專責門務", "T44B deputy cannot start a garrison");
+            s.Story.delegateId = null;
+            Check(s.GarrisonAssignBlock(id, GameState.RegionalResources.First().id) == "非本門據點", "T44B resource locations are not garrisons");
+            s.AssignGarrison(id, s.StartNode);
+            string reason = $"駐守於{s.WarNode(s.StartNode)}，須先撤回";
+            Check(s.GarrisonAt(s.StartNode).Contains(id) && new[] { "map_party", "study", "explore", "farming", "build_plot", "combat" }
+                .All(action => AssignmentSystem.Block(s, id, action) == reason), "T44B home garrison blocks all job pickers with the retreat reason");
+            var party = new[] { id };
+            var site = new TreasureSite { id = "t44b_test", node = node };
+            Check(s.SendTreasureDispatch(site, party) == "所選隊伍無法出勤。" && !s.IsDispatched(id) &&
+                !s.CommitMapTravel(party, 0, node) && !AssignmentSystem.Commit(s, party, "explore") &&
+                !AssignmentSystem.Commit(s, party, "farming"), "T44B dispatch, march, outings and chores reject the garrison at execution");
+            s.WithdrawGarrison(id);
+            Check(AssignmentSystem.Block(s, id) == null, "T44B withdrawal at the head seat takes zero days");
+            s.AssignGarrison(id, node);
+            s.AdvanceDays(1);
+            s.WithdrawGarrison(id);
+            Check(s.GarrisonDaysLeft(s.GarrisonOf(id)) == 1, "T44B an outbound disciple can turn around");
+            string hero = GameState.HeroId;
+            s.AssignGarrison(hero, node);
+            Check(s.HeroStationId == node && s.PersonNode(hero) == node && AssignmentSystem.Commit(s, new[] { hero }, "farming"),
+                "T44B hero still uses 移駐 and can take a 旬 job");
+            s.EndMonth();
+            Check(AssignmentSystem.Block(s, hero) == null && s.HeroStationId == node, "T44B normal 旬 refresh works while the hero is remote");
+            s.WithdrawGarrison(hero);
+            Check(s.HeroStationId == s.StartNode, "T44B hero relocates home");
+        }
+
+        private static void RatioAndCampaign()
+        {
+            Check(!GameState.StrengthGatePasses(new RaidOpportunity { attack = 84, defence = 100, powerRatio = 84f / 100f }) &&
+                GameState.StrengthGatePasses(new RaidOpportunity { attack = 85, defence = 100, powerRatio = 85f / 100f }),
+                "T44B exact gate boundary 84/100 refuses, 85/100 passes");
+            SectCampaign Fixture() => new(
+                new[] { new WarUnit { Name = "攻", BaseHealth = 220, Defense = 100, Speed = 1 } },
+                new[] { new WarUnit { Name = "守", BaseHealth = 220, Defense = 100, Speed = 2 } }, 0);
+            var game = Fixture();
+            game.Deploy();
+            for (int round = 0; round < 60; round++) game.Advance(false);
+            Check(!game.Finished, "T44B battle fixture is unfinished at the previous 60-round cap");
+            while (!game.Finished) game.Advance(false);
+            var sim = Fixture();
+            Check(BalanceSimCore.Fight(sim) && sim.Finished && sim.Round == game.Round && sim.Won == game.Won,
+                $"T44B sim matches game resolution including the defender win at round {game.Round}");
         }
     }
 
@@ -246,13 +340,6 @@ namespace Wuxia
         internal int SimPersonGrade(string id) => PersonGrade(id);
         internal int SimSafeGrade(DiscipleData person) => person == null ? 0 : SafeGrade(person);
 
-        /// <summary>WouldAttackPlayer's check re-run at the moment of the raid, against the fighters actually coming.</summary>
-        internal bool SimWouldAttackNow(SectRaid live)
-        {
-            var raid = new SectRaid { faction = live.faction, target = live.target, detected = true, fighters = live.fighters };
-            var defenders = DefenseRoster(raid, ignoreDistance: true);
-            return defenders.Length == 0 || TakeCampaign(new SectCampaign(this, defenders, FindFaction(live.faction), raid));
-        }
     }
 }
 #endif

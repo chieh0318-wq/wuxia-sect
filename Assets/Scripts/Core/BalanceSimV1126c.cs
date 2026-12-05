@@ -33,6 +33,7 @@ namespace Wuxia
             public float assaultDiff;
             // v1129 T43: raids split by origin (ultimatum vs 包圍網 wave), defence results, nodes lost, 警戒 month flag
             public int ultRaids, leagueRaids, ultWin, ultLoss, leagueWin, leagueLoss, nodesLost, vigil, vigilConquests, playerLeague;
+            public int stationedNodes;
         }
 
         private sealed class Run
@@ -51,12 +52,15 @@ namespace Wuxia
             public int ultRaids, leagueRaids, ultWin, ultLoss, leagueWin, leagueLoss, nodesLost, vigilMonths, sampled;
             // v1129 T44: one read-only probe per 守城 (strengths at the moment of the raid; no RNG consumed)
             public readonly List<DefenseProbe> probes = new();
+            public readonly List<(int month, string faction, string target, float attack, float defense, bool sent)> attackGates = new();
         }
 
-        /// <summary>v1129 T44 守城探針: who stood, how strong, and what the AI's would-win check says now.</summary>
+        /// <summary>v1129 T44 守城探針: who stood and how strong at the moment of battle.</summary>
         private sealed class DefenseProbe
         {
-            public bool home, detected, league, won, predictedAttackerWin;
+            public bool home, detected, league, won;
+            public int month, rounds;
+            public string faction, target;
             public int guards, homeAll, everyone, defGrade, allGrade, attGrade, attCount, foeHelpers, allyHelpers, heroGrade, maxDisciple, prep, warnLeft;
         }
 
@@ -144,7 +148,7 @@ namespace Wuxia
                 md.AppendLine();
                 SandboxSection(md, runs, years, style == "conqueror");
                 T43Section(md, runs, years);
-            T44Section(md, runs);
+                T44Section(md, runs);
                 md.AppendLine($"攻山：勝 {runs.Sum(r => r.assaultWins)}／敗 {runs.Sum(r => r.assaults - r.assaultWins)}；"
                     + $"守城／來犯：勝 {runs.Sum(r => r.defWin)}／敗 {runs.Sum(r => r.defLoss)}；"
                     + $"AI 宣戰 {runs.Sum(r => r.months.LastOrDefault()?.aiWars ?? 0)} 次、交戰 {runs.Sum(r => r.months.LastOrDefault()?.aiResolved ?? 0)} 次、易主 {runs.Sum(r => r.months.LastOrDefault()?.aiWins ?? 0)} 次；"
@@ -248,6 +252,8 @@ namespace Wuxia
         private static Sample[] Play(GameData data, int years, bool playTalentChoices)
         {
             var s = new GameState(data);
+            s.AttackGateObserver = (faction, target, attack, defense, sent) =>
+                current.attackGates.Add((s.MonthStamp, faction, target, attack, defense, sent));
             var hero = s.Protagonist;
             hero.skills = new[] { "qingping", "xiaoshan13" }; // v1129 X: a 1-point and a 2-point 劍 book (Lv 3 → 10)
             hero.skillLevels = SkillMastery.InitCreationLevels(hero.skills);
@@ -281,6 +287,7 @@ namespace Wuxia
                 // v1129 S: a march of N days really passes N/10 旬 with no orders given (WorldMapScreen → AdvanceDays).
                 if (skipTurns > 0) skipTurns--;
                 else Spend(s, map, ref recruits);
+                if (style == "conqueror") PostGarrisons(s);
                 Track(s, "month", () =>
                 {
                     if (s.RaidReady) DefendRaid(s);
@@ -346,7 +353,8 @@ namespace Wuxia
                     assaultDiff = current.assaults == 0 ? 0 : current.diffSum / current.assaults,
                     ultRaids = current.ultRaids, leagueRaids = current.leagueRaids, ultWin = current.ultWin, ultLoss = current.ultLoss,
                     leagueWin = current.leagueWin, leagueLoss = current.leagueLoss, nodesLost = current.nodesLost,
-                    vigil = SimVigilance(s), vigilConquests = SimVigilanceConquests(s), playerLeague = s.LeagueTargetsPlayer ? 1 : 0
+                    vigil = SimVigilance(s), vigilConquests = SimVigilanceConquests(s), playerLeague = s.LeagueTargetsPlayer ? 1 : 0,
+                    stationedNodes = s.OwnedStrongholds().Count(id => id != s.StartNode && s.GarrisonAt(id, includeTransit: false).Length > 0)
                 });
                 current.sampled++;
                 if (SimVigilance(s) > 0) current.vigilMonths++;
@@ -666,13 +674,27 @@ namespace Wuxia
         internal static readonly Dictionary<string, int> WhyCount = new();
         private static void Why(string key) => WhyCount[key] = WhyCount.TryGetValue(key, out int n) ? n + 1 : 1;
 
-        private static bool Fight(SectCampaign battle)
+        private static void PostGarrisons(GameState state)
         {
-            battle.Formation = WarFormation.Spear;
-            battle.Deploy();
-            for (int round = 0; round < 60 && !battle.Finished; round++) battle.Advance(false);
-            return battle.Won;
+            var candidates = state.Disciples.Where(d => d != null && AssignmentSystem.Block(state, d.id) == null)
+                .OrderByDescending(d => state.SimPersonGrade(d.id)).ThenBy(d => d.id, StringComparer.Ordinal)
+                .Select(d => d.id).ToList();
+            var posts = state.OwnedStrongholds().Where(node => node != state.StartNode)
+                .OrderBy(node => state.GarrisonAt(node).Length).ThenBy(node => node, StringComparer.Ordinal).ToArray();
+            // Fill empty posts first. Keep five available disciples for the next campaign.
+            for (int count = 0; count < 3 && candidates.Count > 5; count++)
+                foreach (string node in posts)
+                {
+                    if (candidates.Count <= 5) return;
+                    if (state.GarrisonAt(node).Length != count) continue;
+                    string id = candidates.FirstOrDefault(member => state.GarrisonAssignBlock(member, node) == null);
+                    if (id == null) continue;
+                    state.AssignGarrison(id, node);
+                    candidates.Remove(id);
+                }
         }
+
+        internal static bool Fight(SectCampaign battle) => battle.ResolveToEnd();
 
         private static bool ChampionStep(GameState s, WorldMapData map)
         {
@@ -695,9 +717,11 @@ namespace Wuxia
             var raid = s.Story.sectRaid;
             var foe = GameState.FindFaction(raid.faction);
             var guards = s.DefenseRoster(raid); // v1129 S2C 守方全員上場 (same as the game)
-            var probe = ProbeDefense(s, raid, foe, guards); // v1129 T44 (read-only, RNG state restored)
-            bool won = guards.Length > 0 && foe != null && Fight(new SectCampaign(s, guards, foe, raid));
+            var probe = ProbeDefense(s, raid, guards); // v1129 T44 (read-only, RNG state restored)
+            var battle = guards.Length > 0 && foe != null ? new SectCampaign(s, guards, foe, raid) : null;
+            bool won = battle != null && Fight(battle);
             probe.won = won;
+            probe.rounds = battle?.Round ?? 0;
             current.probes.Add(probe);
             if (won) current.defWin++; else current.defLoss++;
             // v1129 T43: split by origin; a lost non-home target is a stronghold lost (FinishRaid removes it from heldNodes)
@@ -707,7 +731,7 @@ namespace Wuxia
             s.FinishRaid(won);
         }
 
-        private static DefenseProbe ProbeDefense(GameState s, SectRaid raid, MapFaction foe, string[] guards)
+        private static DefenseProbe ProbeDefense(GameState s, SectRaid raid, string[] guards)
         {
             var random = UnityEngine.Random.state;
             try
@@ -717,14 +741,14 @@ namespace Wuxia
                 return new DefenseProbe
                 {
                     home = raid.target == s.StartNode, detected = raid.detected, league = raid.league,
+                    faction = raid.faction, target = raid.target, month = s.MonthStamp,
                     guards = guards.Length, homeAll = all.Length, everyone = 1 + s.Disciples.Count(d => d != null),
                     defGrade = guards.Sum(s.SimPersonGrade), allGrade = all.Sum(s.SimPersonGrade),
                     attGrade = attackers.Sum(s.SimSafeGrade), attCount = attackers.Length,
                     foeHelpers = raid.foeHelpers?.Length ?? 0, allyHelpers = s.RaidAidUnits(raid).Length,
                     heroGrade = s.SimPersonGrade(GameState.HeroId),
                     maxDisciple = s.Disciples.Where(d => d != null).Select(d => s.SimPersonGrade(d.id)).DefaultIfEmpty(0).Max(),
-                    prep = raid.preparation, warnLeft = s.RaidDaysLeft(raid),
-                    predictedAttackerWin = foe != null && s.SimWouldAttackNow(raid)
+                    prep = raid.preparation, warnLeft = s.RaidDaysLeft(raid)
                 };
             }
             finally { UnityEngine.Random.state = random; }
@@ -734,10 +758,10 @@ namespace Wuxia
         private static void T44Section(StringBuilder md, List<Run> runs)
         {
             var all = runs.SelectMany(r => r.probes).ToArray();
-            if (all.Length == 0) return;
+            if (all.Length == 0 && runs.All(r => r.attackGates.Count == 0)) return;
             md.AppendLine("### T44 守城探針（每次守城當下；唯讀）");
             md.AppendLine();
-            md.AppendLine("| 類別 | 次數 | 守勝 | 上場/在家可戰/全門(平均) | 守方品級和(上場/在家) | 攻方品級和(人數) | 攻/守比 | 各派助攻(平均) | 我方助陣(平均) | 佈防 | 已探明 | 掌門品級 | 最強弟子品級 | AI 此刻仍判攻方勝 | 空陣 |");
+            md.AppendLine("| 類別 | 次數 | 守勝 | 上場/在家可戰/全門(平均) | 守方品級和(上場/在家) | 攻方品級和(人數) | 攻/守比 | 各派助攻(平均) | 我方助陣(平均) | 佈防 | 已探明 | 掌門品級 | 最強弟子品級 | 超過 60 回合 | 空陣 |");
             md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
             void Row(string label, DefenseProbe[] p)
             {
@@ -746,13 +770,23 @@ namespace Wuxia
                 md.AppendLine($"| {label} | {p.Length} | {p.Count(x => x.won)} | {A(x => x.guards):0.0}/{A(x => x.homeAll):0.0}/{A(x => x.everyone):0.0} | " +
                     $"{A(x => x.defGrade):0.0}/{A(x => x.allGrade):0.0} | {A(x => x.attGrade):0.0}({A(x => x.attCount):0.0}) | {A(x => x.attGrade) / Math.Max(1f, A(x => x.defGrade)):0.00} | " +
                     $"{A(x => x.foeHelpers):0.0} | {A(x => x.allyHelpers):0.0} | {A(x => x.prep):0.0} | {p.Count(x => x.detected)} | {A(x => x.heroGrade):0.0} | {A(x => x.maxDisciple):0.0} | " +
-                    $"{p.Count(x => x.predictedAttackerWin)}（其中守敗 {p.Count(x => x.predictedAttackerWin && !x.won)}） | {p.Count(x => x.guards == 0)} |");
+                    $"{p.Count(x => x.rounds > 60)} | {p.Count(x => x.guards == 0)} |");
             }
             Row("全部", all);
             Row("總舵", all.Where(x => x.home).ToArray());
             Row("外地據點", all.Where(x => !x.home).ToArray());
             Row("通牒", all.Where(x => !x.league).ToArray());
             Row("包圍網", all.Where(x => x.league).ToArray());
+            md.AppendLine();
+            md.AppendLine("| 局 | 月戳 | 類別／時點 | 勢力 | 據點 | 攻方品級和 | 守方品級和 | 攻/守（分母至少 1） | 結果 | 回合 |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|---|---|");
+            for (int seed = 0; seed < runs.Count; seed++)
+            {
+                foreach (var gate in runs[seed].attackGates)
+                    md.AppendLine($"| {seed} | {gate.month} | 通牒門檻 | {gate.faction} | {gate.target} | {gate.attack} | {gate.defense} | {gate.attack / Math.Max(1f, gate.defense):R} | {(gate.sent ? "發出" : "低於門檻")} | — |");
+                foreach (var raid in runs[seed].probes)
+                    md.AppendLine($"| {seed} | {raid.month} | {(raid.league ? "聯軍交戰" : "通牒交戰")} | {raid.faction} | {raid.target} | {raid.attGrade} | {raid.defGrade} | {raid.attGrade / Math.Max(1f, raid.defGrade):R} | {(raid.won ? "守勝" : "守敗")} | {raid.rounds} |");
+            }
             var remote = all.Where(x => !x.home).ToArray();
             if (remote.Length > 0)
                 md.AppendLine($"\n- 外地據點：距離規則使上場人數由在家可戰 {remote.Average(x => x.homeAll):0.0} 降為 {remote.Average(x => x.guards):0.0}；" +
@@ -770,8 +804,8 @@ namespace Wuxia
             if (runs.Count == 0) return;
             md.AppendLine("### T43 出兵表（各局合計／每局平均；「年內」新增）");
             md.AppendLine();
-            md.AppendLine("| 年 | 據點(中位) | 通牒來犯 合計(每局) | 聯軍來犯 合計(每局) | 通牒守 勝/敗 | 聯軍守 勝/敗 | 失守據點 合計 | 年末對玩家包圍網中 | 年末警戒中 |");
-            md.AppendLine("|---|---|---|---|---|---|---|---|---|");
+            md.AppendLine("| 年 | 據點(中位) | 通牒來犯 合計(每局) | 聯軍來犯 合計(每局) | 通牒守 勝/敗 | 聯軍守 勝/敗 | 失守據點 合計 | 年末對玩家包圍網中 | 年末警戒中 | 年末已有駐守抵達的外據點（各局） |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|---|---|");
             for (int year = 1; year <= years; year++)
             {
                 int index = year * 12 - 1, prev = index - 12;
@@ -780,7 +814,8 @@ namespace Wuxia
                 float Avg(Func<Sample, int> pick) => live.Length == 0 ? 0 : Sum(pick) / (float)live.Length;
                 md.AppendLine($"| {year} | {Median(live.Select(r => r.months[index].held))} | {Sum(x => x.ultRaids)} ({Avg(x => x.ultRaids):0.0}) | {Sum(x => x.leagueRaids)} ({Avg(x => x.leagueRaids):0.0}) | " +
                     $"{Sum(x => x.ultWin)}/{Sum(x => x.ultLoss)} | {Sum(x => x.leagueWin)}/{Sum(x => x.leagueLoss)} | {Sum(x => x.nodesLost)} | " +
-                    $"{live.Count(r => r.months[index].playerLeague > 0)}/{live.Length} | {live.Count(r => r.months[index].vigil > 0)}/{live.Length} |");
+                    $"{live.Count(r => r.months[index].playerLeague > 0)}/{live.Length} | {live.Count(r => r.months[index].vigil > 0)}/{live.Length} | " +
+                    $"{string.Join("、", live.Select(r => r.months[index].stationedNodes))} |");
             }
             md.AppendLine();
             md.AppendLine($"- 對玩家包圍網首次成立：{Percentiles(runs.Select(r => r.firstLeague).ToArray(), runs.Count)}");

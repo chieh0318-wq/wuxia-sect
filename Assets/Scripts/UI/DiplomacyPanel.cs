@@ -302,7 +302,8 @@ namespace Wuxia
                 string cost = $"行動力{action.ap}" + (action.silver > 0 ? $"・銀兩{action.silver}" : "") +
                     (action.reputation > 0 ? $"・聲望{action.reputation}" : "");
                 MapUi.Text(detail, cost, x, y + 52, 202, 26, 18, MapUi.Paper, TextAnchor.MiddleCenter, "Numbers");
-                MapUi.Text(detail, block == null ? $"成功率 {state.DiploChance(action, faction):P0}" + (known && state.FameAffinity(action, faction) > 0 ? $"・善惡 +{state.FameAffinity(action, faction) * 100:0} 點" : "") : block, x, y + 80, 202, 28, 18,
+                MapUi.Text(detail, block == null ? $"成功率 {state.DiploChance(action, faction):P0}" + (known && state.FameAffinity(action, faction) > 0 ? $"・善惡 +{state.FameAffinity(action, faction) * 100:0} 點" : "") +
+                    (state.VigilanceDiploPenalty(faction) > 0 ? $"・警戒 −{state.VigilanceDiploPenalty(faction) * 100:0} 點" : "") : block, x, y + 80, 202, 28, 18,
                     block == null ? MapUi.Gold : new Color(.96f, .62f, .50f), TextAnchor.MiddleCenter);
             }
             string note = string.IsNullOrEmpty(result)

@@ -843,7 +843,8 @@ namespace Wuxia
             MapUi.Text(panel,"絕學　"+faction.Arts,20,276,386,54,19,MapUi.Ink,TextAnchor.UpperLeft);
             bool hasLines = faction.leaderLines?.Any(line => line != null) == true;
             string keqing = host is GameState econ ? econ.KeqingSummary(faction) : null; // v1129 S2ECON 客卿
-            MapUi.Text(panel,(faction.desc ?? "") + (keqing != null ? "\n" + keqing : ""),20,337,386,hasLines ? 104 : 212,20,MapUi.Ink,TextAnchor.UpperLeft,"Narration");
+            string artsRule = host is GameState artsHost ? artsHost.FactionArtsUnlockText(faction) : null; // v1129 T42B
+            MapUi.Text(panel,(faction.desc ?? "") + (keqing != null ? "\n" + keqing : "") + (artsRule != null ? "\n秘笈　" + artsRule : ""),20,337,386,hasLines ? 104 : 212,20,MapUi.Ink,TextAnchor.UpperLeft,"Narration");
             if (hasLines)
             {
                 MapUi.Panel(panel,"Skill divider",20,444,386,1,new Color(.65f,.51f,.34f));

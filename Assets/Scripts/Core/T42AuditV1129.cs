@@ -162,15 +162,18 @@ namespace Wuxia
             Check(newSs.Contains(drawn), "with the old pool known, the cave draws a new SS");
         }
 
-        internal static readonly (string faction, string seat, string[] arts)[] FactionSs =
+        /// <summary>(faction, seat, SS 鎮派絕學, the other authored martialArts) — T42B conquest issues both, 附庸 only the SS.</summary>
+        internal static readonly (string faction, string seat, string[] arts, string[] rest)[] FactionSs =
         {
-            ("huayue", "huashan", new[] { "art_3a375b88" }),
-            ("anxi_dhf", "qiuci", new[] { "art_0dd80a42" }),
-            ("shaolin", "songshan", new[] { "art_dc7742b0", "art_13bfabcf" }),
-            ("wulong", "wudang", new[] { "art_d3c1ef15" }),
-            ("yeyu", "luoyang", new[] { "art_54eded59" }),
-            ("tubo", "luoxie", new[] { "art_5ddc04c6" }),
+            ("huayue", "huashan", new[] { "art_3a375b88" }, new[] { "art_2b82df15", "zifu_xuanyuan" }),
+            ("anxi_dhf", "qiuci", new[] { "art_0dd80a42" }, new[] { "art_a11c105b" }),
+            ("shaolin", "songshan", new[] { "art_dc7742b0", "art_13bfabcf" }, new[] { "luohan_quan" }),
+            ("wulong", "wudang", new[] { "art_d3c1ef15" }, new[] { "art_c5721511" }),
+            ("yeyu", "luoyang", new[] { "art_54eded59" }, new[] { "art_b388822f" }),
+            ("tubo", "luoxie", new[] { "art_5ddc04c6" }, new[] { "art_47da2832" }),
         };
+
+        private static readonly string[] EveryFactionArt = FactionSs.SelectMany(e => e.arts.Concat(e.rest)).ToArray();
 
         /// <summary>A bare state homed at 崤山 (a bare GameState falls back to the first sect node, 華山).</summary>
         private static GameState Home(GameData data, string node = "xiaoshan")
@@ -181,7 +184,7 @@ namespace Wuxia
             return state;
         }
 
-        /// <summary>A state where no faction meets the 鎮派絕學 condition (friendly factions pulled to 0).</summary>
+        /// <summary>A 崤山 state with every listed faction's attitude pulled to 0 (attitude no longer matters, but stays explicit).</summary>
         private static GameState Neutral(GameData data)
         {
             var state = Home(data);
@@ -196,100 +199,193 @@ namespace Wuxia
         private static void SetAttitude(GameState state, MapFaction faction, int value) =>
             state.ShiftAttitude(faction, value - state.Attitude(faction));
 
+        private static bool ArtLine(string line) => line.StartsWith("鎮派絕學：") || line.StartsWith("門派武學：");
+
+        private static void Hold(GameState state, string node) =>
+            state.Story.heldNodes = (state.Story.heldNodes ?? Array.Empty<string>()).Append(node).ToArray();
+
+        private static void Drop(GameState state, string node) =>
+            state.Story.heldNodes = (state.Story.heldNodes ?? Array.Empty<string>()).Where(id => id != node).ToArray();
+
+        private static bool NoneOf(GameState state, (string faction, string seat, string[] arts, string[] rest) entry) =>
+            entry.arts.Concat(entry.rest).All(art => Manual(state, art) == 0 && !state.FactionUltimateIssued(art));
+
         private static void FactionUltimates(GameData data)
         {
-            var map = GameState.FactionUltimates().ToDictionary(entry => entry.faction.id);
-            Check(map.Values.SelectMany(entry => entry.arts).Select(art => art.id).OrderBy(id => id)
-                    .SequenceEqual(FactionSs.SelectMany(entry => entry.arts).OrderBy(id => id)) &&
-                FactionSs.All(entry => map[entry.faction].faction.seat == entry.seat &&
-                    map[entry.faction].arts.Select(art => art.id).SequenceEqual(entry.arts)),
-                "exactly the seven faction SS 鎮派絕學 are covered, by seat");
+            var sets = GameState.FactionArtSets().ToDictionary(entry => entry.faction.id);
+            Check(FactionSs.Length == sets.Count && FactionSs.All(entry => sets.TryGetValue(entry.faction, out var set) &&
+                    set.faction.seat == entry.seat && set.ss.Select(art => art.id).SequenceEqual(entry.arts) &&
+                    set.all.Select(art => art.id).OrderBy(id => id).SequenceEqual(entry.arts.Concat(entry.rest).OrderBy(id => id)) &&
+                    set.all.Length == (set.faction.martialArts ?? Array.Empty<string>()).Length),
+                "the six factions with an SS 鎮派絕學, their seats, SS arts and full live martialArts lists");
             Check(MartialArts.All.Where(art => art.source == "faction" && art.tier == "SS").All(art =>
-                map.Values.Any(entry => entry.arts.Contains(art))), "no faction SS art is left without a path");
-            MapFaction F(string id) => map[id].faction;
+                sets.Values.Any(entry => entry.ss.Contains(art))), "no faction SS art is left without a path");
+            MapFaction F(string id) => sets[id].faction;
+            var huayue = FactionSs.Single(e => e.faction == "huayue");
+            var shaolin = FactionSs.Single(e => e.faction == "shaolin");
 
+            // New game / first 旬: 少林 and 華嶽 start 友善 (+50) but issue nothing.
+            var fresh = Home(data);
+            Check(fresh.Attitude(F("shaolin")) >= 25 && fresh.Attitude(F("huayue")) >= 25, "fixture: 少林 / 華嶽 begin 友善");
+            Check(fresh.GrantFactionUltimates().Count == 0, "a new game issues nothing at start");
+            var first = fresh.EndMonth();
+            Check(!first.Lines.Any(ArtLine) && NoneOf(fresh, shaolin) && NoneOf(fresh, huayue) &&
+                EveryFactionArt.All(art => Manual(fresh, art) == 0),
+                "the first 旬 issues no 少林棍法 / 達摩禪定功 / 伏虎羅漢拳 / 太華十九式 / 蓮花峰掌 / 紫府玄元功 for 友善 alone");
+
+            // Attitude 25..100, 共同防禦, 結義 and 懾服 alone: nothing.
             var state = Neutral(data);
-            var none = state.GrantFactionUltimates();
-            Check(none.Count == 0 && FactionSs.SelectMany(e => e.arts).All(art => Manual(state, art) == 0),
-                "nothing is issued while no seat, 友善 or tie holds " + string.Join(" / ", none));
-
-            // Seat: taking 華山 issues 太華十九式 once; losing it revokes nothing; retaking does not duplicate.
-            state.Story.heldNodes = (state.Story.heldNodes ?? Array.Empty<string>()).Append("huashan").ToArray();
-            string news = state.FactionUltimateNews();
-            Check(news.Contains("太華十九式") && news.Contains("華山") && Manual(state, "art_3a375b88") == 1 &&
-                !state.KnowsArt("art_3a375b88") && FactionSs.Where(e => e.faction != "huayue").SelectMany(e => e.arts)
-                    .All(art => Manual(state, art) == 0), "taking 華山 stores 太華十九式 as a warehouse manual (not auto-learned)");
-            Check(state.FactionUltimateNews() == "" && Manual(state, "art_3a375b88") == 1, "holding 華山 does not issue it again");
-            state.Story.heldNodes = state.Story.heldNodes.Where(id => id != "huashan").ToArray();
-            SetAttitude(state, F("huayue"), -60);
-            Check(state.GrantFactionUltimates().Count == 0 && Manual(state, "art_3a375b88") == 1 &&
-                state.FactionUltimateIssued("art_3a375b88"), "losing the seat and the friendship revokes nothing");
-            state.Story.heldNodes = state.Story.heldNodes.Append("huashan").ToArray();
-            Check(state.GrantFactionUltimates().Count == 0 && Manual(state, "art_3a375b88") == 1, "a second capture does not duplicate");
-            Check(state.AssignStoredManual(Hero, "art_3a375b88").Contains("習得《太華十九式》") && state.KnowsArt("art_3a375b88"),
-                "the issued manual teaches the 掌門 through the existing assignment");
-
-            // Attitude: 24 does not, 25 does (武當 玄武劍).
-            SetAttitude(state, F("wulong"), 24);
-            Check(state.GrantFactionUltimates().Count == 0 && Manual(state, "art_d3c1ef15") == 0, "attitude 24 does not issue");
-            SetAttitude(state, F("wulong"), 25);
-            var lines = state.GrantFactionUltimates();
-            Check(lines.Count == 1 && lines[0].Contains("玄武劍") && lines[0].Contains("友善") && Manual(state, "art_d3c1ef15") == 1,
-                "attitude 25 (友善) issues 玄武劍");
-
-            // Ties: 共同防禦 or 結義 issue even when the attitude is low.
-            SetAttitude(state, F("yeyu"), -40);
-            state.Tie("yeyu", true).status |= Diplomacy.Pact;
-            lines = state.GrantFactionUltimates();
-            Check(lines.Count == 1 && lines[0].Contains("霜鍔短劍") && lines[0].Contains("共同防禦") && Manual(state, "art_54eded59") == 1,
-                "共同防禦 issues 霜鍔短劍 despite low attitude");
-            SetAttitude(state, F("anxi_dhf"), -10);
-            state.Tie("anxi_dhf", true).status |= Diplomacy.Alliance;
-            lines = state.GrantFactionUltimates();
-            Check(lines.Count == 1 && lines[0].Contains("大漠陌刀陣") && Manual(state, "art_0dd80a42") == 1, "結義 issues 大漠陌刀陣");
-
-            // 少林 issues both SS at once.
-            state.Story.heldNodes = state.Story.heldNodes.Append("songshan").ToArray();
-            lines = state.GrantFactionUltimates();
-            Check(lines.Count == 1 && lines[0].Contains("少林棍法") && lines[0].Contains("達摩禪定功") &&
-                Manual(state, "art_dc7742b0") == 1 && Manual(state, "art_13bfabcf") == 1, "少林 issues both SS arts");
-
-            // Already known: flagged, no manual.
-            state.Protagonist.arts = (state.Protagonist.arts ?? Array.Empty<string>()).Append("art_5ddc04c6").ToArray();
-            SetAttitude(state, F("tubo"), 30);
-            Check(state.GrantFactionUltimates().Count == 0 && Manual(state, "art_5ddc04c6") == 0 &&
-                state.FactionUltimateIssued("art_5ddc04c6"), "an art the 掌門 already knows is skipped");
-            Check(FactionSs.SelectMany(e => e.arts).All(art => Manual(state, art) <= 1), "every manual issued at most once");
-
-            // Hooks: 旬 settlement, diplomacy resolution and a fresh new game.
-            var monthly = Neutral(data);
-            SetAttitude(monthly, F("wulong"), 40);
-            Check(monthly.EndMonth().Lines.Any(line => line.Contains("玄武劍")) && Manual(monthly, "art_d3c1ef15") == 1 &&
-                !monthly.EndMonth().Lines.Any(line => line.Contains("玄武劍")), "旬 settlement reports a newly earned art once");
+            foreach (int value in new[] { 25, 50, 75, 100 })
+            {
+                foreach (var entry in FactionSs) SetAttitude(state, F(entry.faction), value);
+                Check(state.GrantFactionUltimates().Count == 0 && EveryFactionArt.All(art => Manual(state, art) == 0),
+                    $"attitude {value} ({Diplomacy.AttitudeLabel(value)}) issues nothing");
+            }
+            foreach (int bit in new[] { Diplomacy.Pact, Diplomacy.Alliance, Diplomacy.Awed, Diplomacy.Trade })
+            {
+                foreach (var entry in FactionSs) state.Tie(entry.faction, true).status |= bit;
+                Check(state.GrantFactionUltimates().Count == 0 && EveryFactionArt.All(art => Manual(state, art) == 0),
+                    $"{Diplomacy.TieNames(bit)} issues nothing");
+            }
             var diplo = Neutral(data);
             var pact = Diplomacy.Data.actions.Single(action => action.id == "pact");
-            string reply = diplo.DiploResolve(pact, F("yeyu"), new TalkModifiers(), 1f, true);
-            Check(reply.Contains("霜鍔短劍") && Manual(diplo, "art_54eded59") == 1, "a successful 共同防禦 reports the manual at once");
-            var fresh = Home(data);
-            var opening = fresh.GrantFactionUltimates();
-            Check(opening.Any(line => line.Contains("少林棍法")) && opening.Any(line => line.Contains("太華十九式")) &&
-                !opening.Any(line => line.Contains("玄武劍")), "a new game: authored 友善 少林 / 華嶽 open at the first settlement");
-            var exile = Neutral(data);
-            exile.Story.mapNode = "luoyang";
-            exile.RegisterHomeTerritory();
-            Check(exile.HoldsNode("luoyang") && exile.GrantFactionUltimates().Count == 0 && Manual(exile, "art_54eded59") == 0,
-                "an exile home at 洛陽 is not a captured 夜雨樓 seat");
+            Check(!diplo.DiploResolve(pact, F("yeyu"), new TalkModifiers(), 1f, true).Contains("霜鍔短劍") &&
+                Manual(diplo, "art_54eded59") == 0, "a successful 共同防禦 no longer issues 霜鍔短劍");
 
-            // Old save: seat already held, flag unset → issued once on load, shown on the next settlement.
+            // 附庸 alone (low attitude): SS only.
+            var vassal = Neutral(data);
+            SetAttitude(vassal, F("shaolin"), -40);
+            vassal.Tie("shaolin", true).status |= Diplomacy.Vassal;
+            var lines = vassal.GrantFactionUltimates();
+            Check(lines.Count == 1 && lines[0].Contains("附庸") && lines[0].Contains("少林棍法") && lines[0].Contains("達摩禪定功") &&
+                !lines[0].Contains("伏虎羅漢拳") && shaolin.arts.All(art => Manual(vassal, art) == 1) &&
+                shaolin.rest.All(art => Manual(vassal, art) == 0 && !vassal.FactionUltimateIssued(art)),
+                "少林 附庸 issues only the two SS (not 伏虎羅漢拳) " + string.Join(" / ", lines));
+            Check(vassal.GrantFactionUltimates().Count == 0 && shaolin.arts.All(art => Manual(vassal, art) == 1), "附庸 does not repeat");
+            var plea = Neutral(data);
+            var vassalAction = Diplomacy.Data.actions.Single(action => action.id == "vassal");
+            string reply = plea.DiploResolve(vassalAction, F("wulong"), new TalkModifiers(), 1f, true);
+            Check(reply.Contains("玄武劍") && Manual(plea, "art_d3c1ef15") == 1 && Manual(plea, "art_c5721511") == 0,
+                "a successful 收為附庸 reports 玄武劍 at once (SS only)");
+
+            // 附庸 first, then take the seat: the remaining non-SS art is issued once, SS not repeated.
+            Hold(vassal, "songshan");
+            lines = vassal.GrantFactionUltimates();
+            Check(lines.Count == 1 && lines[0].Contains("伏虎羅漢拳") && !lines[0].Contains("少林棍法") &&
+                shaolin.arts.Concat(shaolin.rest).All(art => Manual(vassal, art) == 1), "附庸 then 嵩山 adds only 伏虎羅漢拳");
+            // Breaking 附庸 and losing the seat revokes nothing.
+            vassal.Tie("shaolin").status &= ~Diplomacy.Vassal;
+            Drop(vassal, "songshan");
+            Check(vassal.GrantFactionUltimates().Count == 0 && shaolin.arts.Concat(shaolin.rest).All(art =>
+                Manual(vassal, art) == 1 && vassal.FactionUltimateIssued(art)), "breaking 附庸 / losing 嵩山 revokes nothing");
+
+            // Conquest: 少林 seat issues all three at once; a second capture is skipped.
+            var conquest = Neutral(data);
+            Hold(conquest, "songshan");
+            lines = conquest.GrantFactionUltimates();
+            Check(lines.Count == 1 && new[] { "少林棍法", "達摩禪定功", "伏虎羅漢拳" }.All(name => lines[0].Contains(name)) &&
+                shaolin.arts.Concat(shaolin.rest).All(art => Manual(conquest, art) == 1 && !conquest.KnowsArt(art)),
+                "taking 嵩山 stores all three 少林 manuals (not auto-learned)");
+            Hold(conquest, "huashan");
+            string news = conquest.FactionUltimateNews();
+            Check(new[] { "太華十九式", "蓮花峰掌", "紫府玄元功", "華山" }.All(name => news.Contains(name)) &&
+                huayue.arts.Concat(huayue.rest).All(art => Manual(conquest, art) == 1), "taking 華山 stores the full 華嶽 set");
+            Check(conquest.FactionUltimateNews() == "", "holding the seats issues nothing more");
+            Drop(conquest, "huashan");
+            Hold(conquest, "huashan");
+            Check(conquest.GrantFactionUltimates().Count == 0 && huayue.arts.Concat(huayue.rest).All(art => Manual(conquest, art) == 1),
+                "a second capture of 華山 does not duplicate");
+            Check(conquest.AssignStoredManual(Hero, "art_3a375b88").Contains("習得《太華十九式》") && conquest.KnowsArt("art_3a375b88"),
+                "the issued manual teaches the 掌門 through the existing assignment");
+            // Every conquest grants exactly its own full set (court / foreign 安西 / 吐蕃 included).
+            foreach (var entry in FactionSs)
+            {
+                var one = Neutral(data);
+                Hold(one, entry.seat);
+                one.GrantFactionUltimates();
+                Check(entry.arts.Concat(entry.rest).All(art => Manual(one, art) == 1) &&
+                    FactionSs.Where(e => e.faction != entry.faction).All(e => NoneOf(one, e)), $"{entry.faction} conquest issues exactly its set");
+            }
+            // An art the 掌門 already knows is flagged without a manual.
+            var known = Neutral(data);
+            known.Protagonist.arts = (known.Protagonist.arts ?? Array.Empty<string>()).Append("art_5ddc04c6").ToArray();
+            Hold(known, "luoxie");
+            known.GrantFactionUltimates();
+            Check(Manual(known, "art_5ddc04c6") == 0 && known.FactionUltimateIssued("art_5ddc04c6") && Manual(known, "art_47da2832") == 1,
+                "an art the 掌門 already knows is skipped");
+
+            // 併入: the merge puts the seat in heldNodes → full set; 已併入 without the seat → SS only.
+            var merged = Neutral(data);
+            merged.Tie("wulong", true).status |= Diplomacy.Merged;
+            lines = merged.GrantFactionUltimates();
+            Check(lines.Count == 1 && lines[0].Contains("併入") && Manual(merged, "art_d3c1ef15") == 1 && Manual(merged, "art_c5721511") == 0,
+                "已併入 without the seat issues SS only");
+            Hold(merged, "wudang");
+            merged.GrantFactionUltimates();
+            Check(Manual(merged, "art_c5721511") == 1 && Manual(merged, "art_d3c1ef15") == 1, "併入 with the seat completes the set");
+
+            // StartNode at 華山 / 洛陽 is not a captured seat.
+            foreach (var (node, faction) in new[] { ("huashan", "huayue"), ("luoyang", "yeyu") })
+            {
+                var exile = Neutral(data);
+                exile.Story.mapNode = node;
+                exile.RegisterHomeTerritory();
+                Check(exile.HoldsNode(node) && exile.GrantFactionUltimates().Count == 0 && NoneOf(exile, FactionSs.Single(e => e.faction == faction)),
+                    $"a home at {node} does not issue {faction} arts");
+            }
+
+            // UI text distinguishes the two rewards and reports progress.
+            var ui = Neutral(data);
+            string rule = ui.FactionArtsUnlockText(F("shaolin"));
+            Check(rule.Contains("嵩山") && rule.Contains("全部武學") && rule.Contains("附庸") && rule.Contains("僅鎮派絕學") && !rule.Contains("友善"),
+                "unlock text: seat → full set, 附庸 → SS only " + rule);
+            Check(conquest.FactionArtsUnlockText(F("shaolin")) == "秘笈已盡數入庫" &&
+                vassal.FactionArtsUnlockText(F("tubo")) != null && ui.FactionArtsUnlockText(WorldMapData.Load().Factions.First(f => f.id == "funiu")) == null, "unlock text status");
+
+            // 旬 settlement reports a newly earned set once.
+            var monthly = Neutral(data);
+            monthly.Tie("yeyu", true).status |= Diplomacy.Vassal;
+            Check(monthly.EndMonth().Lines.Any(line => line.Contains("霜鍔短劍")) && Manual(monthly, "art_54eded59") == 1 &&
+                Manual(monthly, "art_b388822f") == 0 && !monthly.EndMonth().Lines.Any(line => line.Contains("霜鍔短劍")),
+                "旬 settlement reports a newly earned 附庸 art once");
+
+            // Old save under the former 友善 rule: SS flags + manuals, no 附庸, seats not held → kept, nothing added;
+            // a later 嵩山 conquest still adds 伏虎羅漢拳 once.
             var legacy = Neutral(data);
-            legacy.Story.heldNodes = (legacy.Story.heldNodes ?? Array.Empty<string>()).Append("huashan").ToArray();
-            string path = System.IO.Path.Combine(Application.temporaryCachePath, "t42_legacy_save.json");
+            foreach (string art in huayue.arts.Concat(shaolin.arts))
+            {
+                legacy.Story.flags = (legacy.Story.flags ?? Array.Empty<StoryValue>())
+                    .Append(new StoryValue { id = GameState.FactionUltimateFlag + art, value = 1 }).ToArray();
+                legacy.StoreRealmManual(art);
+            }
+            string path = System.IO.Path.Combine(Application.temporaryCachePath, "t42b_legacy_save.json");
             try
             {
                 Check(legacy.Save(path), "legacy fixture saved");
                 var loaded = GameState.LoadSave(data, path);
-                Check(loaded != null && Manual(loaded, "art_3a375b88") == 1 && loaded.FactionUltimateIssued("art_3a375b88"),
-                    "old save holding 華山 receives 太華十九式 on load");
+                Check(loaded != null && huayue.arts.Concat(shaolin.arts).All(art => Manual(loaded, art) == 1 && loaded.FactionUltimateIssued(art)) &&
+                    huayue.rest.Concat(shaolin.rest).All(art => Manual(loaded, art) == 0), "old 友善-rule manuals and flags survive load");
+                Check(!loaded.EndMonth().Lines.Any(ArtLine) &&
+                    huayue.arts.Concat(shaolin.arts).All(art => Manual(loaded, art) == 1), "the next 旬 neither revokes nor adds");
+                Hold(loaded, "songshan");
+                lines = loaded.GrantFactionUltimates();
+                Check(lines.Count == 1 && lines[0].Contains("伏虎羅漢拳") && !lines[0].Contains("少林棍法") &&
+                    Manual(loaded, "luohan_quan") == 1 && shaolin.arts.All(art => Manual(loaded, art) == 1),
+                    "old save conquering 嵩山 later adds only 伏虎羅漢拳");
+            }
+            finally
+            {
+                if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            }
+            // Old save already holding 華山 (no flags): the conquest set is issued once on load.
+            var held = Neutral(data);
+            Hold(held, "huashan");
+            try
+            {
+                Check(held.Save(path), "held fixture saved");
+                var loaded = GameState.LoadSave(data, path);
+                Check(loaded != null && huayue.arts.Concat(huayue.rest).All(art => Manual(loaded, art) == 1),
+                    "old save holding 華山 receives the full 華嶽 set on load");
                 Check(loaded.EndMonth().Lines.Any(line => line.Contains("太華十九式")) && Manual(loaded, "art_3a375b88") == 1,
                     "the load grant is reported on the next settlement, still once");
                 Check(loaded.Save(path) && GameState.LoadSave(data, path) is { } again && Manual(again, "art_3a375b88") == 1 &&

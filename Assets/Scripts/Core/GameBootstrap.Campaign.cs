@@ -294,7 +294,7 @@ namespace Wuxia
                             state.Apply(new Yield { reputation = GameState.CampaignWinReputation, silver = 35, food = 25 });
                             foreach (string id in party) AssignmentSystem.Credit(state, id, 3);
                             leagueNews = state.PopLeagueNotice(); // v1129 S2C: e.g. a member's seat fell → league dwindles
-                            ultimateNews = state.FactionUltimateNews(); // v1129 T42: taking a seat opens its 鎮派絕學
+                            ultimateNews = state.FactionUltimateNews(); // v1129 T42B: taking a seat issues its full 武學 set
                         }
                         else
                         {

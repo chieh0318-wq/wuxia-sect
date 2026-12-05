@@ -314,7 +314,9 @@ namespace Wuxia
             InfoLine($"首領　{leaderName}{leaderRank}");
             InfoLine($"門派規模　門下人馬約 {faction.disciples:N0} 人　｜　江湖聲望 {faction.reputation}　｜　綜合戰力 {strength}　｜　庫銀 {faction.money:N0}");
             if (!string.IsNullOrWhiteSpace(faction.Arts))
-                InfoLine($"鎮派絕學　{faction.Arts}");
+                InfoLine($"門派武學　{faction.Arts}");
+            if (state.FactionArtsUnlockText(faction) is { } artsRule) // v1129 T42B
+                InfoLine($"秘笈取得　{artsRule}", KoeiUiKit.IvoryMuted);
             InfoLine($"與本門關係　{faction.RelationWith(relShift)}（初始立場：{faction.Relation}・關係變動 {relShift:+0;-0;0}・總態度 {attitude:+0;-0;0}）");
             if (!string.IsNullOrWhiteSpace(faction.desc))
                 InfoLine($"門派簡介　{faction.desc}", KoeiUiKit.IvoryMuted);

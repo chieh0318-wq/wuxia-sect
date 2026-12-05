@@ -5,14 +5,17 @@ using System.Linq;
 namespace Wuxia
 {
     /// <summary>
-    /// v1129 T42: the seven faction SS 鎮派絕學 become learnable. A faction's SS arts are issued once, as warehouse
-    /// manuals (same flow as 秘境石刻), when 本門 holds that faction's seat (other than its own home node), or the faction is at least 友善
-    /// (attitude ≥ 25), or a 結義 / 共同防禦 tie is set. Losing the seat or the friendship later revokes nothing.
+    /// v1129 T42 / T42B: faction arts become learnable as warehouse manuals (same flow as 秘境石刻, never auto-learned).
+    /// 武力征服 — 本門 holds the faction's seat and it is not 本門's own start node — issues that faction's SS 鎮派絕學
+    /// and every other authored entry of its martialArts list. 臣服 — the faction is 本門's 附庸 (Diplomacy.Vassal), or
+    /// 已併入 without the seat in hand — issues the SS 鎮派絕學 only. Attitude (友善 … 肝膽相照), 共同防禦, 結義 and 懾服
+    /// never unlock anything. Each art is issued at most once (flag faction_ultimate_&lt;art&gt;); a later conquest still
+    /// adds the non-SS arts after an SS-only 附庸 grant. Nothing is ever revoked, including manuals old saves received
+    /// under the former 友善 rule.
     /// </summary>
     public sealed partial class GameState
     {
         internal const string FactionUltimateFlag = "faction_ultimate_";
-        internal const int FactionUltimateAttitude = 25;
         /// <summary>The 崤山 鎮派絕學 that 藏經閣「崤山劍經全本」(sword4) unlocks.</summary>
         internal const string SectUltimateArt = "xiaoshan13_true";
 
@@ -21,41 +24,58 @@ namespace Wuxia
 
         /// <summary>Each faction with its SS 鎮派絕學 (only factions that list one).</summary>
         internal static IEnumerable<(MapFaction faction, MartialArt[] arts)> FactionUltimates() =>
-            WorldMapData.Load().Factions
-                .Select(faction => (faction, arts: (faction.martialArts ?? Array.Empty<string>()).Select(MartialArts.Find)
-                    .Where(art => art != null && art.source == "faction" && art.tier == "SS" && art.Combat).Distinct().ToArray()))
-                .Where(entry => entry.arts.Length > 0);
+            FactionArtSets().Select(entry => (entry.faction, entry.ss));
 
-        /// <summary>Why a faction's SS arts are open to 本門, or null while they are not.</summary>
-        internal string FactionUltimateReason(MapFaction faction)
+        /// <summary>Each faction with an SS 鎮派絕學: its SS arts and its full authored martialArts set (SS included).</summary>
+        internal static IEnumerable<(MapFaction faction, MartialArt[] ss, MartialArt[] all)> FactionArtSets() =>
+            WorldMapData.Load().Factions
+                .Select(faction =>
+                {
+                    var all = (faction.martialArts ?? Array.Empty<string>()).Select(MartialArts.Find)
+                        .Where(art => art != null).Distinct().ToArray();
+                    return (faction, ss: all.Where(art => art.source == "faction" && art.tier == "SS" && art.Combat).ToArray(), all);
+                })
+                .Where(entry => entry.ss.Length > 0);
+
+        /// <summary>本門 took the faction's seat (its own start node never counts: an exile may shelter at 華山 / 洛陽).</summary>
+        internal bool ConqueredSeat(MapFaction faction) =>
+            faction != null && !string.IsNullOrEmpty(faction.seat) && faction.seat != StartNode && HoldsNode(faction.seat);
+
+        /// <summary>
+        /// Which reward the faction's arts are open for: full (conquest) set, SS-only (附庸 / 併入 without the seat), or
+        /// none (reason null). Attitude, 共同防禦, 結義 and 懾服 are deliberately ignored.
+        /// </summary>
+        internal string FactionUltimateReason(MapFaction faction, out bool fullSet)
         {
+            fullSet = false;
             if (faction == null) return null;
-            // The home node is never "taken" (an exile start may shelter at 華山 / 洛陽), so it does not count as a seat.
-            if (!string.IsNullOrEmpty(faction.seat) && faction.seat != StartNode && HoldsNode(faction.seat))
+            if (ConqueredSeat(faction))
+            {
+                fullSet = true;
                 return $"本門已奪下{WorldMapData.Load().NodeLabel(faction.seat)}";
-            if (HasTie(faction.id, Diplomacy.Alliance | Diplomacy.Pact))
-                return $"與{faction.Label}{Diplomacy.TieNames(Ties(faction.id) & (Diplomacy.Alliance | Diplomacy.Pact))}";
-            if (Attitude(faction) >= FactionUltimateAttitude)
-                return $"{faction.Label}態度{Diplomacy.AttitudeLabel(Attitude(faction))}";
+            }
+            if (HasTie(faction.id, Diplomacy.Vassal | Diplomacy.Merged))
+                return $"{faction.Label}{(HasTie(faction.id, Diplomacy.Merged) ? "已併入本門" : "附庸於本門")}";
             return null;
         }
+
+        internal string FactionUltimateReason(MapFaction faction) => FactionUltimateReason(faction, out _);
 
         internal bool FactionUltimateIssued(string artId) => RouteFlag(FactionUltimateFlag + artId) > 0;
 
         /// <summary>
-        /// Issues every not-yet-issued SS art of each faction whose condition holds; returns one report line per
-        /// faction. Arts the 掌門 already knows are marked issued without a manual.
+        /// Issues every not-yet-issued art each faction's current path earns (conquest: full set; 附庸: SS only); returns
+        /// one report line per faction. Arts the 掌門 already knows are marked issued without a manual.
         /// </summary>
         internal List<string> GrantFactionUltimates()
         {
             var lines = new List<string>();
-            foreach (var (faction, arts) in FactionUltimates())
+            foreach (var (faction, ss, all) in FactionArtSets())
             {
-                if (arts.All(art => FactionUltimateIssued(art.id))) continue;
-                string reason = FactionUltimateReason(faction);
+                string reason = FactionUltimateReason(faction, out bool fullSet);
                 if (reason == null) continue;
                 var issued = new List<string>();
-                foreach (var art in arts.Where(art => !FactionUltimateIssued(art.id)))
+                foreach (var art in (fullSet ? all : ss).Where(art => !FactionUltimateIssued(art.id)))
                 {
                     SetValue(ref Story.flags, FactionUltimateFlag + art.id, 1, false);
                     if (KnowsArt(art.id)) continue;
@@ -63,9 +83,23 @@ namespace Wuxia
                     issued.Add($"《{art.name}》");
                 }
                 if (issued.Count > 0)
-                    lines.Add($"鎮派絕學：{reason}，{faction.Label}以{string.Concat(issued)}秘笈相授，已收入庫房（可指派掌門或弟子修習）。");
+                    lines.Add(fullSet
+                        ? $"門派武學：{reason}，{faction.Label}所藏{string.Concat(issued)}秘笈盡數收入庫房（可指派掌門或弟子修習）。"
+                        : $"鎮派絕學：{reason}，以{string.Concat(issued)}秘笈相授，已收入庫房（可指派掌門或弟子修習；奪下其根據地可得其餘武學）。");
             }
             return lines;
+        }
+
+        /// <summary>Player-facing unlock rule / status for a faction's arts (map and recruitment panels); null if none apply.</summary>
+        internal string FactionArtsUnlockText(MapFaction faction)
+        {
+            var entry = FactionArtSets().FirstOrDefault(e => e.faction.id == faction?.id);
+            if (entry.faction == null) return null;
+            int issued = entry.all.Count(art => FactionUltimateIssued(art.id));
+            if (issued == entry.all.Length) return "秘笈已盡數入庫";
+            string seat = WorldMapData.Load().NodeLabel(faction.seat);
+            string rule = $"佔領{seat}（自家起始據點不算）→全部武學秘笈入庫；收為附庸→僅鎮派絕學（{string.Join("、", entry.ss.Select(a => a.name))}）";
+            return issued > 0 ? $"已入庫 {issued}／{entry.all.Length}；{rule}" : rule;
         }
 
         /// <summary>The grant as one trailing paragraph for an outcome text ("" when nothing was issued).</summary>
@@ -77,7 +111,7 @@ namespace Wuxia
 
         /// <summary>
         /// Old saves: sword4 used to set only the unread flag sect_ultimate, so a hero who researched it gets 真解 now;
-        /// then issue anything the current seat / attitude / ties already earn. Both are shown on the next 旬.
+        /// then issue anything the current seat / 附庸 already earns (never revoking old 友善-rule manuals). Both are shown on the next 旬.
         /// </summary>
         internal void MigrateT42Arts()
         {

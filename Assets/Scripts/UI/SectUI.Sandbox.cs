@@ -62,6 +62,39 @@ namespace Wuxia
                     StyleKoeiButton(mvBtn, false);
                     Anchor(mvBtn, new(1, 0.5f), new(1, 0.5f), new(-146, -22), new(-16, 22));
                 }
+
+                SectionHeader("駐守");
+                var orders = CreationRow("駐守指令_" + nodeId, 42);
+                var assign = Button(orders, "指派駐守", () => ChooseAssignment(state, $"指派駐守・{label}",
+                    AssignmentSystem.GarrisonAction, 1,
+                    party => UpdateGarrison(state.AssignGarrison(party[0], captured)),
+                    () => ShowStrongholdsAndResources(state, onSwitchStronghold, onRelocateHero, onRaidResource, onViewOnMap, close),
+                    extraBlock: id => state.GarrisonAssignBlock(id, captured),
+                    rowDetail: id => state.GarrisonAssignBlock(id, captured) != null ? null : id == GameState.HeroId
+                        ? "即時移駐" : $"路程 {state.GarrisonTravelDays(id, captured)} 日"));
+                StyleKoeiButton(assign, true);
+                Anchor(assign, new(1, 0), Vector2.one, new(-146, 1), new(-16, -1));
+                foreach (string member in state.GarrisonAt(captured))
+                {
+                    int days = state.GarrisonDaysLeft(state.GarrisonOf(member));
+                    string weapon = member == GameState.HeroId ? state.Protagonist.weapon : state.Disciples.Find(d => d.id == member)?.weapon;
+                    string rank = state.FighterRank(state.MemberLines(member), weapon);
+                    var postRow = CreationRow("駐守_" + member, 42);
+                    var text = Label(postRow, $"{state.SparName(member)}　{rank}　{(days == 0 ? "駐守中" : $"前往中 {days} 日")}", 18, TextAnchor.MiddleLeft);
+                    text.color = KoeiUiKit.Ivory;
+                    Anchor(text.rectTransform, Vector2.zero, Vector2.one, new(18, 0), new(-156, 0));
+                    if (member == GameState.HeroId && captured == state.StartNode) continue;
+                    var withdraw = Button(postRow, "撤回", () => UpdateGarrison(state.WithdrawGarrison(member)));
+                    StyleKoeiButton(withdraw, false);
+                    Anchor(withdraw, new(1, 0), Vector2.one, new(-146, 1), new(-16, -1));
+                }
+            }
+
+            void UpdateGarrison(string message)
+            {
+                Refresh(state);
+                ShowStrongholdsAndResources(state, onSwitchStronghold, onRelocateHero, onRaidResource, onViewOnMap, close);
+                Message(message);
             }
 
             // ── Section 2: Regional Resource Nodes (#14 + proximity check + map jump) ──

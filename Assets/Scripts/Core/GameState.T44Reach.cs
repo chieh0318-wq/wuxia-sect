@@ -46,6 +46,8 @@ namespace Wuxia
         internal string PersonNode(string id)
         {
             if (string.IsNullOrEmpty(id) || IsDispatched(id)) return null;
+            // v1129 T44B 據點駐守: a garrisoned disciple stands at the post; on the road (going or coming back) = nowhere.
+            if (id != HeroId && ActiveGarrison(id) is { } post) return GarrisonArrived(post) ? post.node : null;
             var party = Story.arrivedMapParty is { Length: > 0 } ? Story.arrivedMapParty : travellingMembers;
             if (PartyNode != StartNode && party != null && party.Contains(id)) return PartyNode;
             return id == HeroId ? HeroStationId : StartNode;
@@ -55,9 +57,10 @@ namespace Wuxia
         /// v1129 T44: days for <paramref name="id"/> to reach <paramref name="node"/> — world-map road days divided by the
         /// person's existing 外派腳程 factor (see <see cref="DefenseReachTuning"/>). 0 = already there.
         /// </summary>
-        internal int SupportDays(string id, string node)
+        internal int SupportDays(string id, string node) => SupportDaysFrom(id, PersonNode(id), node);
+
+        private int SupportDaysFrom(string id, string from, string node)
         {
-            string from = PersonNode(id);
             if (from == null || string.IsNullOrEmpty(node)) return int.MaxValue;
             if (from == node) return 0;
             var route = WorldMapData.Load().Route(from, node);
@@ -91,6 +94,12 @@ namespace Wuxia
         {
             int left = RaidDaysLeft(raid);
             if (raid == null || string.IsNullOrEmpty(raid.target)) return new DefenseReach(true, true, 0, left, "駐守於此");
+            if (PersonNode(id) == null && id != HeroId && ActiveGarrison(id) is { } post)
+            {
+                int eta = GarrisonDaysLeft(post);
+                return new DefenseReach(false, false, int.MaxValue, left, post.returning
+                    ? $"返回總舵途中（{eta} 日），無法回援" : $"前往{WarNode(post.node)}途中，無法回援");
+            }
             if (PersonNode(id) == null) return new DefenseReach(false, false, int.MaxValue, left, "外派在途，無法回援");
             int days = SupportDays(id, raid.target);
             if (days == 0) return new DefenseReach(true, true, 0, left, "駐守於此");

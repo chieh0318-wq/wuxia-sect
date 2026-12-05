@@ -67,7 +67,7 @@ namespace Wuxia
         internal static BuildingData ActiveBuildChoice;
 
         private static bool UsesCombatPower(string action) =>
-            action is "explore" or "secret_realm" or "map_party" or "campaign" or "combat";
+            action is "explore" or "secret_realm" or "map_party" or "campaign" or "combat" or AssignmentSystem.GarrisonAction;
 
         private static string PickerBuildQuality(GameState state, string id, int speedPct)
         {

@@ -9,7 +9,8 @@ namespace Wuxia
     {
         internal void ChooseAssignment(GameState state, string title, string actionId, int limit,
             Action<string[]> onConfirm, Action onBack = null, Func<string, float> chance = null, Func<string, string> preview = null,
-            Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null, int apCost = 0, bool townTravel = false, Func<string, string> extraBlock = null)
+            Func<string, (string Label, float Chance, string Success, string Failure)[]> outcomes = null, int apCost = 0, bool townTravel = false,
+            Func<string, string> extraBlock = null, Func<string, string> rowDetail = null)
         {
             var picked = new List<string>();
             bool powerSort = UsesCombatPower(actionId);
@@ -54,13 +55,15 @@ namespace Wuxia
                     int index = picked.IndexOf(id);
                     string mark = index < 0 ? "" : actionId == "campaign"
                         ? (index == 0 ? "主將" : "將領") : (index == 0 ? "領隊" : "同行");
-                    return PickerMember(state, id, actionId, mark, AssignmentSystem.Block(state, id, actionId, apCost) ?? extraBlock?.Invoke(id), chance?.Invoke(id), () =>
+                    var row = PickerMember(state, id, actionId, mark, AssignmentSystem.Block(state, id, actionId, apCost) ?? extraBlock?.Invoke(id), chance?.Invoke(id), () =>
                     {
                         if (index >= 0) picked.RemoveAt(index);
                         else if (limit == 1) { picked.Clear(); picked.Add(id); }
                         else if (picked.Count < limit) picked.Add(id);
                         Draw();
                     }, apCost);
+                    if (rowDetail?.Invoke(id) is string detail) row.cells[6] += "\n" + detail;
+                    return row;
                 });
                 float height = outing ? 76 : actionId == "build_plot" ? 68 : 62;
                 foreach (var row in SortRows(rows, sort))

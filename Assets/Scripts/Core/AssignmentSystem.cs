@@ -69,6 +69,9 @@ namespace Wuxia
             return Mathf.Max(0, Limit(state, id) - used);
         }
 
+        /// <summary>v1129 T44B: the 指派駐守 picker's action id (no 旬 action is spent; see GameState.AssignGarrison).</summary>
+        internal const string GarrisonAction = "garrison";
+
         internal static string Block(GameState state, string id, string action = null, int apCost = 0)
         {
             if (state.IsDispatched(id)) return "正在外派";
@@ -80,9 +83,11 @@ namespace Wuxia
             {
                 var member = state.Disciples.FirstOrDefault(d => d?.id == id);
                 if (member == null) return "未在門中";
+                if (state.GarrisonBlock(id) is string garrison) return garrison;
                 if (member.injury >= 3) return "傷勢未癒";
                 if (id == state.Story.delegateId) return "正專責門務";
             }
+            if (action == GarrisonAction) return null; // 指派駐守 spends no 旬 action
             return Remaining(state, id, action, apCost) > 0 ? null :
                 IsConstruction(action, apCost) ? "本旬建設已用完" : "本旬行動已用完";
         }

@@ -237,6 +237,7 @@ namespace Wuxia
                 state.Story.armoury ??= Array.Empty<GearItem>();
                 state.RegisterHomeTerritory();
                 state.Story.arrivedMapParty ??= Array.Empty<string>();
+                state.Story.garrisons ??= Array.Empty<GarrisonPost>(); // v1129 T44B: pre-T44B saves have no garrison
                 state.Story.ties ??= Array.Empty<DiploTie>();
                 for (int index = 0; index < state.Buildings.Length; index++)
                 {

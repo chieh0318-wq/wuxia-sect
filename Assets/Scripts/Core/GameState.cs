@@ -166,6 +166,7 @@ namespace Wuxia
 
         internal void ToggleDelegate(DiscipleData disciple)
         {
+            if (GarrisonBlock(disciple.id) != null) return;
             Story.delegateId = Story.delegateId == disciple.id ? null : disciple.id;
             ActionPoints = System.Math.Min(ActionPoints, ApMax);
         }
@@ -326,6 +327,7 @@ namespace Wuxia
             ApplyRegionalResourceTurn(report);
             RecoverInjuries();
             AdvanceDispatches(report);
+            GarrisonXun(report); // v1129 T44B 據點駐守 arrivals / return trips
             EvaluateQuestlines();
             ActionPoints = ApMax;
             if (monthClosing)

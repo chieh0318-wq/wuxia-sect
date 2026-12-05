@@ -192,13 +192,18 @@ namespace Wuxia
                 RankSeal(card, person.rank, person.cap, new(-76, -48), new(-10, -10), 22);
                 card.GetComponentInChildren<Text>().text = "";
                 if (rosterState != null &&
-                    (person.id == GameState.HeroId || rosterState.Disciples.Any(member => member?.id == person.id)) &&
-                    AssignmentSystem.Remaining(rosterState, person.id) == 0)
+                    (person.id == GameState.HeroId || rosterState.Disciples.Any(member => member?.id == person.id)))
                 {
-                    var acted = Label(card, ActedTag, 18, TextAnchor.MiddleRight);
-                    acted.color = UiKit.HeaderGold;
-                    Anchor(acted.rectTransform, Vector2.one, Vector2.one, new(-108, -118), new(-12, -90));
-                    DimActedRow(card);
+                    bool used = AssignmentSystem.Remaining(rosterState, person.id) == 0;
+                    string tags = string.Join("・", new[] { rosterState.GarrisonStatus(person.id), used ? ActedTag : null }
+                        .Where(tag => tag != null));
+                    if (tags.Length > 0)
+                    {
+                        var status = Label(card, tags, 18, TextAnchor.MiddleRight);
+                        status.color = UiKit.HeaderGold;
+                        Anchor(status.rectTransform, Vector2.up, Vector2.one, new(114, -118), new(-12, -90));
+                    }
+                    if (used) DimActedRow(card);
                 }
             }
         }

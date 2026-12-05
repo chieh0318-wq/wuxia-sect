@@ -180,7 +180,7 @@ namespace Wuxia
 
         private void RoadChoices(RoadEvent road, SceneLine npc, SceneLine prompt, string breakthrough, bool realm)
         {
-            var cards = road.choices.Select(choice =>
+            var cards = state.RoadChoicesFor(road).Select(choice =>
             {
                 string tags = choice.type switch
                 {

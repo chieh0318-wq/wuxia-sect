@@ -348,7 +348,7 @@ namespace Wuxia
                 }
                 string text = effect.key switch
                 {
-                    "art" => StoreRealmManual(effect.@ref),
+                    "art" => StoreOrConvertManual(effect.@ref, members), // v1129 T48: duplicates → party XP
                     "gear" => StoreInventoryGear(MakeGear(effect.@ref, amount)),
                     _ => EffectText.Describe(effect, this)
                 };

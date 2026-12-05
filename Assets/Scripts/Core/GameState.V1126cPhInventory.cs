@@ -39,10 +39,21 @@ namespace Wuxia
             var art = MartialArts.Find(artId);
             if (ManualReaderBlock(memberId, art) is string refusal) return refusal;
             var line = Array.Find(MemberLines(memberId), entry => entry?.id == art.category);
-            string required = ManualRequiredRank(art.tier);
+            // v1129 T48: E/D/C/B manuals have no line-rank threshold (XP only); A and above keep the T-47 table.
+            string required = ManualGated(art.tier) ? ManualRequiredRank(art.tier) : null;
             return line != null && required != null && RankSystem.Index(line.rank) < RankSystem.Index(required)
                 ? $"{EffectText.LineName(art.category)}需達 {required}（目前 {line.rank}），秘笈仍存庫房。"
                 : null;
+        }
+
+        /// <summary>v1129 T48: only A and above are gated by the T-47 line-rank table and grant cap +1 / rank +1.</summary>
+        internal static bool ManualGated(string tier) => RankSystem.Index(tier) >= RankSystem.Index("A");
+
+        /// <summary>On-claim 潛力 XP by tier (T-46): S and above 180, A／A+ 120, everything lower (E/D/C/B) 80.</summary>
+        internal static int ManualClaimXp(string tier)
+        {
+            int index = RankSystem.Index(tier);
+            return index >= RankSystem.Index("S") ? 180 : index >= RankSystem.Index("A") ? 120 : 80;
         }
 
         internal string AssignStoredManual(string memberId, string artId)
@@ -50,17 +61,22 @@ namespace Wuxia
             string key = StoredManualPrefix + artId;
             if (StoredManualBlock(memberId, artId) is string block) return block;
             var art = MartialArts.Find(artId);
-            if (!GrantManual(memberId, art, out string refusal)) return refusal;
+            bool gated = ManualGated(art.tier);
+            // v1129 T48: low-tier manuals only record the art (no cap／rank +1); the XP below is their whole reward.
+            string refusal = "此人已習得此藝，秘笈仍存庫房。";
+            if (gated ? !GrantManual(memberId, art, out refusal) : !RecordRewardArt(art, memberId)) return refusal;
 
             LegacySystem.AddInventory(Story, key, -1);
             var line = Array.Find(MemberLines(memberId), entry => entry?.id == art.category);
             string learned = $"習得《{art.name}》";
             if (line == null) return learned;
 
-            int tier = RankSystem.Index(art.tier);
-            int capXp = tier >= RankSystem.Index("S") ? 180 : tier >= RankSystem.Index("A") ? 120 : 80;
+            int capXp = ManualClaimXp(art.tier);
             float applied = capXp - RankSystem.AddCapProgress(line, capXp, RankSystem.Index(RankSystem.NormalMaxCap));
-            return applied > 0 ? $"{learned}（{EffectText.LineName(art.category)}潛力 +{applied:0.##}）" : learned;
+            string lineName = EffectText.LineName(art.category);
+            if (!gated)
+                return $"{learned}（{lineName}潛力 +{applied:0.##}；低階秘笈只加經驗，潛力上限與品級不變）";
+            return applied > 0 ? $"{learned}（{lineName}潛力 +{applied:0.##}）" : learned;
         }
     }
 }

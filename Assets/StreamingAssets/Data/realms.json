@@ -184,6 +184,43 @@
           "successEffects": [ { "key": "art", "ref": "pingsha_luoyan", "value": 1 } ],
           "failureEffects": [ { "key": "progress", "ref": "music", "value": 0.5 } ] }
       ]
+    },
+    {
+      "id": "road_bookstall",
+      "title": "市集舊書攤",
+      "scene": "realm_village_edge",
+      "weight": 6,
+      "speaker": { "name": "舊書攤主", "subtitle": "市集書販", "portrait": "npc_mer02", "gender": "男" },
+      "lines": [
+        { "speaker": "narrator", "text": "縣城市集的角落擺著一張舊書攤，線裝冊子疊得比人還高，有些書頁上還沾著前人的汗漬。" },
+        { "speaker": "npc", "text": "拳經、刀譜、醫書、匠書，都是從各地收來的。銀子給足，挑去便是。" }
+      ],
+      "choices": [
+        {
+          "label": "翻看一陣便走",
+          "type": "plain",
+          "text": "囊中另有用處，今日只看不買。",
+          "success": "你把冊子放回原處，攤主也不惱，低頭繼續打盹。"
+        }
+      ]
+    },
+    {
+      "id": "road_old_temple",
+      "title": "破廟舊經",
+      "scene": "realm_wounded_swordsman",
+      "weight": 6,
+      "lines": [
+        { "speaker": "narrator", "text": "山道旁一座破廟，神像早已傾頹，供桌下卻壓著幾卷殘破的經冊，翻開一看，竟是江湖人的武學手記。" },
+        { "speaker": "hero", "text": "不知是哪位前輩留在此處……能讀懂多少，便帶回多少。" }
+      ],
+      "choices": [
+        {
+          "label": "合上經冊離開",
+          "type": "plain",
+          "text": "前人遺物，不便強取。",
+          "success": "你把經冊放回供桌下，對著神像拜了一拜，轉身下山。"
+        }
+      ]
     }
   ],
   "treasures": [

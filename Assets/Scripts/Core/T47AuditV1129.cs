@@ -141,7 +141,7 @@ namespace Wuxia
                     var line = state.MemberLines(Hero).Single(value => value.id == art.category);
                     state.StoreRealmManual(art.id);
                     int threshold = RankSystem.Index(required[i]);
-                    if (threshold > 0)
+                    if (threshold > 0 && GameState.ManualGated(art.tier)) // v1129 T48: E/D/C/B are ungated (T48 audit)
                     {
                         line.rank = RankSystem.At(threshold - 1);
                         string reason = $"{EffectText.LineName(art.category)}需達 {required[i]}（目前 {line.rank}），秘笈仍存庫房。";

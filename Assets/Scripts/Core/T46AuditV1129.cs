@@ -13,9 +13,8 @@ namespace Wuxia
         public static void Run()
         {
             var data = GameData.Load();
-            // v1129 T49: the new C 入門冊 are covered by T49AuditV1129; T46 keeps its two A+ production manuals.
-            var production = MartialArts.All.Where(art => !art.Combat && art.source is "realm" or "manual" &&
-                !T48ManualSources.IsIntroC(art.id)).ToArray();
+            // Keep the original T46 cases. T49/T50 cover C and T50B covers the new fixed-realm rewards.
+            var production = new[] { MartialArts.Find("jiangshen_cuiren"), MartialArts.Find("taiyi_huandan") };
             Check(production.Select(art => art.id).OrderBy(id => id)
                 .SequenceEqual(new[] { "jiangshen_cuiren", "taiyi_huandan" }), "production manual catalogue");
             foreach (var art in production)

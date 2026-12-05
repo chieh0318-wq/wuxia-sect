@@ -444,7 +444,8 @@ namespace Wuxia
                 var realm = Walkers(data);
                 var site = RealmContent.Treasure("tr_suzhou_villa");
                 realm.ClaimTreasure(site, A, members, _ => 1);
-                var lines = realm.GrantRealmRewards(site.rewards, A, members, _ => 1);
+                var lanhuaReward = site.rewards.Single(effect => effect.key == "art" && effect.@ref == "lanhua_fuxue");
+                var lines = realm.GrantRealmRewards(new[] { lanhuaReward }, A, members, _ => 1);
                 Check(Count(realm, "lanhua_fuxue") == 1 && realm.PendingShareBags.Length == 1 && lines.Any(line => line.Contains("待你分給同行且習拳掌者")),
                     "秘境 duplicate → pending bag (UI hosted by the 庫房 page after the result)");
                 // Direct learn of an already known art and first copy unchanged.

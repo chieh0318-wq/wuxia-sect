@@ -163,6 +163,7 @@ namespace Wuxia
         // ---- Treasure realms (C16) ------------------------------------------------------------------
 
         private static string TreasureFlag(string id) => "treasure_" + id;
+        private static string T50bTreasureFlag(string id) => "t50b_manuals_" + id;
 
         internal bool TreasureClaimed(string id) => ValueOf(Story.flags ?? Array.Empty<StoryValue>(), TreasureFlag(id)) > 0;
 
@@ -202,8 +203,24 @@ namespace Wuxia
         {
             var lines = GrantRealmRewards(site.rewards, worker, party, attributeRoll: attributeRoll);
             SetValue(ref Story.flags, TreasureFlag(site.id), 1, false);
+            if (site.rewards?.Any(effect => effect.key == "art" && effect.retroactiveManual) == true)
+                SetValue(ref Story.flags, T50bTreasureFlag(site.id), 1, false);
             Story.realmsCleared++;
             return lines;
+        }
+
+        internal void MigrateT50bTreasureManuals()
+        {
+            foreach (var site in RealmContent.Data.treasures)
+            {
+                string flag = T50bTreasureFlag(site.id);
+                if (!TreasureClaimed(site.id) || RouteFlag(flag) > 0) continue;
+                var manuals = site.rewards.Where(effect => effect.key == "art" && effect.retroactiveManual).ToArray();
+                if (manuals.Length == 0) continue;
+                foreach (var manual in manuals.Where(effect => !SectObtainedManual(effect.@ref)))
+                    pendingArtNotices.Add($"秘境補發（{site.name}）：{StoreRealmManual(manual.@ref)}");
+                SetValue(ref Story.flags, flag, 1, false);
+            }
         }
 
         // ---- Road encounters (C15 山道巡訪) ------------------------------------------------------------

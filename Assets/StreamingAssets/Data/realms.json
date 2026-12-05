@@ -243,7 +243,7 @@
         ],
         "win": "老道收掌而退，長嘆一聲：「劍門後繼有人。」他讓開身子，石壁上的古篆在夕陽下泛著金光。",
         "lose": "老道一掌把你推出觀門：「功力未到，看了也是白看。改日再來。」" },
-      "rewards": [ { "key": "art", "ref": "chunyang_wuji", "value": 1 }, { "key": "qi", "value": 1 }, { "key": "reputation", "value": 4 } ]
+      "rewards": [ { "key": "art", "ref": "chunyang_wuji", "value": 1 }, { "key": "qi", "value": 1 }, { "key": "reputation", "value": 4 }, { "key": "art", "ref": "zhoutian_banyun", "value": 1, "retroactiveManual": true } ]
     },
     {
       "id": "tr_taibai_elixir", "name": "太乙丹房遺址", "node": "taibai", "dx": -34, "dy": -28,
@@ -261,7 +261,7 @@
             { "label": "碰碰運氣", "attr": "luk", "text": "隨手揀幾瓶看看。", "success": "隨手一摸，三瓶都是上品。", "failure": "打開的幾瓶早就壞了，只剩帛書可取。" }
           ] }
       ],
-      "rewards": [ { "key": "item", "ref": "item_jiuzhuan", "value": 3 }, { "key": "art", "ref": "taiyi_huandan", "value": 1 } ]
+      "rewards": [ { "key": "item", "ref": "item_jiuzhuan", "value": 3 }, { "key": "art", "ref": "taiyi_huandan", "value": 1 }, { "key": "art", "ref": "huanhun_dan", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "ss_jindan", "value": 1, "retroactiveManual": true } ]
     },
     {
       "id": "tr_yanmen_battlefield", "name": "雁門古戰場", "node": "yanmen", "dx": 28, "dy": -34,
@@ -281,7 +281,7 @@
         ],
         "win": "狼王倒地，群狼哀嚎著散去。你從土裡拔出長戟，戟桿裡藏著一卷油布包裹的戟譜。",
         "lose": "狼群前仆後繼，你只能背靠著亂石殺出一條血路退走。" },
-      "rewards": [ { "key": "art", "ref": "bawang_ji", "value": 1 }, { "key": "gear", "ref": "武器", "value": 3 }, { "key": "reputation", "value": 5 } ]
+      "rewards": [ { "key": "art", "ref": "bawang_ji", "value": 1 }, { "key": "gear", "ref": "武器", "value": 3 }, { "key": "reputation", "value": 5 }, { "key": "art", "ref": "liuhe_qiang", "value": 1, "retroactiveManual": true } ]
     },
     {
       "id": "tr_jianmen_mound", "name": "七星劍冢", "node": "jianmen", "dx": -30, "dy": -30,
@@ -302,7 +302,7 @@
         ],
         "win": "第七劍過後，守劍人的劍斷成兩截。他看著斷劍笑了：「比你祖師多了兩劍。」說罷從北斗第七洞取出一卷劍譜。",
         "lose": "第五劍上，你的劍被挑飛。守劍人把劍插回你腳邊：「劍先還你，練好了再來。」" },
-      "rewards": [ { "key": "art", "ref": "longquan_qixing", "value": 1 }, { "key": "cap", "ref": "sword", "value": 1 }, { "key": "reputation", "value": 4 } ]
+      "rewards": [ { "key": "art", "ref": "longquan_qixing", "value": 1 }, { "key": "cap", "ref": "sword", "value": 1 }, { "key": "reputation", "value": 4 }, { "key": "art", "ref": "luban_chi", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "s_gongliang", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "ss_tiangong", "value": 1, "retroactiveManual": true } ]
     },
     {
       "id": "tr_taishan_carving", "name": "泰山御風石刻", "node": "taishan", "dx": 26, "dy": -32,
@@ -320,7 +320,7 @@
             { "label": "以內力貫通劍意", "attr": "qi", "text": "閉目運氣，讓劍意在經脈中流轉。", "success": "真氣與劍意合而為一，你睜開眼，石刻上的每一劍都清清楚楚。", "failure": "劍意太過飄忽，真氣抓不住它。" }
           ] }
       ],
-      "rewards": [ { "key": "art", "ref": "yufeng_jian", "value": 1 }, { "key": "agi", "value": 1 } ]
+      "rewards": [ { "key": "art", "ref": "yufeng_jian", "value": 1 }, { "key": "agi", "value": 1 }, { "key": "art", "ref": "quyuanli", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "hangu_ziqi", "value": 1, "retroactiveManual": true } ]
     },
     {
       "id": "tr_taihang_dragon", "name": "太行應龍洞", "node": "taihang", "dx": 30, "dy": -26,
@@ -361,7 +361,7 @@
         ],
         "win": "最後一枚鏢被你用劍鞘擋下。女鏢客摘下面紗，笑了：「十年了，總算可以下山了。」她把鏢譜放在觀音像的掌心，轉身離去。",
         "lose": "你肩頭中了一鏢，鏢上並未餵毒。女鏢客的聲音從暗處傳來：「下回再來，便沒這麼客氣了。」" },
-      "rewards": [ { "key": "art", "ref": "qianshou_biao", "value": 1 }, { "key": "gear", "ref": "護腕", "value": 2 } ]
+      "rewards": [ { "key": "art", "ref": "qianshou_biao", "value": 1 }, { "key": "gear", "ref": "護腕", "value": 2 }, { "key": "art", "ref": "meihua_zhen", "value": 1, "retroactiveManual": true } ]
     },
     {
       "id": "tr_suzhou_villa", "name": "寒山別院", "node": "suzhou", "dx": 28, "dy": -28,
@@ -379,7 +379,7 @@
             { "label": "以內力探查暗格", "attr": "qi", "text": "掌貼窗台，感受下面是否空心。", "success": "窗台下果然是空的，你輕輕一按，暗格滑了出來。", "failure": "內力震得太猛，窗台裂了一道縫，好在秘笈無損。" }
           ] }
       ],
-      "rewards": [ { "key": "art", "ref": "lanhua_fuxue", "value": 1 }, { "key": "cha", "value": 1 }, { "key": "silver", "value": 30 } ]
+      "rewards": [ { "key": "art", "ref": "lanhua_fuxue", "value": 1 }, { "key": "cha", "value": 1 }, { "key": "silver", "value": 30 }, { "key": "art", "ref": "chuandeng", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "dengxia_lunbing", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "ss_chuanxin", "value": 1, "retroactiveManual": true } ]
     },
     {
       "id": "tr_cishan_forge", "name": "磁山古劍爐", "node": "cishan", "dx": 26, "dy": -30,
@@ -397,7 +397,7 @@
             { "label": "先讀手稿再動手", "attr": "wit", "text": "匠人留下的手稿，也許寫著開爐的法門。", "success": "照著手稿的法子，劍胚完完整整地出了爐。", "failure": "手稿字跡潦草，你看得半懂不懂，劍胚出爐時崩了一個口。" }
           ] }
       ],
-      "rewards": [ { "key": "gear", "ref": "武器", "value": 3 }, { "key": "art", "ref": "jiangshen_cuiren", "value": 1 } ]
+      "rewards": [ { "key": "gear", "ref": "武器", "value": 3 }, { "key": "art", "ref": "jiangshen_cuiren", "value": 1 }, { "key": "art", "ref": "bailian", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "ss_lianjin", "value": 1, "retroactiveManual": true } ]
     },
     {
       "id": "tr_shazhou_grotto", "name": "鳴沙古窟", "node": "shazhou", "dx": 28, "dy": -30,
@@ -417,7 +417,7 @@
         ],
         "win": "巨蠍的毒尾被你一劍斬斷。窟底的石棺裡，一副金絲寶甲完好如新，壁畫上的將軍彷彿在向你點頭。",
         "lose": "巨蠍的毒尾橫掃而來，你只得退出古窟。" },
-      "rewards": [ { "key": "gear", "ref": "衣袍", "value": 3 }, { "key": "cap", "ref": "martial", "value": 1 }, { "key": "reputation", "value": 3 } ]
+      "rewards": [ { "key": "gear", "ref": "衣袍", "value": 3 }, { "key": "cap", "ref": "martial", "value": 1 }, { "key": "reputation", "value": 3 }, { "key": "art", "ref": "silu", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "s_dazong", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "ss_shanhai", "value": 1, "retroactiveManual": true } ]
     },
     {
       "id": "tr_tiantai_tea", "name": "華頂雲霧茶洞", "node": "tiantai", "dx": 26, "dy": -32,
@@ -435,7 +435,7 @@
             { "label": "以悟性參悟刻字", "attr": "wit", "text": "靜心，靜的是什麼心？", "success": "你明白了：靜的不是心，是求。放下求茶之念，再飲時，一切了然。", "failure": "想得越多，心越亂。" }
           ] }
       ],
-      "rewards": [ { "key": "cap", "ref": "martial", "value": 1 }, { "key": "progress", "ref": "martial", "value": 2 }, { "key": "wit", "value": 1 } ]
+      "rewards": [ { "key": "cap", "ref": "martial", "value": 1 }, { "key": "progress", "ref": "martial", "value": 2 }, { "key": "wit", "value": 1 }, { "key": "art", "ref": "qianjin", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "s_yinquan", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "ss_jiurang", "value": 1, "retroactiveManual": true } ]
     },
     {
       "id": "tr_hengshan_fire", "name": "祝融峰火洞", "node": "hengshan", "dx": 28, "dy": -30,
@@ -454,7 +454,7 @@
         ],
         "win": "火蟒倒在熔岩邊。你小心翼翼地採下火靈芝，帶回山門煉成了三枚赤陽火靈丹。",
         "lose": "火蟒噴出的熱氣把你逼出了洞口，衣襟都燒焦了。" },
-      "rewards": [ { "key": "item", "ref": "item_jiuzhuan", "value": 3 }, { "key": "con", "value": 2 }, { "key": "reputation", "value": 3 } ]
+      "rewards": [ { "key": "item", "ref": "item_jiuzhuan", "value": 3 }, { "key": "con", "value": 2 }, { "key": "reputation", "value": 3 }, { "key": "art", "ref": "s_huimai", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "ss_qihuang", "value": 1, "retroactiveManual": true } ]
     },
     {
       "id": "tr_linyu_star", "name": "碣石觀星臺", "node": "linyu", "dx": 28, "dy": -30,
@@ -514,7 +514,7 @@
         ],
         "win": "月落之前，你終於踏住了他的影子。樵隱哈哈大笑，從柴擔底下抽出一卷身法圖：「星河你拿去，柴還是我自己砍。」",
         "lose": "你追到第三座峰頭便力竭了。樵隱遠遠地揮手：「明年月圓再來。」" },
-      "rewards": [ { "key": "art", "ref": "xinghe_tayue", "value": 1 }, { "key": "agi", "value": 1 }, { "key": "reputation", "value": 4 } ]
+      "rewards": [ { "key": "art", "ref": "xinghe_tayue", "value": 1 }, { "key": "agi", "value": 1 }, { "key": "reputation", "value": 4 }, { "key": "art", "ref": "tiyun_zong", "value": 1, "retroactiveManual": true }, { "key": "art", "ref": "shuishang_piao", "value": 1, "retroactiveManual": true } ]
     },
     {
       "id": "tr_longzhong_qin", "name": "隆中臥龍琴臺", "node": "longzhong", "dx": 28, "dy": -30,

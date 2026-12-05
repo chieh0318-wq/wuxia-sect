@@ -4,7 +4,14 @@ using UnityEngine;
 
 namespace Wuxia
 {
-    [Serializable] public sealed class GameEffect { public string key, @ref; public float value; public bool heroOnly; }
+    [Serializable] public sealed class GameEffect
+    {
+        public string key, @ref;
+        public float value;
+        public bool heroOnly;
+        // T50B fixed-realm manuals also go to saves that already cleared the site.
+        public bool retroactiveManual;
+    }
 
     [Serializable] public class CreationOption
     {

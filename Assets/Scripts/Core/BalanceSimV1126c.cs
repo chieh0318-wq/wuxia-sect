@@ -67,6 +67,33 @@ namespace Wuxia
         private static string style;
         private static Run current;
 
+        /// <summary>v1129 T49 price probe: called after every settled 旬 of <see cref="Play"/>; null in normal runs.</summary>
+        private static Action<GameState> xunObserver;
+
+        /// <summary>
+        /// v1129 T49 (read-only research): replays the same scripted styles and seeds as <see cref="RunAll"/> and hands
+        /// each settled 旬 to <paramref name="observe"/> (style, seed, 旬 index from 0, state). Writes no sim output.
+        /// </summary>
+        internal static void ProbeXuns(int years, int seeds, Action<string, int, int, GameState> observe)
+        {
+            BalanceV1126c.Reload();
+            var data = GameData.Load();
+            for (int si = 0; si < Styles.Length; si++)
+            {
+                style = Styles[si];
+                for (int seed = 0; seed < seeds; seed++)
+                {
+                    UnityEngine.Random.InitState(1126 + 7919 * seed + 104729 * si);
+                    current = new Run();
+                    int xun = 0, runSeed = seed;
+                    string runStyle = style;
+                    xunObserver = s => observe(runStyle, runSeed, xun++, s);
+                    try { Play(data, years, false); }
+                    finally { xunObserver = null; }
+                }
+            }
+        }
+
         public static void RunAll()
         {
             string tag = Environment.GetEnvironmentVariable("WUXIA_SIM_TAG") ?? "";
@@ -311,6 +338,7 @@ namespace Wuxia
                         foreach (string line in report.Lines)
                             if (NewsKeys.Any(line.Contains)) current.news.Add($"{s.Year}年{s.Month}月　{line}");
                 });
+                xunObserver?.Invoke(s); // v1129 T49 price probe only
                 foreach (string b in s.Protagonist.breakthroughs ?? Array.Empty<string>())
                     if (!current.breakthroughs.ContainsKey(b)) current.breakthroughs[b] = month;
                 if (s.XunIndex != 0) continue; // v1129 X: sample once per month, after the 下旬 settlement

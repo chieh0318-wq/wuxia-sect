@@ -22,7 +22,22 @@ namespace Wuxia
         public readonly BuildingData[] Buildings;
         public int Year { get; private set; }
         public int Month { get; private set; }
-        public int Silver { get; private set; }
+        public int Silver
+        {
+            get => silverValue;
+            private set
+            {
+#if UNITY_EDITOR
+                if (value > silverValue) SilverGainObserver?.Invoke(value - silverValue); // v1129 T49 price probe only
+#endif
+                silverValue = value;
+            }
+        }
+        private int silverValue;
+#if UNITY_EDITOR
+        /// <summary>v1129 T49 (editor research only): sees every silver gain; null outside the price probe.</summary>
+        internal static System.Action<int> SilverGainObserver;
+#endif
         public int Food { get; private set; }
         public int ActionPoints { get; private set; }
         public int ApMax => System.Math.Max(1, Data.Ap.baseMax + Story.apBonus + ApSources.Sum(entry => entry.amount));

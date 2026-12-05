@@ -242,10 +242,9 @@ namespace Wuxia
             float tradeRate = skillId == "commerce" ? commerceRate ?? CommerceManualRate() : 0f;
             // Output already includes staff quality, staff mastery and building level.
             // The legacy silver multiplier also includes the sect commerce multiplier (with its own mastery).
-            float silverMultiplier = tradeRate > 0f
-                ? Mathf.Max(output * (commerceMultiplier ?? ProductionMultiplier("commerce")), levelMult * (1f + tradeRate))
-                : output;
-            float silver = building.income.silver * silverMultiplier;
+            float silver = building.income.silver * output;
+            if (tradeRate > 0f)
+                silver = silver * (commerceMultiplier ?? ProductionMultiplier("commerce")) * (1f + tradeRate);
             return (silver, building.income.food * output,
                 building.income.reputation * output + extraRep,
                 building.income.materials * output, upkeep, service);

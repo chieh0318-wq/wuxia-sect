@@ -107,9 +107,9 @@ namespace Wuxia
             const string s = "s_dazong", ss = "ss_shanhai";
             foreach (var (band, charm, mastery, level, quality, masteryFactor, oldCombined, none, withS, withSS) in new[]
             {
-                ("below", 8, 0, 1, .97f, 1f, 1.1155f, 112, 115, 125),
-                ("between", 10, 0, 1, 1.03f, 1f, 1.1845f, 118, 118, 125),
-                ("above", 10, 10, 2, 1.03f, 1.15f, 1.56650125f, 196, 196, 196)
+                ("below", 8, 0, 1, .97f, 1f, 1.1155f, 112, 128, 139),
+                ("between", 10, 0, 1, 1.03f, 1f, 1.1845f, 118, 136, 148),
+                ("above", 10, 10, 2, 1.03f, 1.15f, 1.56650125f, 196, 225, 245)
             })
             {
                 var state = Fixture("commerce", "C", null);
@@ -146,10 +146,10 @@ namespace Wuxia
                 };
                 state.Disciples.Add(merchant);
                 int split = Silver(s);
-                Debug.Log($"T52c commerce {band} quality={quality:F4} staffMastery={masteryFactor:F4} " +
+                Debug.Log($"T52d commerce {band} quality={quality:F4} staffMastery={masteryFactor:F4} " +
                     $"sect={sectFactor:F4} level={level} levelFactor={levelFactor:F2} oldCombined={oldCombined:F8} " +
                     $"none={plain} S={bookS} SS={bookSS} both={both} split={split}");
-                Check(bookSS >= bookS && bookS >= plain, $"{band} SS >= S >= none");
+                Check(bookSS > bookS && bookS > plain, $"{band} SS > S > none");
                 Check(plain == none && bookS == withS && bookSS == withSS, $"{band} exact monthly silver");
                 Check(both == bookSS && split == bookSS, $"{band} only the best book applies once");
 

@@ -48,6 +48,14 @@ namespace Wuxia
                 {
                     var price = state.HallCost(hall);
                     string block = state.HallBuildBlock(hall);
+                    foreach (string worker in SectUI.AssignmentMembers(state, false))
+                    {
+                        if (AssignmentSystem.Block(state, worker, "build", hall.ap) != null ||
+                            state.HallBuildBlock(hall, worker) != null) continue;
+                        block = null;
+                        var quote = state.SupervisedHallCost(hall, worker);
+                        if (quote.silver < price.silver) price = quote;
+                    }
                     string cost = $"銀 {price.silver}" + (price.food > 0 ? $"・糧 {price.food}" : "") + $"・行動力 {hall.ap}";
                     card.build = (level > 0 ? $"擴建為 {level + 1} 級" : $"興建{hall.name}", block == null ? cost : $"{cost}　{block}",
                         block == null ? () => BuildHall(hall) : null);
@@ -61,7 +69,9 @@ namespace Wuxia
         }
 
         private void BuildHall(HallData hall) =>
-            ui.ChooseAssignment(state, hall.name, "build", 1, party => BuildHall(hall, party[0]), ShowHalls, apCost: hall.ap);
+            ui.ChooseAssignment(state, hall.name, "build", 1, party => BuildHall(hall, party[0]), ShowHalls,
+                preview: id => $"銀 {state.SupervisedHallCost(hall, id).silver}", apCost: hall.ap,
+                extraBlock: id => state.HallBuildBlock(hall, id));
 
         private void BuildHall(HallData hall, string worker)
         {

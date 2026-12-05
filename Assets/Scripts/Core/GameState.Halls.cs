@@ -109,7 +109,7 @@ namespace Wuxia
             return null;
         }
 
-        private Cost SupervisedHallCost(HallData hall, string worker)
+        internal Cost SupervisedHallCost(HallData hall, string worker)
         {
             int level = HallLevel(hall.id);
             float quote = level == 0 ? hall.cost.silver : UnroundedBuildSilver(hall.levelCost.silver * level);

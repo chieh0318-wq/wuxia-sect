@@ -731,7 +731,7 @@ namespace Wuxia
 
             choosingBuilding = true;
             buildAction = action;
-            bool CanPickNow(BuildingData b) => state.IsAvailable(b) && state.CanPay(BuildTotal(b));
+            bool CanPickNow(BuildingData b) => state.IsAvailable(b) && state.CanPay(AvailableBuildQuote(b));
             // M6 / v1129: pre-select only a building that is both available AND currently affordable.
             buildChoice = state.Data.Buildings.FirstOrDefault(building => building.name == tutorial?.RecommendedBuilding && CanPickNow(building))
                 ?? state.Data.Buildings.FirstOrDefault(CanPickNow);
@@ -749,6 +749,17 @@ namespace Wuxia
             materials = building.cost.materials + buildAction.cost.materials
         };
 
+        private Cost AvailableBuildQuote(BuildingData building)
+        {
+            var quote = BuildTotal(building);
+            foreach (string worker in SectUI.AssignmentMembers(state, false))
+            {
+                if (AssignmentSystem.Block(state, worker, "build_plot", buildAction.apCost) != null) continue;
+                quote.silver = Mathf.Min(quote.silver, BuildTotal(building, worker).silver);
+            }
+            return quote;
+        }
+
         /// <summary>Build menu: every available &amp; affordable building as a card; unaffordable buildings are locked upfront.</summary>
         private void ShowBuildMenu()
         {
@@ -760,7 +771,7 @@ namespace Wuxia
                 ShowSectExpansion, false));
             foreach (var building in state.Data.Buildings.OrderByDescending(building => building.resource))
             {
-                var total = BuildTotal(building);
+                var total = AvailableBuildQuote(building);
                 string cost = $"銀 {total.silver}" +
                     (total.materials > 0 ? $"・材 {total.materials}" : "") +
                     (total.food > 0 ? $"・糧 {total.food}" : "") +
@@ -808,7 +819,8 @@ namespace Wuxia
             if (capturing) { CompleteConstruction(index, GameState.HeroId); return; }
             SectUI.ActiveBuildChoice = buildChoice;
             ui.ChooseAssignment(state, $"興建{buildChoice.name}", "build_plot", 1, party => CompleteConstruction(index, party[0]),
-                apCost: buildAction.apCost);
+                preview: id => $"銀 {BuildTotal(buildChoice, id).silver}", apCost: buildAction.apCost,
+                extraBlock: id => state.CanPay(BuildTotal(buildChoice, id)) ? null : "銀兩或材料不足");
         }
 
         private void CompleteConstruction(int index, string worker)

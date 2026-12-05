@@ -123,29 +123,25 @@ namespace Wuxia
 
         private bool GrantManual(string memberId, MartialArt art, out string refusal)
         {
-            var member = Disciples.Find(entry => entry.id == memberId);
-            if (art == null)
-                refusal = "找不到此秘笈對應的武藝，秘笈仍存庫房。";
-            else if (memberId != HeroId && member == null)
-                refusal = "找不到指定的領用成員，秘笈仍存庫房。";
-            else if (memberId == HeroId ? KnowsArt(art.id) : ArtsOf(member).Contains(art))
-                refusal = "此人已習得此藝，秘笈仍存庫房。";
-            else
-            {
-                var line = Array.Find(MemberLines(memberId), entry => entry?.id == art.category);
-                if (art.Combat && line == null)
-                {
-                    refusal = $"此人未習{EffectText.LineName(art.category)}，秘笈仍存庫房。";
-                    return false;
-                }
+            refusal = ManualReaderBlock(memberId, art);
+            if (refusal != null) return false;
+            var line = Array.Find(MemberLines(memberId), entry => entry?.id == art.category);
+            if (line == null) return RecordRewardArt(art, memberId);
+            return memberId == HeroId
+                ? LearnArt(art.id).Length > 0
+                : LearnDiscipleArt(Disciples.Find(entry => entry.id == memberId), art.id, false).Length > 0;
+        }
 
-                refusal = null;
-                if (line == null) return RecordRewardArt(art, memberId);
-                return memberId == HeroId
-                    ? LearnArt(art.id).Length > 0
-                    : LearnDiscipleArt(member, art.id, false).Length > 0;
-            }
-            return false;
+        private string ManualReaderBlock(string memberId, MartialArt art)
+        {
+            var member = Disciples.Find(entry => entry.id == memberId);
+            if (art == null) return "找不到此秘笈對應的武藝，秘笈仍存庫房。";
+            if (memberId != HeroId && member == null) return "找不到指定的領用成員，秘笈仍存庫房。";
+            if (memberId == HeroId ? KnowsArt(art.id) : ArtsOf(member).Contains(art))
+                return "此人已習得此藝，秘笈仍存庫房。";
+            if (art.Combat && !MemberLines(memberId).Any(entry => entry?.id == art.category))
+                return $"此人未習{EffectText.LineName(art.category)}，秘笈仍存庫房。";
+            return null;
         }
 
         internal string StudyLabel(string id, bool compact = false)

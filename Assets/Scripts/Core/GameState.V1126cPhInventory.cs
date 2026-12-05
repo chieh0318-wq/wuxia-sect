@@ -27,10 +27,28 @@ namespace Wuxia
             return $"《{art.name}》秘笈 ×1 收入庫房。";
         }
 
+        internal static string ManualRequiredRank(string tier) => tier switch
+        {
+            "SSS" => "SS", "SS" => "S", "S" or "A+" => "A",
+            "A" => "B", "B" => "C", "C" => "D", "D" => "E", _ => null
+        };
+
+        internal string StoredManualBlock(string memberId, string artId)
+        {
+            if (LegacySystem.GetInventory(Story, StoredManualPrefix + artId) <= 0) return "庫房沒有這份秘笈。";
+            var art = MartialArts.Find(artId);
+            if (ManualReaderBlock(memberId, art) is string refusal) return refusal;
+            var line = Array.Find(MemberLines(memberId), entry => entry?.id == art.category);
+            string required = ManualRequiredRank(art.tier);
+            return line != null && required != null && RankSystem.Index(line.rank) < RankSystem.Index(required)
+                ? $"{EffectText.LineName(art.category)}需達 {required}（目前 {line.rank}），秘笈仍存庫房。"
+                : null;
+        }
+
         internal string AssignStoredManual(string memberId, string artId)
         {
             string key = StoredManualPrefix + artId;
-            if (LegacySystem.GetInventory(Story, key) <= 0) return "庫房沒有這份秘笈。";
+            if (StoredManualBlock(memberId, artId) is string block) return block;
             var art = MartialArts.Find(artId);
             if (!GrantManual(memberId, art, out string refusal)) return refusal;
 

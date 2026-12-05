@@ -81,13 +81,17 @@ namespace Wuxia
             Add(state.Protagonist.name, GameState.HeroId);
             foreach (var member in state.Disciples) Add(member.name, member.id);
 
-            void Add(string label, string id) => ui.CreationChoice(label, "領用秘笈", null, () =>
+            void Add(string label, string id)
             {
-                string result = state.AssignStoredManual(id, artId);
-                if (!capturing) state.Save();
-                ShowSectInventory(2);
-                ui.Message(result);
-            });
+                string block = state.StoredManualBlock(id, artId);
+                ui.CreationChoice(label, block ?? "領用秘笈", null, block != null ? null : () =>
+                {
+                    string result = state.AssignStoredManual(id, artId);
+                    if (!capturing) state.Save();
+                    ShowSectInventory(2);
+                    ui.Message(result);
+                });
+            }
         }
     }
 }

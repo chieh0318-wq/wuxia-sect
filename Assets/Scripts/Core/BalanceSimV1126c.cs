@@ -286,8 +286,12 @@ namespace Wuxia
                 int month = samples.Count;
                 // v1129 S: a march of N days really passes N/10 旬 with no orders given (WorldMapScreen → AdvanceDays).
                 if (skipTurns > 0) skipTurns--;
-                else Spend(s, map, ref recruits);
-                if (style == "conqueror") PostGarrisons(s);
+                else
+                {
+                    ManageRaidIntel(s, style == "conqueror");
+                    Spend(s, map, ref recruits);
+                    if (style == "conqueror") SpreadFrontline(s);
+                }
                 Track(s, "month", () =>
                 {
                     if (s.RaidReady) DefendRaid(s);
@@ -354,7 +358,7 @@ namespace Wuxia
                     ultRaids = current.ultRaids, leagueRaids = current.leagueRaids, ultWin = current.ultWin, ultLoss = current.ultLoss,
                     leagueWin = current.leagueWin, leagueLoss = current.leagueLoss, nodesLost = current.nodesLost,
                     vigil = SimVigilance(s), vigilConquests = SimVigilanceConquests(s), playerLeague = s.LeagueTargetsPlayer ? 1 : 0,
-                    stationedNodes = s.OwnedStrongholds().Count(id => id != s.StartNode && s.GarrisonAt(id, includeTransit: false).Length > 0)
+                    stationedNodes = s.OwnedStrongholds().Count(id => id != s.StartNode && s.PeopleAt(id).Length > 0)
                 });
                 current.sampled++;
                 if (SimVigilance(s) > 0) current.vigilMonths++;
@@ -674,22 +678,70 @@ namespace Wuxia
         internal static readonly Dictionary<string, int> WhyCount = new();
         private static void Why(string key) => WhyCount[key] = WhyCount.TryGetValue(key, out int n) ? n + 1 : 1;
 
-        private static void PostGarrisons(GameState state)
+        private static void ManageRaidIntel(GameState state, bool expansion)
         {
-            var candidates = state.Disciples.Where(d => d != null && AssignmentSystem.Block(state, d.id) == null)
+            var raid = state.Story.sectRaid;
+            if (raid != null && !state.RaidReady && (expansion || raid.target == state.StartNode))
+            {
+                if (state.RaidBlock(RaidOrder.Scout) == null)
+                {
+                    string scout = state.People.Where(id => AssignmentSystem.Block(state, id) == null)
+                        .OrderByDescending(id => state.RaidChance(RaidOrder.Scout, id)).FirstOrDefault();
+                    if (scout != null) state.RunRaidOrder(RaidOrder.Scout, new[] { scout });
+                }
+                if (raid.detected)
+                {
+                    int remaining = raid.due * GameState.DaysPerMonth - state.CalendarDay;
+                    var defenders = state.DefenseRoster(raid).Where(id => state.PersonNode(id) != raid.target &&
+                        state.SupportDays(id, raid.target) <= remaining && state.MovePersonBlock(id, raid.target) == null)
+                        .OrderByDescending(state.SimPersonGrade).Take(3).ToArray();
+                    if (defenders.Length > 0) state.MovePeople(defenders, raid.target);
+                }
+            }
+            if (state.WarWorks("watchtower") + state.WarWorks("spy_lodge") == 0)
+            {
+                if (!BuildIntel("watchtower")) BuildIntel("spy_lodge");
+            }
+
+            bool BuildIntel(string id)
+            {
+                var building = state.Data.Buildings.FirstOrDefault(b => b.id == id);
+                if (building == null || !state.IsAvailable(building)) return false;
+                var action = Action(state, "build");
+                var cost = new Cost
+                {
+                    silver = state.BuildSilver(building.cost.silver + (action?.cost?.silver ?? 0)),
+                    food = building.cost.food + (action?.cost?.food ?? 0),
+                    materials = building.cost.materials + (action?.cost?.materials ?? 0)
+                };
+                int plot = Enumerable.Range(0, state.Buildings.Length)
+                    .FirstOrDefault(i => state.PlotUnlocked(i) && state.CanPlaceInCells(i, building), -1);
+                int ap = action?.apCost ?? 1;
+                var worker = AvailableWorker(state, "build_plot", ap);
+                if (plot < 0 || !state.CanPay(cost) || !SpendWork(state, worker, "build_plot", ap)) return false;
+                state.Pay(cost);
+                state.Buildings[plot] = building;
+                state.RecordConstruction(plot, building, state.CalcBuildMonths(building, worker), worker);
+                return true;
+            }
+        }
+
+        private static void SpreadFrontline(GameState state)
+        {
+            var candidates = state.Disciples.Where(d => d != null && state.PersonNode(d.id) == state.StartNode && AssignmentSystem.Block(state, d.id) == null)
                 .OrderByDescending(d => state.SimPersonGrade(d.id)).ThenBy(d => d.id, StringComparer.Ordinal)
                 .Select(d => d.id).ToList();
             var posts = state.OwnedStrongholds().Where(node => node != state.StartNode)
-                .OrderBy(node => state.GarrisonAt(node).Length).ThenBy(node => node, StringComparer.Ordinal).ToArray();
+                .OrderBy(node => state.PeopleBoundFor(node)).ThenBy(node => node, StringComparer.Ordinal).ToArray();
             // Fill empty posts first. Keep five available disciples for the next campaign.
             for (int count = 0; count < 3 && candidates.Count > 5; count++)
                 foreach (string node in posts)
                 {
                     if (candidates.Count <= 5) return;
-                    if (state.GarrisonAt(node).Length != count) continue;
-                    string id = candidates.FirstOrDefault(member => state.GarrisonAssignBlock(member, node) == null);
+                    if (state.PeopleBoundFor(node) != count) continue;
+                    string id = candidates.FirstOrDefault(member => state.MovePersonBlock(member, node) == null);
                     if (id == null) continue;
-                    state.AssignGarrison(id, node);
+                    state.MovePeople(new[] { id }, node);
                     candidates.Remove(id);
                 }
         }
@@ -740,7 +792,7 @@ namespace Wuxia
                 var attackers = s.RaidRoster(raid);
                 return new DefenseProbe
                 {
-                    home = raid.target == s.StartNode, detected = raid.detected, league = raid.league,
+                    home = raid.target == s.StartNode, detected = raid.detected || raid.warnXun > 0, league = raid.league,
                     faction = raid.faction, target = raid.target, month = s.MonthStamp,
                     guards = guards.Length, homeAll = all.Length, everyone = 1 + s.Disciples.Count(d => d != null),
                     defGrade = guards.Sum(s.SimPersonGrade), allGrade = all.Sum(s.SimPersonGrade),

@@ -433,16 +433,28 @@ namespace Wuxia
         /// <summary>
         /// v1129 T44B: the 「有機可趁」 roll (one Random.value, as before) and then the strength-ratio gate — attacker marching
         /// roster grade ÷ our roster grade (<see cref="RaidOpportunity.powerRatio"/>, the same numbers the opportunity model
-        /// uses) must be ≥ <see cref="SiegeTuning.AttackStrengthRatioMin"/>. Our side is the whole able sect (distance ignored,
-        /// T-44 decision: the AI cannot know who would arrive in time). Replaces the exact would-win replay WouldAttackPlayer.
+        /// uses) must be ≥ <see cref="SiegeTuning.AttackStrengthRatioMin"/>. The roll uses the original opportunity inputs.
+        /// The gate assumes detection when the raid begins, independent of the player's intel.
         /// </summary>
         private bool AttackGate(FactionRealm realm, MapFaction faction, int days, string target)
         {
             var opportunity = EvaluateOpportunity(realm, faction, days);
             if (UnityEngine.Random.value >= OpportunityChance(opportunity)) return false;
+            opportunity = AtTargetForAttackGate(opportunity, target);
             bool go = StrengthGatePasses(opportunity);
             AttackGateObserver?.Invoke(realm.id, target, opportunity.attack, opportunity.defence, go);
             return go;
+        }
+
+        internal RaidOpportunity AtTargetForAttackGate(RaidOpportunity opportunity, string target)
+        {
+            int difficulty = Mathf.Clamp(FactionWorld.difficulty, 0, 2);
+            // The ultimatum expires at next month's opening, when the assumed warning is issued.
+            int warningMonth = MonthStamp + 1;
+            var raid = new SectRaid { target = target, warnXun = warningMonth * XunPerMonth, due = warningMonth + 3 - difficulty };
+            opportunity.defence = DefenseRoster(raid).Sum(PersonGrade);
+            opportunity.powerRatio = opportunity.attack / Mathf.Max(1f, opportunity.defence);
+            return opportunity;
         }
 
         /// <summary>v1129 T44B: attacker ÷ defender strength ≥ AttackStrengthRatioMin (0.85).</summary>

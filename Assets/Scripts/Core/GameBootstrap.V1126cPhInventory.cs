@@ -47,10 +47,10 @@ namespace Wuxia
                 {
                     string artId = entry.id.Substring(GameState.StoredManualPrefix.Length);
                     var art = MartialArts.Find(artId);
-                    if (art == null) continue;
-                    ui.CreationChoice($"《{art.name}》 ×{entry.value}", art.desc, null,
-                        () => ChooseManualReader(artId, art.name), icon: UiKit.SkillIcon(art.category),
-                        hoverTip: () => ui.MartialArtTip(art, null));
+                    string name = art?.name ?? "佚名秘笈";
+                    ui.CreationChoice($"《{name}》 ×{entry.value}", art?.desc, null,
+                        () => ChooseManualReader(artId, name), icon: art == null ? null : UiKit.SkillIcon(art.category),
+                        hoverTip: art == null ? null : () => ui.MartialArtTip(art, null));
                 }
             }
             else ui.CreationChoice($"作坊材料 ×{state.Story.materials}", "用於營造與坊間工事。", null, null, icon: "skill_construction");

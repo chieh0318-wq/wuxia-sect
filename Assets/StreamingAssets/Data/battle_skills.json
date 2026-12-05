@@ -224,6 +224,8 @@
     {"id":"mv_nichang_yuyi","label":"霓裳羽衣","power":1.32,"element":"水","qi":50,"status":"confuse","all":true,"inner":true},
     {"id":"mv_nichang_yuyi_variant","label":"霓裳羽衣・變式","power":1.95,"element":"水","qi":58,"inner":true},
     {"id":"mv_juntian_guangyue","label":"鈞天廣樂","power":1.36,"element":"水","qi":50,"status":"madness","all":true,"inner":true},
-    {"id":"mv_juntian_guangyue_variant","label":"鈞天廣樂・變式","power":2.02,"element":"水","qi":58,"inner":true}
+    {"id":"mv_juntian_guangyue_variant","label":"鈞天廣樂・變式","power":2.02,"element":"水","qi":58,"inner":true},
+    {"id":"mv_pojun_zhanyue","label":"破軍斬月刀","power":1.9,"element":"土","qi":28,"status":"wound"},
+    {"id":"mv_pojun_zhanyue_variant","label":"破軍斬月刀・變式","power":2.23,"element":"土","qi":36}
   ]
 }

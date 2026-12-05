@@ -28,6 +28,7 @@
     { "id": "realm_pear_garden", "fallback": "Realms/realm_garden_villa", "caption": "長安梨園舊址" },
     { "id": "realm_wolong_qin", "fallback": "Realms/realm_ancient_stele", "caption": "隆中臥龍琴臺" },
     { "id": "realm_river_qin", "fallback": "Realms/realm_mountain_road", "caption": "江畔琴聲" },
+    { "id": "realm_blade_mound", "fallback": "Realms/realm_sword_mound", "caption": "潼關斷刀冢" },
     { "id": "sect_halls", "fallback": "DiplomacyVenues/home", "caption": "山門堂口" },
     { "id": "sect_sparring", "fallback": "Story/cg_peace", "caption": "演武場" }
   ],
@@ -533,6 +534,26 @@
           ] }
       ],
       "rewards": [ { "key": "art", "ref": "xiaoxiang_shuiyun", "value": 1 }, { "key": "wit", "value": 1 } ]
+    },
+    {
+      "id": "tr_tongguan_blade", "name": "潼關斷刀冢", "node": "tongguan", "dx": 28, "dy": -30,
+      "kind": "guarded", "treasureType": "manual", "treasure": "《破軍斬月刀》刀譜", "scene": "realm_blade_mound",
+      "intro": "潼關城外的黃土塬上，前朝一場大敗之後，潰兵把折斷的刀插滿了整面山坡，後人叫它斷刀冢。關下的老兵說，每逢月圓，冢頂總有一個獨臂老卒對著月亮揮刀，刀光一閃，月色像是被劈成了兩半。",
+      "stages": [
+        { "text": "斷刀密密麻麻插在黃土裡，刀口一律朝東，夜風吹過，滿坡鏽刃嗚嗚作響，像萬人同聲嘆息。",
+          "choices": [
+            { "label": "拔刀辨勁", "attr": "str", "text": "逐一拔起斷刀，看刀口崩缺的方向。", "success": "崩口一路連成一道弧線，你看出了當年那一刀是怎麼劈下來的。", "failure": "一柄鏽刀卡在石縫裡，你用力過猛，虎口被震裂了。" },
+            { "label": "循刀列登塬", "attr": "wit", "text": "斷刀的排列，或許就是當年軍陣的陣形。", "success": "你沿著陣形的缺口走，一路沒有碰到一柄刀，直上冢頂。", "failure": "陣形被風沙磨得面目全非，你在刀叢裡繞了大半夜。" }
+          ] }
+      ],
+      "guardian": {"name": "斷刀老卒", "rank": "S", "escortRank": "C", "line": "blade", "subtitle": "潼關斷刀冢守冢人", "portrait": "npc_em06", "gender": "男", "count": 1, "difficulty": 1.5, "boss": true,
+        "lines": [
+          { "speaker": "guardian", "text": "那一仗，老子的袍澤全埋在這片坡上。我守著他們的刀，守了三十年。" },
+          { "speaker": "guardian", "text": "想要那一刀的刀譜？拔你的刀。接得下我這條獨臂，便替他們把刀法傳下去。" }
+        ],
+        "win": "最後一刀相交，老卒的斷刀脫手插進黃土。他盯著你看了很久，從懷裡摸出一卷被血漬浸透的刀譜：「破軍星落，月也斬得開。拿去，別讓它再埋在土裡。」",
+        "lose": "老卒一刀劈下，刀風刮得你臉頰生疼，你連退七步才站穩。他收刀入鞘：「刀太輕。回去再練。」" },
+      "rewards": [ { "key": "art", "ref": "pojun_zhanyue", "value": 1 }, { "key": "str", "value": 1 }, { "key": "reputation", "value": 4 } ]
     }
   ]
 }

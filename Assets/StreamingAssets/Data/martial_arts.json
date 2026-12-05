@@ -2149,6 +2149,21 @@
       "techniques": ["mv_juntian_guangyue_variant"],
       "attribute": "qi",
       "attributeBonus": 1
+    },
+    {
+      "id": "pojun_zhanyue",
+      "name": "破軍斬月刀",
+      "category": "blade",
+      "tier": "SS",
+      "source": "realm",
+      "how": "秘境：潼關斷刀冢（守冢老卒鎮守）；奇遇「斷崖古洞」亦可悟得",
+      "slot": "skill",
+      "desc": "潼關一役，萬人埋刀於此。刀起時如破軍星墜，一刀斬開月色；刀勁透體而入，中刀的人過了半晌才覺五臟翻騰。",
+      "holders": [],
+      "move": "mv_pojun_zhanyue",
+      "techniques": ["mv_pojun_zhanyue_variant"],
+      "attribute": "str",
+      "attributeBonus": 1
     }
   ]
 }

@@ -70,16 +70,30 @@ namespace Wuxia
             Check(dispatch.distance == map.Route(town, state.StartNode).Nodes.Count - 1, "dispatch counts distance from remote town");
             state.RecallDispatch(dispatch);
             Check(state.PersonNode(Reader) == town, "dispatch returns to its town");
+            state.EndMonth();
+            Check(!state.CommitMapTravel(new[] { Hero, Reader }, 0, state.StartNode, town),
+                "a map party cannot mix departure towns");
+            Check(state.CommitMapTravel(new[] { Reader }, 0, state.StartNode, town) && state.PersonNode(Reader) == null,
+                "map party departs from the selected town and has no location en route");
+            state.PartyNode = state.StartNode;
+            Check(state.PersonNode(Reader) == state.StartNode, "map arrival becomes the new held town");
+            const string local = "t47_stationed";
+            state.Disciples.Add(new DiscipleData { id = local, name = "在城門人", lines = Array.Empty<SkillLine>() });
             state.Story.personLocations = Array.Empty<PersonLocation>();
             state.Story.heroStationNode = town;
-            state.Story.garrisons = new[] { new GarrisonPost { member = Reader, node = town, arriveDay = state.CalendarDay + days } };
+            state.Story.garrisons = new[]
+            {
+                new GarrisonPost { member = Reader, node = town, arriveDay = state.CalendarDay + days },
+                new GarrisonPost { member = local, node = town, arriveDay = state.CalendarDay }
+            };
             string path = Path.Combine(Path.GetTempPath(), $"t47-{Guid.NewGuid():N}.json");
             try
             {
                 Check(state.Save(path), "save legacy locations fixture");
                 var loaded = GameState.LoadSave(data, path);
-                Check(loaded != null && loaded.PersonNode(Hero) == town && loaded.IsMoving(Reader) &&
-                    loaded.LocationStatus(Reader).EndsWith($"，{days} 日"), "legacy hero and travelling disciple migrate");
+                Check(loaded != null && loaded.PersonNode(Hero) == town && loaded.PersonNode(local) == town &&
+                    loaded.IsMoving(Reader) && loaded.LocationStatus(Reader).EndsWith($"，{days} 日"),
+                    "legacy hero, stationed disciple and travelling disciple migrate");
                 Check(loaded.Save(path), "write migrated save");
                 loaded = GameState.LoadSave(data, path);
                 Check(loaded != null && loaded.PersonNode(Hero) == town && loaded.IsMoving(Reader) &&

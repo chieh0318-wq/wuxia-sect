@@ -83,7 +83,7 @@ namespace Wuxia
                     if (KnowsArt(art.id)) continue;
                     if (duplicate)
                     {
-                        lines.Add(DuplicateManualXp(art, null));
+                        lines.Add(DuplicateManualXp(art, null, null));
                         continue;
                     }
                     StoreRealmManual(art.id);

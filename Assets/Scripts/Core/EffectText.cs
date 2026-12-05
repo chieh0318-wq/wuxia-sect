@@ -28,7 +28,7 @@ namespace Wuxia
             return string.Join("、", (effects ?? Array.Empty<GameEffect>()).Select(effect => effect?.key switch
             {
                 "injury" when effect.value > 0 => state.ExpeditionInjuryPreview(Mathf.RoundToInt(effect.value), worker, members),
-                "art" => state.ManualEffectPreview(effect.@ref, members), // v1129 T48
+                "art" => state.ManualEffectPreview(effect.@ref, worker, members), // v1129 T48/T49
                 "cap" => string.Join("、", state.OutingCapRewards(
                     Mathf.RoundToInt(effect.value) * GameState.OutingCapXp, worker, members, preview: true)),
                 "progress" or "rank" or "lineRank" => DescribeExpeditionStudy(effect, state, members),

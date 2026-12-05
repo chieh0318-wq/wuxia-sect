@@ -348,7 +348,7 @@ namespace Wuxia
                 }
                 string text = effect.key switch
                 {
-                    "art" => StoreOrConvertManual(effect.@ref, members), // v1129 T48: duplicates → party XP
+                    "art" => StoreOrConvertManual(effect.@ref, worker, members), // v1129 T48/T49: duplicates → party XP, split
                     "gear" => StoreInventoryGear(MakeGear(effect.@ref, amount)),
                     _ => EffectText.Describe(effect, this)
                 };
@@ -362,10 +362,9 @@ namespace Wuxia
         internal IEnumerable<string> OutingCapRewards(int total, string worker,
             string[] members, bool preview = false)
         {
-            string remainderRecipient = members.Contains(worker) ? worker : members[0];
             foreach (string id in members)
             {
-                int share = total / members.Length + (id == remainderRecipient ? total % members.Length : 0);
+                int share = OutingShare(total, worker, members, id);
                 var line = RewardLine("martial", id);
                 string category = line == null ? "" : EffectText.LineName(line.id);
                 if (preview)
@@ -373,7 +372,7 @@ namespace Wuxia
                     yield return $"{SparName(id)}・主修{category}潛力上限經驗 +{share}";
                     continue;
                 }
-                string ceiling = id == HeroId ? RankSystem.NormalMaxCap : RankSystem.CreationMaxCap;
+                string ceiling = OutingCeiling(id);
                 string oldCap = line?.cap;
                 float gained = line == null ? 0 : share - RankSystem.AddCapProgress(line, share, RankSystem.Index(ceiling));
                 string cap = line?.cap != oldCap ? $"（潛力上限提升至 {line.cap}）" : "";
@@ -381,6 +380,19 @@ namespace Wuxia
                 yield return $"{SparName(id)}・主修{category}潛力上限經驗 +{share}{unused}{cap}。";
             }
         }
+
+        /// <summary>
+        /// The outing split (OutingCapRewards, reused by v1129 T49 duplicate manuals): every member gets total / n
+        /// (integer division) and the remainder goes to the worker, or to the first member when the worker is not in the party.
+        /// </summary>
+        internal static int OutingShare(int total, string worker, string[] members, string id)
+        {
+            string remainderRecipient = members.Contains(worker) ? worker : members[0];
+            return total / members.Length + (id == remainderRecipient ? total % members.Length : 0);
+        }
+
+        /// <summary>Per-member ceiling for outing 潛力 XP: the protagonist up to SS, disciples up to the creation cap A+.</summary>
+        internal static string OutingCeiling(string id) => id == HeroId ? RankSystem.NormalMaxCap : RankSystem.CreationMaxCap;
 
         internal string[] RealmPartyMembers(IEnumerable<string> party, string worker)
         {

@@ -182,11 +182,11 @@ namespace Wuxia
             Check(Count(state, art.id) == 1, "first 秘境 copy goes to the warehouse");
             var a = LineOf(state, Walker, "fist");
             var b = LineOf(state, Second, "fist");
-            var ea = XpOnly(a, 120);
-            var eb = XpOnly(b, 120);
+            // v1129 T49: the duplicate's claim XP is split (OutingCapRewards): two members → 60 each.
+            var ea = XpOnly(a, 60);
+            var eb = XpOnly(b, 60);
             var lines = state.GrantRealmRewards(site.rewards, Walker, party, _ => 1);
-            string expected = "《蘭花拂穴手》秘笈門中已有，不再入庫：行者甲因重複的《蘭花拂穴手》獲得 120 點拳掌潛力經驗、" +
-                "行者乙因重複的《蘭花拂穴手》獲得 120 點拳掌潛力經驗。";
+            string expected = "《蘭花拂穴手》秘笈門中已有，不再入庫：行者甲、行者乙因重複的《蘭花拂穴手》共獲 120 點拳掌潛力經驗，平分各 60。";
             Check(Count(state, art.id) == 1 && lines.Contains(expected) && Same(a, ea) && Same(b, eb), "second 秘境 copy → party XP, no stack");
 
             // Road visit (琴叟) with a two-person patrol, after the art was already claimed (not in the warehouse any more).
@@ -198,11 +198,12 @@ namespace Wuxia
             Check(patrol.AssignStoredManual(Walker, "pingsha_luoyan").StartsWith("習得《平沙落雁》") && Count(patrol, "pingsha_luoyan") == 0,
                 "first 琴叟 copy claimed");
             var other = LineOf(patrol, Second, "music");
-            var otherExpected = XpOnly(other, 80);
+            var otherExpected = XpOnly(other, 40);
             lines = patrol.ResolveRoad(road.choices[1], true, Walker, party);
             Check(Count(patrol, "pingsha_luoyan") == 0 && Same(other, otherExpected) &&
-                lines.Any(line => line.Contains("行者乙因重複的《平沙落雁》獲得 80 點音律潛力經驗")), "already-claimed art → patrol XP");
-            Check(patrol.RoadImpact(road.choices[0], Walker, party).Contains("《平沙落雁》門中已有：同行者各得音律潛力經驗"), "impact line shows the conversion");
+                lines.Any(line => line.Contains("行者甲、行者乙因重複的《平沙落雁》共獲 80 點音律潛力經驗，平分各 40")), "already-claimed art → patrol XP (split)");
+            Check(patrol.RoadImpact(road.choices[0], Walker, party).Contains("《平沙落雁》門中已有：同行者平分音律潛力經驗 80（行者甲 40、行者乙 40）"),
+                "impact line shows the split");
 
             // A disciple who learned it elsewhere counts as 已取得.
             var learned = WithWalkers(data);
@@ -245,7 +246,7 @@ namespace Wuxia
             var shopPool = T48ManualSources.Pool(bookstall.id);
             var templePool = T48ManualSources.Pool(temple.id);
             Check(shopPool.Any(row => row.art == "tiexian_quan") && shopPool.Any(row => row.art == "yangxin_jue"), "鐵線拳／養心訣 on the bookstall");
-            Check(shopPool.Concat(templePool).All(row => MartialArts.Find(row.art)?.tier == "B"), "pools only hold existing B arts");
+            Check(shopPool.Concat(templePool).All(row => MartialArts.Find(row.art)?.tier is "B" or "C"), "pools hold B arts and the T49 C 入門冊");
 
             var state = WithWalkers(data);
             var offered = state.RoadChoicesFor(bookstall);
@@ -264,11 +265,14 @@ namespace Wuxia
                 Check(Enumerable.Range(state.XunStamp, shopPool.Length).Any(stamp => shopPool[stamp % shopPool.Length].art == row.art),
                     $"{row.art} rotates onto the bookstall");
                 var choice = GameState.PoolChoice(row, 0);
-                Check(choice.type == "plain" && choice.cost.silver == T48ManualSources.BookstallPrice, $"{row.art} priced from the table");
+                Check(choice.type == "plain" && choice.cost.silver == T48ManualSources.BookstallPrice(MartialArts.Find(row.art).tier),
+                    $"{row.art} priced from the T49 table");
+                bool owned = buyer.SectObtainedManual(row.art);
                 int silver = buyer.Silver;
                 buyer.Pay(choice.cost);
                 buyer.ResolveRoad(choice, true, Walker, new[] { Walker });
-                Check(Count(buyer, row.art) == 1 && buyer.Silver == silver - choice.cost.silver, $"buy {row.art}");
+                Check(Count(buyer, row.art) == (owned ? 0 : 1) && buyer.Silver == silver - choice.cost.silver, $"buy {row.art}");
+                if (owned) buyer.StoreRealmManual(row.art);
                 var art = MartialArts.Find(row.art);
                 var line = buyer.MemberLines(Walker).FirstOrDefault(entry => entry.id == art.category);
                 var lines = buyer.ResolveRoad(choice, true, Walker, new[] { Walker });
@@ -290,12 +294,13 @@ namespace Wuxia
             var qin = roads.Single(entry => entry.id == "road_qin_elder");
             var swordsman = roads.Single(entry => entry.id == "road_wounded_swordsman");
             int copiedPrice = swordsman.choices.Single(choice => choice.label == "贈藥療傷").cost.silver;
-            Check(T48ManualSources.BookstallPrice == copiedPrice, "price copied from 贈藥療傷");
+            Check(T48ManualSources.LegacyBookstallPrice == copiedPrice, "T48 reference price copied from 贈藥療傷 (T49 tiers replace it)");
             foreach (var (id, weight, copiedFrom, status) in T48ManualSources.Weights)
                 Check(roads.Single(entry => entry.id == id).weight == weight && weight == qin.weight &&
                     status == T48ManualSources.Pending && copiedFrom.Contains("road_qin_elder"), $"{id} weight copied from 琴叟");
             Check(T48ManualSources.Rows.All(row => row.status == T48ManualSources.Pending && !string.IsNullOrEmpty(row.copiedFrom) &&
-                (row.channel == T48ManualSources.BookstallId ? row.value == copiedPrice : row.value == 0)), "every row copied and 待裕傑確認");
+                (row.channel == T48ManualSources.BookstallId ? row.value == T48ManualSources.BookstallPrice(MartialArts.Find(row.art).tier) && row.value > copiedPrice
+                    : row.value == 0)), "every row sourced, bookstall rows on the T49 tier above the old 6");
             Check(Mathf.Approximately(T48ManualSources.TempleFailureProgress,
                 qin.choices[0].failureEffects.Single(effect => effect.key == "progress").value), "破廟 failure copied from 琴叟");
             foreach (var row in T48ManualSources.Rows)
@@ -325,13 +330,16 @@ namespace Wuxia
         private static void Gaps()
         {
             var sources = ManualSources();
-            Check(!MartialArts.All.Any(art => art.tier is "C" or "D" or "E"), "data still has no E／D／C arts (gap listed, proposals only)");
+            Check(!MartialArts.All.Any(art => art.tier is "D" or "E"), "data still has no E／D arts (T49 added C)");
             foreach (string line in Lines)
             {
                 var b = MartialArts.All.Where(art => art.category == line && art.tier == "B").ToArray();
                 var sourced = b.Where(art => sources.Contains(art.id)).Select(art => art.name).ToArray();
-                Debug.Log($"T48 GAP {line}|B有來源={string.Join("、", sourced)}|B無來源={string.Join("、", b.Where(art => !sources.Contains(art.id)).Select(art => art.name))}|C=—");
+                var c = MartialArts.All.Where(art => art.category == line && art.tier == "C").ToArray();
+                Debug.Log($"T48 GAP {line}|B有來源={string.Join("、", sourced)}|B無來源={string.Join("、", b.Where(art => !sources.Contains(art.id)).Select(art => art.name))}" +
+                    $"|C={string.Join("、", c.Select(art => art.name + (sources.Contains(art.id) ? "" : "（無來源）")))}");
                 Check(sourced.Length > 0, $"{line} has an ordinary B source after T48");
+                Check(c.Length > 0 && c.All(art => sources.Contains(art.id)), $"{line} has a sourced C after T49");
             }
         }
 

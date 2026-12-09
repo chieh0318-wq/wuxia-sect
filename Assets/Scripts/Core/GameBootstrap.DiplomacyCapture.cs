@@ -133,9 +133,9 @@ namespace Wuxia
                     .GetComponentInChildren<Text>().text;
                 Check(nextLabel == "繼續", "leader reaction advances with 繼續");
                 Shot("19_reaction_continue_label.png");
-                yield return AdvanceTo("結局");
+                yield return AdvanceTo(DiplomacyAudience.Enabled ? "外交過場" : null);
                 Shot("05_narrated_outcome.png");
-                Check(state.Attitude(faction) == before, "narrated outcome precedes settlement");
+                Check(state.Attitude(faction) != before, "the audience displays an already-settled result");
                 yield return AdvanceTo(null);
                 Check(!panel.EventOpen && (state.Attitude(faction) == before + 14 || state.Attitude(faction) == before - 2),
                     "gift settles with its selected modifier");

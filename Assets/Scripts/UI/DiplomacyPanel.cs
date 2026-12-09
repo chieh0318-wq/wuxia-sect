@@ -26,10 +26,11 @@ namespace Wuxia
         private string result = "";
         private bool victoryView, specialView, manualExchangeView;
         private DiplomacyTalk talk;
+        private bool audiencePlaying;
         private readonly Dictionary<string, string> lastDissent = new();
         public bool IsOpen => root.gameObject.activeSelf;
         public bool EventOpen => overlay.gameObject.activeSelf;
-        internal bool TalkCommitted => talk?.Committed == true;
+        internal bool TalkCommitted => talk?.Committed == true || audiencePlaying;
         internal event Action Closed;
 
         internal DiplomacyPanel(Transform parent, WorldMapData data, Action changed, Action<MapFaction> focusOnMap = null)
@@ -88,7 +89,7 @@ namespace Wuxia
 
         public void Close()
         {
-            if (!IsOpen || talk?.Committed == true) return;
+            if (!IsOpen || TalkCommitted) return;
             state.EnvoyId = null;
             talk = null;
             overlay.gameObject.SetActive(false);
@@ -118,8 +119,22 @@ namespace Wuxia
             var scene = DiplomacyDialogue.Data.actions.FirstOrDefault(entry => entry.id == action.id && entry.options.Length > 0);
             if (scene == null) return;
             var faction = selected;
-            if (state.ChooseEnvoy == null) OpenTalk(scene, faction, action, null);
-            else state.ChooseEnvoy(action, faction, id => { state.EnvoyId = id; OpenTalk(scene, faction, action, null); });
+            void ChooseEnvoy()
+            {
+                overlay.gameObject.SetActive(false);
+                if (state.ChooseEnvoy == null) OpenTalk(scene, faction, action, null);
+                else state.ChooseEnvoy(action, faction, id => { state.EnvoyId = id; OpenTalk(scene, faction, action, null); });
+            }
+
+            if (action.id is "intimidate" or "merge")
+            {
+                var confirmation = Popup("確認・" + action.name, faction.Label, PortraitService.Resolve(state.FactionPortrait(faction)));
+                MapUi.Text(confirmation, action.desc, 224, 140, 616, 210, 22, MapUi.Ink, TextAnchor.UpperLeft);
+                MapUi.Button(confirmation, "取消", 146, 520, 280, 60, () => overlay.gameObject.SetActive(false));
+                MapUi.Button(confirmation, "確認遣使", 454, 520, 280, 60, ChooseEnvoy, MapUi.Red);
+                return;
+            }
+            ChooseEnvoy();
         }
 
         private void OpenTalk(TalkScene scene, MapFaction faction, DiploAction action, DiploEvent incident)
@@ -392,7 +407,7 @@ namespace Wuxia
                         var offer = offers[0];
                         var tradeBtn = MapUi.Button(card, $"以《{offer.name}》抄本換取（銀{tradeCost}・行1）", 12, 42, 358, 36, () =>
                         {
-                            ApplyResult(state.ExchangeAiManual(selected, capturedArt.id, offer.id));
+                            ExchangeManual(capturedArt, offer);
                         }, MapUi.Red, 15);
                         tradeBtn.interactable = exBlock == null && state.Silver >= tradeCost;
                     }
@@ -403,7 +418,7 @@ namespace Wuxia
                     bool canGift = exBlock == null && (state.Attitude(selected) >= 40 || state.HasTie(selected.id, Diplomacy.Alliance)) && state.Silver >= giftCost;
                     var giftBtn = MapUi.Button(card, $"厚禮拓印（銀{giftCost}・行1・需友善40/同盟）", 12, 84, 358, 34, () =>
                     {
-                        ApplyResult(state.ExchangeAiManual(selected, capturedArt.id, null));
+                        ExchangeManual(capturedArt, null);
                     }, null, 14);
                     giftBtn.interactable = canGift;
                     my += 136;
@@ -427,8 +442,8 @@ namespace Wuxia
                         20, 314, 365, 60, 19, MapUi.Gold, TextAnchor.UpperLeft);
                     var patronButton = MapUi.Button(docket, active ? "解除約書" : "遣使議約 ›", 20, 401, 365, 51, () =>
                     {
-                        if (active) ApplyResult(state.ReleasePatron());
-                        else state.ChoosePatronEnvoy?.Invoke(terms.label, faction, id => ApplyResult(state.SeekPatron(faction, id)));
+                        if (active) ConfirmRelease(faction);
+                        else state.ChoosePatronEnvoy?.Invoke(terms.label, faction, id => SeekPatron(faction, terms.label, id));
                     }, MapUi.Red);
                     patronButton.interactable = block == null;
                 }
@@ -506,6 +521,63 @@ namespace Wuxia
             {
                 MapUi.Text(report, $"{pending.title}・{state.PendingDiploTarget?.Label}", 20, 130, 368, 34, 19, MapUi.Ink);
                 MapUi.Button(report, "處理急報", 20, 173, 370, 42, ShowEvent, MapUi.Red);
+            }
+        }
+
+        private void ExchangeManual(MartialArt requested, MartialArt offered)
+        {
+            var faction = selected;
+            int attitude = state.Attitude(faction);
+            int ap = state.ActionPoints;
+            string result = state.ExchangeAiManual(faction, requested.id, offered?.id);
+            string request = offered == null ? $"願備厚禮，求拓印《{requested.name}》。"
+                : $"願以《{offered.name}》抄本換取《{requested.name}》。";
+            PresentAudience(faction, "秘笈交換", request, result,
+                state.ActionPoints < ap ? DiplomacyAudience.Accepted : null, attitude);
+        }
+
+        private void SeekPatron(MapFaction faction, string title, string envoyId)
+        {
+            int attitude = state.Attitude(faction);
+            int ap = state.ActionPoints;
+            var envoy = state.Disciples.FirstOrDefault(person => person.id == envoyId);
+            string result = state.SeekPatron(faction, envoyId);
+            string stamp = state.ActionPoints < ap ? DiplomacyAudience.Stamp(state.Patron?.id == faction.id) : null;
+            PresentAudience(faction, title, "奉掌門之命，前來商議約書。", result, stamp, attitude, envoy);
+        }
+
+        private void ConfirmRelease(MapFaction faction)
+        {
+            var confirmation = Popup("解除約書", faction.Label, PortraitService.Resolve(state.FactionPortrait(faction)));
+            MapUi.Text(confirmation, $"解除後將失去約書提供的庇護，{faction.Label}態度 −10。",
+                224, 140, 616, 210, 22, MapUi.Ink, TextAnchor.UpperLeft);
+            MapUi.Button(confirmation, "取消", 146, 520, 280, 60, () => overlay.gameObject.SetActive(false));
+            MapUi.Button(confirmation, "確認解除", 454, 520, 280, 60, () =>
+            {
+                int attitude = state.Attitude(faction);
+                string result = state.ReleasePatron();
+                PresentAudience(faction, "解除約書", "奉掌門之命，前來交還約書。", result,
+                    state.Patron == null ? DiplomacyAudience.Replied : null, attitude);
+            }, MapUi.Red);
+        }
+
+        private void PresentAudience(MapFaction faction, string title, string request, string result,
+            string stamp, int attitude, DiscipleData envoy = null)
+        {
+            if (stamp != null && DiplomacyAudience.Enabled)
+            {
+                var scene = DiplomacyAudience.Compose(state, faction, title, false, "「" + request + "」",
+                    result.Split('\n')[0], stamp, attitude, envoy);
+                audiencePlaying = DiplomacyAudience.Show(overlay, scene, ShowResult);
+                if (audiencePlaying) return;
+            }
+            ShowResult();
+
+            void ShowResult()
+            {
+                audiencePlaying = false;
+                overlay.gameObject.SetActive(false);
+                ApplyResult(result);
             }
         }
 
@@ -680,29 +752,43 @@ namespace Wuxia
 
             void ConfirmChallenge(string challengeLine, bool stern)
             {
+                int attitude = state.Attitude(faction);
+                int actionPoints = state.ActionPoints;
                 string msg = state.DeclareWar(faction);
-                AudioManager.Play("complete");
-                BuildStage($"戰帖已下・{faction.Label}", $"{state.SectLabel}　對　{faction.Label}（坐鎮{seatName}）", scroll =>
+                if (DiplomacyAudience.Enabled && state.ActionPoints < actionPoints)
                 {
-                    var box1 = MapUi.Kit(scroll, "我方遞帖", 214, 132, 512, 88, "Xuan", false);
-                    MapUi.Text(box1, $"{heroName}：「{challengeLine}」", 16, 10, 480, 68, 18, MapUi.Ink, TextAnchor.UpperLeft, "Narration");
+                    var audience = DiplomacyAudience.Compose(state, faction, "下戰書", false,
+                        "「" + challengeLine + "」", EnemyReply(stern), DiplomacyAudience.Hostile, attitude);
+                    audiencePlaying = DiplomacyAudience.Show(overlay, audience, ShowResult);
+                    if (audiencePlaying) return;
+                }
+                ShowResult();
 
-                    var box2 = MapUi.Kit(scroll, "敵首回應", 214, 232, 512, 154, "Xuan", false);
-                    MapUi.Text(box2, EnemyReply(stern), 16, 12, 480, 130, 19, MapUi.Red, TextAnchor.UpperLeft, "Narration");
-
-                    var res = MapUi.Kit(scroll, "宣戰結果", 40, 408, 860, 110, "Wood", false);
-                    var resTxt = MapUi.Text(res, msg, 18, 12, 824, 86, 18, MapUi.Paper, TextAnchor.MiddleLeft, "Narration");
-                    resTxt.resizeTextForBestFit = true;
-                    resTxt.resizeTextMinSize = 14;
-                    resTxt.resizeTextMaxSize = 18;
-
-                    var done = MapUi.Button(scroll, "收劍備戰", 330, 542, 280, 56, () =>
+                void ShowResult()
+                {
+                    audiencePlaying = false;
+                    BuildStage($"戰帖已下・{faction.Label}", $"{state.SectLabel}　對　{faction.Label}（坐鎮{seatName}）", scroll =>
                     {
-                        overlay.gameObject.SetActive(false);
-                        ApplyResult(msg);
-                    }, MapUi.Red, 22);
-                    done.name = "收劍備戰";
-                });
+                        var box1 = MapUi.Kit(scroll, "我方遞帖", 214, 132, 512, 88, "Xuan", false);
+                        MapUi.Text(box1, $"{heroName}：「{challengeLine}」", 16, 10, 480, 68, 18, MapUi.Ink, TextAnchor.UpperLeft, "Narration");
+
+                        var box2 = MapUi.Kit(scroll, "敵首回應", 214, 232, 512, 154, "Xuan", false);
+                        MapUi.Text(box2, EnemyReply(stern), 16, 12, 480, 130, 19, MapUi.Red, TextAnchor.UpperLeft, "Narration");
+
+                        var res = MapUi.Kit(scroll, "宣戰結果", 40, 408, 860, 110, "Wood", false);
+                        var resTxt = MapUi.Text(res, msg, 18, 12, 824, 86, 18, MapUi.Paper, TextAnchor.MiddleLeft, "Narration");
+                        resTxt.resizeTextForBestFit = true;
+                        resTxt.resizeTextMinSize = 14;
+                        resTxt.resizeTextMaxSize = 18;
+
+                        var done = MapUi.Button(scroll, "收劍備戰", 330, 542, 280, 56, () =>
+                        {
+                            overlay.gameObject.SetActive(false);
+                            ApplyResult(msg);
+                        }, MapUi.Red, 22);
+                        done.name = "收劍備戰";
+                    });
+                }
             }
 
             BuildStage($"下戰書・{faction.Label}", $"此舉耗費行動力 1，將與{faction.Label}決裂交惡並解除所有盟約", scroll =>
@@ -780,19 +866,35 @@ namespace Wuxia
         internal string Resolve(int index)
         {
             var faction = state.PendingDiploTarget;
-            string title = state.PendingDiploEvent?.title ?? "外交急報";
+            var incident = state.PendingDiploEvent;
+            string title = incident?.title ?? "外交急報";
+            int attitude = faction == null ? 0 : state.Attitude(faction);
             string text = state.ResolveDiploEvent(index);
-            changed?.Invoke();
-            Refresh();
-            var scroll = Popup(title + "・結果", faction?.Label ?? "", faction == null ? null : PortraitService.Resolve(state.FactionPortrait(faction)));
-            MapUi.Text(scroll, text, 224, 140, 616, 210, 22, MapUi.Ink, TextAnchor.UpperLeft, "Narration");
-            var ok = MapUi.Button(scroll, "知道了", 300, 520, 280, 60, () =>
+            if (DiplomacyAudience.Enabled && faction != null && incident != null && state.PendingDiploEvent == null
+                && index >= 0 && index < (incident.options?.Length ?? 0))
             {
-                overlay.gameObject.SetActive(false);
+                var audience = DiplomacyAudience.Compose(state, faction, title, true, Diplomacy.Fill(incident.text, faction),
+                    text.Split('\n')[0], DiplomacyAudience.Replied, attitude);
+                audiencePlaying = DiplomacyAudience.Show(overlay, audience, ShowResult);
+                if (audiencePlaying) return text;
+            }
+            ShowResult();
+
+            void ShowResult()
+            {
+                audiencePlaying = false;
+                changed?.Invoke();
                 Refresh();
-            }, MapUi.Red, 24);
-            ok.name = "知道了";
-            result = text;
+                var scroll = Popup(title + "・結果", faction?.Label ?? "", faction == null ? null : PortraitService.Resolve(state.FactionPortrait(faction)));
+                MapUi.Text(scroll, text, 224, 140, 616, 320, 22, MapUi.Ink, TextAnchor.UpperLeft, "Narration");
+                var ok = MapUi.Button(scroll, "知道了", 300, 520, 280, 60, () =>
+                {
+                    overlay.gameObject.SetActive(false);
+                    Refresh();
+                }, MapUi.Red, 24);
+                ok.name = "知道了";
+                result = text;
+            }
             return text;
         }
 

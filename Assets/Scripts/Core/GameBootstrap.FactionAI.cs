@@ -1,9 +1,12 @@
 using System;
+using UnityEngine;
 
 namespace Wuxia
 {
     public sealed partial class GameBootstrap
     {
+        private RectTransform envoyCurtain;
+
         private void ShowFactionEnvoy()
         {
             var offer = state.FactionWorld.envoy;
@@ -34,18 +37,61 @@ namespace Wuxia
                 {
                     ("答應", () => Answer("accept")),
                     ("還價", () => Answer("counter")),
-                    ("拒絕", () => Answer("reject")),
+                    ("拒絕", () => Reply("reject")),
                     ("稍候", () => ui.CloseModal(force: true))
                 }, null);
 
+            void Reply(string answer)
+            {
+                if (offer.kind != "ultimatum")
+                {
+                    Answer(answer);
+                    return;
+                }
+                ui.ShowModal("確認拒絕最後通牒", new[] { consequence },
+                    new (string, Action)[] { ("返回", ShowFactionEnvoy), ("確認拒絕", () => Answer(answer)) },
+                    closed: ShowFactionEnvoy);
+            }
+
             void Answer(string answer)
             {
-                string result = state.AnswerFactionEnvoy(answer);
+                var faction = GameState.FindFaction(offer.faction);
+                int attitude = faction == null ? 0 : state.Attitude(faction);
+                string result = state.AnswerFactionEnvoy(answer, out var outcome);
                 if (state.FactionWorld.envoy == null) ui.CloseModal(force: true);
                 ui.Refresh(state);
-                ui.Message(result);
                 if (!capturing) state.Save();
+                if (!capturing && faction != null && DiplomacyAudience.Enabled && outcome != GameState.EnvoyOutcome.Blocked)
+                {
+                    string title = GameState.OfferLabel(offer.kind);
+                    var scene = DiplomacyAudience.Compose(state, faction, title, true, $"「奉命來議{title}。」",
+                        result, DiplomacyAudience.Stamp(outcome), attitude);
+                    ShowFactionAudience(scene, () => ui.Message(result));
+                    return;
+                }
+                ui.Message(result);
             }
+        }
+
+        private void ShowFactionAudience(DiplomacyAudience.Scene scene, Action finished)
+        {
+            envoyCurtain = MapUi.Panel(ui.Canvas.transform, "使節接見", 0, 0, 1920, 1080,
+                new Color(.02f, .02f, .02f, .95f));
+            envoyCurtain.anchorMin = Vector2.zero;
+            envoyCurtain.anchorMax = Vector2.one;
+            envoyCurtain.offsetMin = envoyCurtain.offsetMax = Vector2.zero;
+            var stage = MapUi.Rect(envoyCurtain, "接見舞臺", 0, 0, 1600, 900);
+            stage.anchorMin = stage.anchorMax = stage.pivot = Vector2.one * .5f;
+            stage.anchoredPosition = Vector2.zero;
+            void Close()
+            {
+                envoyCurtain.gameObject.SetActive(false);
+                Destroy(envoyCurtain.gameObject);
+                envoyCurtain = null;
+                finished();
+            }
+
+            if (!DiplomacyAudience.Show(stage, scene, Close)) Close();
         }
     }
 }

@@ -393,15 +393,27 @@ namespace Wuxia
             "foreign_aid" => "輸糧借兵", "league" => "共組包圍網", _ => "最後通牒"
         };
 
-        internal string AnswerFactionEnvoy(string answer)
+        internal string AnswerFactionEnvoy(string answer) => AnswerFactionEnvoy(answer, out _);
+
+        internal enum EnvoyOutcome { Blocked, Accepted, Refused, Hostile }
+
+        internal string AnswerFactionEnvoy(string answer, out EnvoyOutcome outcome)
         {
+            outcome = EnvoyOutcome.Blocked;
             var offer = FactionWorld.envoy;
             if (offer == null) return "使者已離去。";
             if (offer.kind == "league") // v1129 S2C: a league against another realm asks us to join
             {
                 FactionWorld.envoy = null;
                 if (!League.Active || League.target != offer.target) return "盟約已散，使者無功而返。";
-                return answer == "accept" ? JoinLeague() : DeclineLeague(offer.faction);
+                if (answer == "accept")
+                {
+                    string result = JoinLeague();
+                    if (League.playerJoined) outcome = EnvoyOutcome.Accepted;
+                    return result;
+                }
+                outcome = EnvoyOutcome.Refused;
+                return DeclineLeague(offer.faction);
             }
             var faction = FindFaction(offer.faction);
             var realm = Realm(offer.faction);
@@ -420,6 +432,7 @@ namespace Wuxia
             if (realm != null) realm.nextOffer = MonthStamp + 2;
             if (agreed)
             {
+                outcome = EnvoyOutcome.Accepted;
                 Silver -= silver;
                 Food -= food;
                 if (offer.kind == "trade")
@@ -454,8 +467,10 @@ namespace Wuxia
                 else FactionWorld.invasions = FactionWorld.invasions.Append(invasion).ToArray();
                 FactionWorld.raids++;
                 FactionWorld.playerAttacks++; // v1129 S
+                outcome = EnvoyOutcome.Hostile;
                 return $"{faction.Label}已派人來犯，宜遣細作探查。";
             }
+            outcome = EnvoyOutcome.Refused;
             return "議約未成，使者告辭。";
         }
 

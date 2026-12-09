@@ -390,6 +390,7 @@ namespace Wuxia
                 if (UiBack.BackPressed) UiBack.TryBack(); // v1125 #16: scenes may register a back step
                 return; // v1124 C15–C18: scene pages own the input
             }
+            if (envoyCurtain != null || DiplomacyAudience.FinishedFrame == Time.frameCount) return;
             if (HandleWorldMapInput()) return; // M2-B map input
             if (!capturing && !ui.ModalOpen && !ui.DialogueOpen && !ui.TalkOpen && !choosingBuilding)
             {

@@ -941,7 +941,7 @@ namespace Wuxia
             background.color = new Color(.08f, .15f, .16f);
             var image = Rect("Title art", titleScreen);
             Fill(image);
-            AddImage(image, PortraitService.Story("title_bg") ?? UiKit.Backdrop());
+            AddImage(image, PortraitService.Story("v1169_title") ?? PortraitService.Story("title_bg") ?? UiKit.Backdrop());
             var shade = Rect("Ink vignette", titleScreen);
             Fill(shade);
             AddImage(shade, UiKit.Vignette()).color = new Color(1, 1, 1, .85f);
@@ -1087,7 +1087,7 @@ namespace Wuxia
 
         private void ShowAudioOptions(bool system)
         {
-            ShowModal(system ? "系統選單" : "音量設定", Array.Empty<string>(), system
+            ShowModal(system ? "系統選單" : "系統設定", Array.Empty<string>(), system
                 ? new (string, Action)[]
                 {
                     ("繼續遊戲", CloseModalFromMenu),
@@ -1140,16 +1140,20 @@ namespace Wuxia
             AddVolume("主音量", GameAudioPrefs.MasterVolume, value => GameAudioPrefs.Master = value);
             AddVolume("音樂", GameAudioPrefs.Music, value => GameAudioPrefs.Music = value);
             AddVolume("音效", GameAudioPrefs.Sfx, value => GameAudioPrefs.Sfx = value);
-            ToggleMute();
-
-            void ToggleMute()
+            var options = Rect("遊戲設定", modalList);
+            options.gameObject.AddComponent<LayoutElement>().preferredHeight = 46;
+            var mute = Button(options, GameAudioPrefs.Muted ? "取消靜音" : "靜音", () =>
             {
-                Button(modalList, GameAudioPrefs.Muted ? "取消靜音" : "靜音", () =>
-                {
-                    GameAudioPrefs.Muted = !GameAudioPrefs.Muted;
-                    ShowAudioOptions(system);
-                });
-            }
+                GameAudioPrefs.Muted = !GameAudioPrefs.Muted;
+                ShowAudioOptions(system);
+            });
+            Anchor(mute, Vector2.zero, new(.5f, 1), Vector2.zero, new(-5, 0));
+            var cinema = Button(options, DiplomacyAudience.Enabled ? "外交過場：開啟" : "外交過場：關閉", () =>
+            {
+                DiplomacyAudience.Enabled = !DiplomacyAudience.Enabled;
+                ShowAudioOptions(system);
+            });
+            Anchor(cinema, new(.5f, 0), Vector2.one, new(5, 0), Vector2.zero);
 
             void AddVolume(string caption, float value, Action<float> changed)
             {

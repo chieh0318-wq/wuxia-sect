@@ -159,33 +159,38 @@ namespace Wuxia
         {
             if (incident != null)
             {
-                var member = state.Disciples.FirstOrDefault(d => d.injury < 3 && CastDialogue.Find(d.id)?.role == choice.aftermath?.role);
-                string note = null;
-                if (member != null)
-                    note = CastDialogue.CharacterSpeech(state, member.id, choice.aftermath?.text);
-                Play("結局", new[] { Line("narrator", incident.options[choice.index].result), Line(member?.id, note) },
-                    () => finish(state.ResolveDiploEvent(choice.index, choice, prepaid: true)), true);
+                int attitude = state.Attitude(target);
+                string result = state.ResolveDiploEvent(choice.index, choice, prepaid: true);
+                ShowAudience(choice, DialogueStyle.Clean(result.Split('\n')[0]), result,
+                    DiplomacyAudience.Replied, attitude);
                 return;
             }
             bool success = UnityEngine.Random.value < chance;
-            var speaker = advisors.FirstOrDefault(a => !string.IsNullOrEmpty(a.recommendation) &&
-                (success ? a.recommendation == choice.id : a.recommendation != choice.id)).member
-                ?? state.Disciples.FirstOrDefault(member => member.id == "lin" && member.injury < 3);
-            string tier = speaker == null ? null : CastDialogue.Tier(CastDialogue.Score(state, speaker));
-            var reactions = CastDialogue.Find(speaker?.id)?.aftermath;
-            var lines = (success ? scene.success : scene.failure) ?? Array.Empty<TalkLine>();
-            Play("結局", lines.Append(Line(speaker?.id, (success ? reactions?.success : reactions?.failure)?.Get(tier))), () =>
+            int previousAttitude = state.Attitude(target);
+            var feedback = CastDialogue.Data.adviceFeedback;
+            foreach (var advisor in advisors.Where(a => !string.IsNullOrEmpty(a.recommendation)))
             {
-                var feedback = CastDialogue.Data.adviceFeedback;
-                foreach (var advisor in advisors.Where(a => !string.IsNullOrEmpty(a.recommendation)))
-                {
-                    bool adopted = advisor.recommendation == choice.id;
-                    int delta = success && adopted ? feedback.adoptedSuccess : !success && !adopted ? feedback.opposedFailure : 0;
-                    if (delta != 0)
-                        state.ApplyEffects(new[] { new GameEffect { key = "charRelation", @ref = advisor.member.id, value = delta } });
-                }
-                finish(state.DiploResolve(action, target, mods, chance, success));
-            }, true);
+                bool adopted = advisor.recommendation == choice.id;
+                int delta = success && adopted ? feedback.adoptedSuccess : !success && !adopted ? feedback.opposedFailure : 0;
+                if (delta != 0)
+                    state.ApplyEffects(new[] { new GameEffect { key = "charRelation", @ref = advisor.member.id, value = delta } });
+            }
+            string report = state.DiploResolve(action, target, mods, chance, success);
+            ShowAudience(choice, Diplomacy.Fill(success ? action.success : action.failure, target),
+                report, DiplomacyAudience.Stamp(success), previousAttitude);
+        }
+
+        private void ShowAudience(TalkChoice choice, string reply, string result, string stamp, int attitude)
+        {
+            if (DiplomacyAudience.Enabled)
+            {
+                string request = incident == null ? Format(Line("envoy", choice.line ?? choice.label))
+                    : Diplomacy.Fill(incident.text, target);
+                var audience = DiplomacyAudience.Compose(state, target, action?.name ?? incident.title, incident != null,
+                    DialogueStyle.Clean(request), reply, stamp, attitude, envoyMember);
+                if (DiplomacyAudience.Show(overlay, audience, () => finish(result))) return;
+            }
+            finish(result);
         }
 
         private static TalkLine Line(string speaker, string text) => new() { speaker = speaker, text = text };

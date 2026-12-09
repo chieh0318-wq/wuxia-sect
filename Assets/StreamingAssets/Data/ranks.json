@@ -49,10 +49,10 @@
     "martialFocusSteps": [
       { "breakthrough": "seclusion_houshan", "condition": "固定契機一：累計親自操練 12 個月後解鎖後山閉關（武學上限 +1 階）" },
       { "breakthrough": "duel_milestone_3", "condition": "固定契機二：擊敗 3 位成名高手觸發實戰頓悟（上限 +1 階，至多 SS）" },
-      { "breakthrough": "conquest_milestone_10", "condition": "固定契機三：累計攻克 10 處據點觸發百戰成鋒（上限 +1 階，至多 SSS）" },
+      { "breakthrough": "conquest_milestone_10", "condition": "固定契機三：累計攻克 10 處據點觸發百戰成鋒（上限 +1 階，至多 SS）" },
       { "breakthrough": "manual_xiaoshan_full", "condition": "固定契機四：完成後山閉關且主修達 S，或累計親自操練 36 個月（武學上限 +1 階）" },
-      { "breakthrough": "duel_milestone_6", "condition": "固定契機五：擊敗 6 位成名高手窺得宗師門徑（上限 +1 階，至多 SSS）" },
-      { "breakthrough": "mentor_master_return", "condition": "保底契機六：第五年元月，若仍以武學為重而上限未達 SSS，師父歸來補足一階" }
+      { "breakthrough": "duel_milestone_6", "condition": "固定契機五：擊敗 6 位成名高手窺得宗師門徑（上限 +1 階，至多 SS）" },
+      { "breakthrough": "mentor_master_return", "condition": "保底契機六：第五年元月，若仍以武學為重，師父歸來補足一階（至多 SS）" }
     ]
   }
 }

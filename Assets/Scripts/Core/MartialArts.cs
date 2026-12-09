@@ -83,8 +83,7 @@ namespace Wuxia
                 return $"{member.name}重讀《{art.name}》，修習進度 +1.5";
             }
             member.learnedArts = (member.learnedArts ?? Array.Empty<string>()).Append(art.id).ToArray();
-            RankSystem.Shift(line, 1, true);
-            RankSystem.Shift(line, 1, false);
+            // v1168: a manual teaches the art only — no cap +1／rank +1 (the claim XP is added by the caller).
             if (!RankSystem.IsCombat(art.category)) FlushLifeBank(member.id, art.category);
             return $"{member.name}習得《{art.name}》";
         }
@@ -116,8 +115,9 @@ namespace Wuxia
         }
 
         /// <summary>
-        /// v1124 C14/C13: learns an art in play (秘笈、奇遇、秘境、師承). The art's line gains a rank and its cap may
-        /// rise by one tier, including when the current potential already matches the art's tier.
+        /// v1124 C14/C13: learns an art in play (奇遇、任務獎勵等直接習得).
+        /// v1168 (裕傑 12/10): a manual gives XP only — the line's cap／rank are never shifted directly any more; the
+        /// line gains the same on-claim 潛力 XP as a warehouse claim of that tier (<see cref="ManualClaimXp"/> 80／120／180).
         /// Returns a result line, or "" when the art is unknown or already learned.
         /// </summary>
         internal string LearnArt(string id, string worker = HeroId)
@@ -126,13 +126,8 @@ namespace Wuxia
             if (!RecordRewardArt(art, worker)) return "";
             var line = RewardLine(art.category, worker);
             if (line == null) return $"習得《{art.name}》";
-            RankSystem.Shift(line, 1, true);
-            if (RankSystem.Index(line.rank) < RankSystem.Index(line.cap))
-                RankSystem.Shift(line, 1, false);
-            else if (RankSystem.IsCombat(art.category))
-                line.progress += 1f;
-            if (!RankSystem.IsCombat(art.category)) FlushLifeBank(worker, art.category);
-            return $"習得《{art.name}》：{EffectText.LineName(art.category)} {line.rank}／{line.cap}";
+            string xp = ApplyManualClaimXp(worker, line, art);
+            return $"習得《{art.name}》：{EffectText.LineName(art.category)} {line.rank}／{line.cap}{xp}";
         }
     }
 }

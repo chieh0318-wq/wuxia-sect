@@ -47,7 +47,10 @@ namespace Wuxia
                 : null;
         }
 
-        /// <summary>v1129 T48: only A and above are gated by the T-47 line-rank table and grant cap +1 / rank +1.</summary>
+        /// <summary>
+        /// v1129 T48: only A and above are gated by the T-47 line-rank table.
+        /// v1168 (裕傑 12/10): no tier grants cap +1 / rank +1 any more — every manual gives only its claim XP.
+        /// </summary>
         internal static bool ManualGated(string tier) => RankSystem.Index(tier) >= RankSystem.Index("A");
 
         /// <summary>On-claim 潛力 XP by tier (T-46): S and above 180, A／A+ 120, everything lower (E/D/C/B) 80.</summary>
@@ -63,7 +66,7 @@ namespace Wuxia
             if (StoredManualBlock(memberId, artId) is string block) return block;
             var art = MartialArts.Find(artId);
             bool gated = ManualGated(art.tier);
-            // v1129 T48: low-tier manuals only record the art (no cap／rank +1); the XP below is their whole reward.
+            // v1129 T48 / v1168: every tier only records the art (no cap／rank +1); the XP below is the whole reward.
             string refusal = "此人已習得此藝，秘笈仍存庫房。";
             if (gated ? !GrantManual(memberId, art, out refusal) : !RecordRewardArt(art, memberId)) return refusal;
 
@@ -72,7 +75,15 @@ namespace Wuxia
             var line = Array.Find(MemberLines(memberId), entry => entry?.id == art.category);
             string learned = $"習得《{art.name}》";
             if (line == null) return learned;
+            return learned + ApplyManualClaimXp(memberId, line, art);
+        }
 
+        /// <summary>
+        /// The on-claim 潛力 XP of a manual (<see cref="ManualClaimXp"/>, unchanged amounts) added to the reader's line;
+        /// returns the 「（…上限經驗 +N…）」 note. Shared by warehouse claims and direct learning (v1168).
+        /// </summary>
+        private string ApplyManualClaimXp(string memberId, SkillLine line, MartialArt art)
+        {
             int capXp = ManualClaimXp(art.tier);
             string oldCap = line.cap;
             string oldRank = line.rank;
@@ -88,7 +99,7 @@ namespace Wuxia
             string lineName = EffectText.LineName(art.category);
             string capNote = line.cap != oldCap ? $"，上限升至 {line.cap}" : "";
             string burstNote = line.rank != oldRank ? $"（厚積薄發，逕升至 {line.rank} 階！）" : "";
-            return $"{learned}（{lineName}上限經驗 +{capXp}{capNote}{burstNote}）";
+            return $"（{lineName}上限經驗 +{capXp}{capNote}{burstNote}）";
         }
     }
 }

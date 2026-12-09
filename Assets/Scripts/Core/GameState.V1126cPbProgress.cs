@@ -259,8 +259,9 @@ namespace Wuxia
             if (refusal != null) return false;
             var line = Array.Find(MemberLines(memberId), entry => entry?.id == art.category);
             if (line == null) return RecordRewardArt(art, memberId);
+            // v1168: records the art only (no cap／rank +1); AssignStoredManual adds the claim XP afterwards.
             return memberId == HeroId
-                ? LearnArt(art.id).Length > 0
+                ? RecordRewardArt(art, memberId)
                 : LearnDiscipleArt(Disciples.Find(entry => entry.id == memberId), art.id, false).Length > 0;
         }
 

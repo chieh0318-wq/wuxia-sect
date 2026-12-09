@@ -38,12 +38,13 @@ namespace Wuxia
                 Check(temple.SequenceEqual(new[]
                 {
                     "art_e59f9995", "art_8abe665a", "art_929b5bef", "art_edc50eb4",
-                    "art_c3d8ae35", "art_f4cfd6f9", "c_changquan", "c_podao",
+                    // V1168: 河南府《不良人緝捕術》(art_c3d8ae35) left the pool — 諸勢力 arts never reach the player.
+                    "art_f4cfd6f9", "c_changquan", "c_podao",
                     "c_xiaoshan_rumen", "c_danwan", "c_dengshan_bu", "c_zhanzhuang",
                     "c_bailagan", "c_wuyin_tiaoxi", "c2_tuina", "c2_jiantang",
                     "c2_duanchui", "c2_shihuo", "c2_nongyan", "c2_shengmo",
                     "c2_miaohong",
-                }), "temple titles and order match T50");
+                }), "temple titles and order match T50 (minus the V1168 諸勢力 art)");
                 Weights(martial, crafts);
                 Rotation(data, martial, martialPool);
                 Rotation(data, crafts, craftsPool);

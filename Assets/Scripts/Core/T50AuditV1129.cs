@@ -276,7 +276,8 @@ namespace Wuxia
                 var arts = pool.Select(row => MartialArts.Find(row.art)).ToArray();
                 Check(arts.Any(art => art.tier == "C" && art.Combat) && arts.Any(art => art.tier == "C" && !art.Combat), $"{name} holds combat and production C");
             }
-            Check(shop.Length == 37 && shrine.Length == 21, $"pool sizes 書攤 {shop.Length}（T49 29）／破廟 {shrine.Length}（T49 14）");
+            // V1168: 破廟 21 → 20 (河南府《不良人緝捕術》 is a 諸勢力 art and left the pool).
+            Check(shop.Length == 37 && shrine.Length == 20, $"pool sizes 書攤 {shop.Length}（T49 29）／破廟 {shrine.Length}（T49 14）");
             var state = Walkers(data);
             Check(state.RoadChoicesFor(bookstall).Length == 3 && state.RoadChoicesFor(crafts).Length == 3 && state.RoadChoicesFor(temple).Length == 3, "rotation still two titles + exit (3 cards)");
             // Rotation unchanged (T48): first slot = XunStamp % length; a title shows at two consecutive stamps per cycle.

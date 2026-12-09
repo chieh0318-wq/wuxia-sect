@@ -172,11 +172,9 @@ namespace Wuxia
         internal static readonly (string faction, string seat, string[] arts, string[] rest)[] FactionSs =
         {
             ("huayue", "huashan", new[] { "art_3a375b88" }, new[] { "art_2b82df15", "zifu_xuanyuan" }),
-            ("anxi_dhf", "qiuci", new[] { "art_0dd80a42" }, new[] { "art_a11c105b" }),
             ("shaolin", "songshan", new[] { "art_dc7742b0", "art_13bfabcf" }, new[] { "luohan_quan" }),
             ("wulong", "wudang", new[] { "art_d3c1ef15" }, new[] { "art_c5721511" }),
             ("yeyu", "luoyang", new[] { "art_54eded59" }, new[] { "art_b388822f" }),
-            ("tubo", "luoxie", new[] { "art_5ddc04c6" }, new[] { "art_47da2832" }),
         };
 
         private static readonly string[] EveryFactionArt = FactionSs.SelectMany(e => e.arts.Concat(e.rest)).ToArray();
@@ -223,9 +221,9 @@ namespace Wuxia
                     set.faction.seat == entry.seat && set.ss.Select(art => art.id).SequenceEqual(entry.arts) &&
                     set.all.Select(art => art.id).OrderBy(id => id).SequenceEqual(entry.arts.Concat(entry.rest).OrderBy(id => id)) &&
                     set.all.Length == (set.faction.martialArts ?? Array.Empty<string>()).Length),
-                "the six factions with an SS 鎮派絕學, their seats, SS arts and full live martialArts lists");
+                "the four obtainable factions with an SS 鎮派絕學, their seats, SS arts and full live martialArts lists");
             Check(MartialArts.All.Where(art => art.source == "faction" && art.tier == "SS").All(art =>
-                sets.Values.Any(entry => entry.ss.Contains(art))), "no faction SS art is left without a path");
+                GameState.IsMinorPowerArt(art.id) || sets.Values.Any(entry => entry.ss.Contains(art))), "every eligible faction SS art has a path");
             MapFaction F(string id) => sets[id].faction;
             var huayue = FactionSs.Single(e => e.faction == "huayue");
             var shaolin = FactionSs.Single(e => e.faction == "shaolin");
@@ -304,7 +302,7 @@ namespace Wuxia
             foreach (var line in conquest.Protagonist.lines) line.rank = line.cap = "S";
             Check(conquest.AssignStoredManual(Hero, "art_3a375b88").Contains("習得《太華十九式》") && conquest.KnowsArt("art_3a375b88"),
                 "the issued manual teaches the 掌門 through the existing assignment");
-            // Every conquest grants exactly its own full set (court / foreign 安西 / 吐蕃 included).
+            // Every conquest grants exactly its own full set.
             foreach (var entry in FactionSs)
             {
                 var one = Neutral(data);
@@ -315,10 +313,10 @@ namespace Wuxia
             }
             // An art the 掌門 already knows is flagged without a manual.
             var known = Neutral(data);
-            known.Protagonist.arts = (known.Protagonist.arts ?? Array.Empty<string>()).Append("art_5ddc04c6").ToArray();
-            Hold(known, "luoxie");
+            known.Protagonist.arts = (known.Protagonist.arts ?? Array.Empty<string>()).Append("art_3a375b88").ToArray();
+            Hold(known, "huashan");
             known.GrantFactionUltimates();
-            Check(Manual(known, "art_5ddc04c6") == 0 && known.FactionUltimateIssued("art_5ddc04c6") && Manual(known, "art_47da2832") == 1,
+            Check(Manual(known, "art_3a375b88") == 0 && known.FactionUltimateIssued("art_3a375b88") && Manual(known, "art_2b82df15") == 1,
                 "an art the 掌門 already knows is skipped");
 
             // 併入: the merge puts the seat in heldNodes → full set; 已併入 without the seat → SS only.
@@ -347,7 +345,7 @@ namespace Wuxia
             Check(rule.Contains("嵩山") && rule.Contains("全部武學") && rule.Contains("附庸") && rule.Contains("僅鎮派絕學") && !rule.Contains("友善"),
                 "unlock text: seat → full set, 附庸 → SS only " + rule);
             Check(conquest.FactionArtsUnlockText(F("shaolin")) == "秘笈已盡數入庫" &&
-                vassal.FactionArtsUnlockText(F("tubo")) != null && ui.FactionArtsUnlockText(WorldMapData.Load().Factions.First(f => f.id == "funiu")) == null, "unlock text status");
+                vassal.FactionArtsUnlockText(WorldMapData.Load().Factions.First(f => f.id == "tubo")) == null && ui.FactionArtsUnlockText(WorldMapData.Load().Factions.First(f => f.id == "funiu")) == null, "unlock text status");
 
             // 旬 settlement reports a newly earned set once.
             var monthly = Neutral(data);

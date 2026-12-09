@@ -338,6 +338,10 @@ namespace Wuxia
         internal const int OutingCapXp = 120, OutingRankXp = 150;
         internal const float CompanionAttributeChance = .50f;
 
+        internal static float ExpeditionStudyExperience(GameEffect effect) => effect.key == "progress"
+            ? (effect.value <= 5f ? effect.value * BalanceV1126c.Martial.drillProgress : effect.value)
+            : Mathf.RoundToInt(effect.value) * OutingRankXp;
+
         private static float ExpeditionInjuryChance(int count) => Mathf.Clamp(1f / count, .35f, 1f);
 
         internal string ExpeditionInjuryPreview(int amount, string worker, IEnumerable<string> party)
@@ -397,9 +401,7 @@ namespace Wuxia
                 }
                 if (effect.key is "progress" or "rank" or "lineRank")
                 {
-                    float total = effect.key == "progress"
-                        ? (effect.value <= 5f ? effect.value * BalanceV1126c.Martial.drillProgress : effect.value)
-                        : amount * OutingRankXp;
+                    float total = ExpeditionStudyExperience(effect);
                     foreach (string id in members)
                         lines.Add(GrantRealmStudy(manuals[id], total / members.Length, id,
                             applyStudyMultiplier: effect.key == "progress" || members.Length > 1));

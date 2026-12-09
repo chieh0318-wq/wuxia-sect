@@ -32,7 +32,7 @@ namespace Wuxia
                 "cap" => members.Length > 1
                     ? $"全隊主修上限經驗 +{Mathf.RoundToInt(effect.value) * GameState.OutingCapXp / members.Length}"
                     : $"主修上限經驗 +{Mathf.RoundToInt(effect.value) * GameState.OutingCapXp}",
-                "progress" or "rank" or "lineRank" => DescribeExpeditionStudy(effect, state, members),
+                "progress" or "rank" or "lineRank" => DescribeExpeditionStudy(effect, members),
                 _ when effect != null && AttributeSystem.Index(effect.key) >= 0 =>
                     $"{Describe(effect, state)}（{state.SparName(worker)}領隊必得" +
                     (members.Length > 1 ? $"，其餘隊員各 {GameState.CompanionAttributeChance * 100:0}% 機率）" : "）"),
@@ -40,10 +40,9 @@ namespace Wuxia
             }).Where(text => !string.IsNullOrEmpty(text)));
         }
 
-        private static string DescribeExpeditionStudy(GameEffect effect, GameState state, string[] members)
+        private static string DescribeExpeditionStudy(GameEffect effect, string[] members)
         {
-            bool progress = effect.key == "progress";
-            float share = (progress ? effect.value : Mathf.RoundToInt(effect.value) * GameState.OutingRankXp) / members.Length;
+            float share = GameState.ExpeditionStudyExperience(effect) / members.Length;
             return members.Length > 1 ? $"全隊修習武學經驗 +{share:0.##}" : $"修習武學經驗 +{share:0.##}";
         }
 

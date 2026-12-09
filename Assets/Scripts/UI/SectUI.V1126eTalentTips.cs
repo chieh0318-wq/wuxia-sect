@@ -30,15 +30,29 @@ namespace Wuxia
             _ => "常見"
         };
 
+        internal static string FormatCombatScope(CreationOption option, string text) => text;
+
+        internal static string CapHint(CreationOption option)
+        {
+            if (option?.modifiers == null || option.modifiers.Length == 0) return null;
+            var caps = new List<string>();
+            foreach (var (key, label, cap, pct) in GameState.BattleModifierCaps)
+                if (option.modifiers.Any(m => m != null && m.key == key && m.value > 0f))
+                    caps.Add($"{label} {cap:0.#}{(pct ? "%" : "")}");
+            return caps.Count == 0 ? null : $"同類天賦疊加上限：{string.Join("・", caps)}（戰鬥常駐）";
+        }
+
         /// <summary>「【氣海如淵】常見天賦」, then the effect lines.</summary>
         internal static string Text(CreationOption option, bool hero = false)
         {
             if (option == null) return null;
             var lines = new List<string> { $"【{option.name}】{Rarity(option)}天賦" };
-            string desc = ((hero ? option.heroSummary : null) ?? option.desc ?? option.summary ?? "").Trim();
+            string desc = FormatCombatScope(option, ((hero ? option.heroSummary : null) ?? option.desc ?? option.summary ?? "").Trim());
             if (desc.Length > 0) lines.Add("效果：" + desc);
             string applied = option.effects?.Length > 0 ? EffectText.Describe(option.effects) : "";
-            if (!string.IsNullOrWhiteSpace(applied) && applied != desc) lines.Add("數值：" + applied);
+            if (!string.IsNullOrWhiteSpace(applied) && applied != desc) lines.Add("數值：" + FormatCombatScope(option, applied));
+            string cap = CapHint(option);
+            if (!string.IsNullOrEmpty(cap)) lines.Add(cap);
             if (lines.Count == 1) lines.Add("無數值效果。");
             return string.Join("\n", lines);
         }

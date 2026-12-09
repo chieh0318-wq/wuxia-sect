@@ -59,15 +59,23 @@ namespace Wuxia
         internal DerivedStats DiscipleCombatStats(DiscipleData member, SkillLine[] lines)
         {
             var raw = AttributeSystem.Derive(DiscipleAttributes(member), lines, WeaponRankDelta(member.weapon));
-            if (member.skillLevels is { Length: > 0 } && !AttributeSystem.LegacyV1126d)
+            var levelIds = (member?.skillLevels ?? Array.Empty<SkillProgress>())
+                .Where(entry => entry != null && !string.IsNullOrEmpty(entry.id))
+                .Select(entry => entry.id)
+                .ToArray();
+            var learnedArts = (member?.learnedArts ?? Array.Empty<string>())
+                .Where(id => !string.IsNullOrEmpty(id))
+                .Distinct()
+                .ToArray();
+            if (!AttributeSystem.LegacyV1126d && (levelIds.Length > 0 || learnedArts.Length > 0))
             {
-                // v1129 T40: levelled starting arts (青梅竹馬) count like the protagonist's — creation arts by point cost,
-                // other arts by tier weight, both at their stored level.
-                var ids = member.skillLevels.Where(entry => entry != null).Select(entry => entry.id).ToArray();
-                raw = SkillMastery.Apply(raw, lines, ids.Where(id => SkillMastery.Find(id) != null),
-                    ids.Where(id => SkillMastery.Find(id) == null), member.skillLevels);
+                // v1129 T40 + v1145: levelled starting arts AND any warehouse/story manuals learned by the disciple
+                // grant full SkillMastery bonuses (avoiding double-counting via Distinct).
+                var skillIds = levelIds.Where(id => SkillMastery.Find(id) != null);
+                var artIds = levelIds.Where(id => SkillMastery.Find(id) == null).Concat(learnedArts).Distinct();
+                raw = SkillMastery.Apply(raw, lines, skillIds, artIds, member?.skillLevels);
             }
-            return member.gear is { Length: > 0 } ? WithGearBonuses(raw, member.gear) : raw;
+            return member?.gear is { Length: > 0 } ? WithGearBonuses(raw, member.gear) : raw;
         }
 
         /// <summary>A single strength score used for simulated bouts and the odds shown on the picker.</summary>

@@ -9,7 +9,10 @@ namespace Wuxia
     {
         internal void ShowCharacter(string name, string title, string gender, string portrait, int[] attrs,
             SkillLine[] lines, string weapon, int weaponDelta, (string, Action)? extra = null,
-            string[] gear = null, DerivedStats? stats = null, int[] attributeBonuses = null, GameState progressState = null, string memberId = null)
+            string[] gear = null, DerivedStats? stats = null, int[] attributeBonuses = null,
+            GameState progressState = null, string memberId = null,
+            Action<string> onSlotClick = null, string flashSlot = null,
+            (string label, Action run)? prevChar = null, (string label, Action run)? nextChar = null, string counterText = null)
         {
             var close = ("關閉", (Action)(() => CloseModal()));
             ShowModal(name, new[] { title }, extra.HasValue ? new[] { extra.Value, close } : new[] { close });
@@ -19,7 +22,8 @@ namespace Wuxia
             characterDecoration = Rect("人物技能捲軸", modalCard);
             Fill(characterDecoration);
             AttachScrollbar(viewport, characterDecoration, Vector2.right, new(-40, 96), new(-26, -86));
-            CharacterEquipment(portrait, gender, weapon, gear);
+            AddCharacterSwitcher(characterDecoration, new(-380, -68), new(-26, -24), prevChar, nextChar, counterText);
+            CharacterEquipment(portrait, gender, weapon, gear, progressState, memberId, onSlotClick, flashSlot);
             var profile = CreationRow("人物", 151);
             var rank = RankSystem.Martial(lines, weaponDelta: weaponDelta);
             var rankLabel = Label(profile, "武學  " + RankSystem.Format(rank, RankSystem.Martial(lines, true)), 28);
@@ -107,10 +111,13 @@ namespace Wuxia
                     {
                         bool martial = RankSystem.IsCombat(line.id);
                         float progress = martial ? line.progress : progressState.WorkPractice(memberId, line.id)?.xp ?? 0;
-                        int max = martial ? GameState.MartialProgressMaxFor(line) : GameState.LifeProgressMax;
-                        var number = Label(panel, $"{progress:0.#}／{max}", 18, TextAnchor.MiddleRight);
+                        int max = martial ? GameState.MartialProgressMaxFor(line) : GameState.LifeProgressMaxFor(line);
+                        bool atCap = !GameState.CanAdvance(line) && RankSystem.Index(line.rank) < RankSystem.Count - 1;
+                        string rightText = atCap ? $"蘊蓄 {progress:0.#}" : $"{progress:0.#}／{max}";
+                        var number = Label(panel, rightText, 18, TextAnchor.MiddleRight);
+                        if (atCap) number.color = CardGold;
                         Anchor(number.rectTransform, Vector2.up, Vector2.one, new(0, y - 31), new(-8, y));
-                        CardBar(panel, 0, y - 43, -8, 5, progress / max, CardGold);
+                        CardBar(panel, 0, y - 43, -8, 5, atCap ? 1f : progress / max, CardGold);
                     }
                     y -= rowHeight;
                 }

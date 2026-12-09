@@ -117,7 +117,11 @@ namespace Wuxia
                 skillText = $"{EffectText.LineName(line.id)} 【{state.FighterRank(state.MemberLines(id), weapon)}】";
             }
             if (!spar && line != null && !RankSystem.IsCombat(line.id))
-                skillText += $"\n{state.WorkPractice(id, line.id)?.xp ?? 0}／{GameState.LifeProgressMax}";
+            {
+                float xp = state.WorkPractice(id, line.id)?.xp ?? 0;
+                bool atCap = !GameState.CanAdvance(line) && RankSystem.Index(line.rank) < RankSystem.Count - 1;
+                skillText += atCap ? $"\n蘊蓄 {xp:0.#}" : $"\n{xp:0.#}／{GameState.LifeProgressMaxFor(line)}";
+            }
             bool variableOdds = chance.HasValue || action is "explore" or "gather_rumors";
             return new PickerRow
             {

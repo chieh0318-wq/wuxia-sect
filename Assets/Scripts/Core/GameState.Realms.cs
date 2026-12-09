@@ -171,11 +171,66 @@ namespace Wuxia
 
         internal int TreasuresClaimed => RealmContent.Data.treasures.Count(site => TreasureClaimed(site.id));
 
+        private static string TreasureScoutFlag(string id) => "treasure_scout_" + id;
+
+        internal bool TreasureDiscovered(string id) => TreasureClaimed(id) ||
+            ValueOf(Story.flags ?? Array.Empty<StoryValue>(), TreasureScoutFlag(id)) > 0;
+
+        internal string TreasureAccessBlock(TreasureSite site)
+        {
+            if (site == null) return "此處沒有秘境。";
+            if (HoldsNode(site.node)) return null;
+            var mapData = WorldMapData.Load();
+            if (!mapData.Nodes.TryGetValue(site.node ?? "", out var node)) return null;
+            var owner = FactionControllers(node).FirstOrDefault();
+            if (owner != null)
+            {
+                if (HasTie(owner.id, Diplomacy.Alliance) || Patron?.id == owner.id) return null;
+                return $"須先佔領{node.Label}，或與{owner.Label}結盟，方可探索取寶。";
+            }
+            bool near = mapData.Connections(node).Any(r =>
+            {
+                string adjId = r.Other(node.id);
+                if (HoldsNode(adjId)) return true;
+                if (!mapData.Nodes.TryGetValue(adjId, out var adjNode)) return false;
+                var adjOwner = FactionControllers(adjNode).FirstOrDefault();
+                return adjOwner != null && (HasTie(adjOwner.id, Diplomacy.Alliance) || Patron?.id == adjOwner.id);
+            });
+            return near ? null : $"須先佔領鄰近據點（或與鄰近勢力結盟），方可深入探索{node.Label}。";
+        }
+
+        internal string TreasureScoutBlock(TreasureSite site)
+        {
+            if (site == null) return "此處沒有秘境。";
+            if (TreasureClaimed(site.id)) return "秘寶已經取走。";
+            if (AiTreasureHolder(site.id) is MapFaction holder)
+                return $"秘寶已被{holder.Label}捷足先登（可攻佔其總壇奪回，或交好後於外交「秘笈交換」換取）。";
+            if (TreasureDiscovered(site.id)) return "此處秘境已探明。";
+            if (TreasureAccessBlock(site) is string accessBlock) return accessBlock;
+            if (ActionPoints < 1) return "探索秘境需要 1 點行動力。";
+            return null;
+        }
+
+        internal string ScoutTreasure(TreasureSite site)
+        {
+            if (TreasureScoutBlock(site) is string blocked) return blocked;
+            if (!TrySpendAp(1, "scout_treasure:" + site.id)) return "行動力不足。";
+            SetValue(ref Story.flags, TreasureScoutFlag(site.id), 1, false);
+            string guard = site.Guarded && site.guardian != null
+                ? $"由 {site.guardian.name}【{site.guardian.rank ?? "?"} 級】鎮守"
+                : "內設機關考驗";
+            return $"探明【{site.name}】：{guard}，藏有秘寶「{site.treasure}」。";
+        }
+
         /// <summary>Why the party cannot enter a treasure realm right now, or null when it can (1 AP).</summary>
         internal string TreasureBlock(TreasureSite site, string[] party = null)
         {
             if (site == null) return "此處沒有秘境。";
             if (TreasureClaimed(site.id)) return "秘寶已經取走。";
+            if (AiTreasureHolder(site.id) is MapFaction holder)
+                return $"秘寶已被{holder.Label}捷足先登（可攻佔其總壇奪回，或交好後於外交「秘笈交換」換取）。";
+            if (TreasureAccessBlock(site) is string accessBlock) return accessBlock;
+            if (!TreasureDiscovered(site.id)) return "尚未探索此處秘境，請先點擊「探索秘境」查明（行動力 1）。";
             if (party != null && party.Any(id => PersonNode(id) is not string origin ||
                 (origin != site.node && WorldMapData.Load().Route(origin, site.node) == null))) return "沒有可通的道路。";
             if (ActionPoints < 1) return "行動力不足（需 1 點）。";
@@ -290,7 +345,7 @@ namespace Wuxia
             int count = RealmPartyMembers(party, worker).Length;
             string degree = amount >= 2 ? "可能重傷" : "輕傷";
             return count == 1 ? $"單人必傷（{degree}）"
-                : $"每位隨行成員各有 {ExpeditionInjuryChance(count) * 100:0}% 機率受傷（{degree}）";
+                : $"隊員各 {ExpeditionInjuryChance(count) * 100:0}% 受傷（{degree}）";
         }
 
         internal string RollExpeditionFloorInjuries(string worker, IEnumerable<string> party, float? injuryRoll) =>
@@ -342,7 +397,9 @@ namespace Wuxia
                 }
                 if (effect.key is "progress" or "rank" or "lineRank")
                 {
-                    float total = effect.key == "progress" ? effect.value : amount * OutingRankXp;
+                    float total = effect.key == "progress"
+                        ? (effect.value <= 5f ? effect.value * BalanceV1126c.Martial.drillProgress : effect.value)
+                        : amount * OutingRankXp;
                     foreach (string id in members)
                         lines.Add(GrantRealmStudy(manuals[id], total / members.Length, id,
                             applyStudyMultiplier: effect.key == "progress" || members.Length > 1));
@@ -388,15 +445,17 @@ namespace Wuxia
                 string category = line == null ? "" : EffectText.LineName(line.id);
                 if (preview)
                 {
-                    yield return $"{SparName(id)}・主修{category}潛力上限經驗 +{share}";
+                    yield return $"{SparName(id)}・主修{category}上限經驗 +{share}";
                     continue;
                 }
                 string ceiling = OutingCeiling(id);
                 string oldCap = line?.cap;
+                string oldRank = line?.rank;
                 float gained = line == null ? 0 : share - RankSystem.AddCapProgress(line, share, RankSystem.Index(ceiling));
-                string cap = line?.cap != oldCap ? $"（潛力上限提升至 {line.cap}）" : "";
+                string cap = line?.cap != oldCap ? $"（上限升至 {line.cap}）" : "";
+                string burst = line != null && line.rank != oldRank ? $"（厚積薄發，逕升至 {line.rank} 階！）" : "";
                 string unused = gained < share ? $"（可用 {gained:0.##}）" : "";
-                yield return $"{SparName(id)}・主修{category}潛力上限經驗 +{share}{unused}{cap}。";
+                yield return $"{SparName(id)}・主修{category}上限經驗 +{share}{unused}{cap}{burst}。";
             }
         }
 
@@ -429,23 +488,32 @@ namespace Wuxia
             string name = SparName(worker);
             if (art == null) return $"{name}・未在修練秘笈";
             float experience = share * (worker == HeroId && applyStudyMultiplier ? StudyMultiplier(art.category) : 1f);
-            var option = worker == HeroId ? SkillMastery.Find(art.id) : null;
+            var option = SkillMastery.Find(art.id);
             SkillProgress skill = null;
             if (option != null)
             {
-                var levels = Protagonist.skillLevels;
-                if (levels == null || levels.Length == 0)
+                if (worker == HeroId)
                 {
-                    levels = SkillMastery.InitCreationLevels(Protagonist.skills);
-                    if (!preview) Protagonist.skillLevels = levels;
+                    var levels = Protagonist.skillLevels;
+                    if (levels == null || levels.Length == 0)
+                    {
+                        levels = SkillMastery.InitCreationLevels(Protagonist.skills);
+                        if (!preview) Protagonist.skillLevels = levels;
+                    }
+                    skill = levels.FirstOrDefault(entry => entry?.id == art.id);
                 }
-                skill = levels.FirstOrDefault(entry => entry?.id == art.id);
+                else
+                {
+                    skill = MemberSkillLevels(worker).FirstOrDefault(entry => entry?.id == art.id);
+                }
             }
             string notice = "";
             if (!preview && experience > 0f)
             {
                 AddManualExperience(worker, art, experience);
-                notice = AdvanceSkillLevel(skill, option, experience);
+                var line = MemberLines(worker).FirstOrDefault(l => l?.id == art.category);
+                if (line != null) PracticeMartialLine(worker, line, experience);
+                notice = AdvanceSkillLevel(skill, option, experience, worker);
             }
             string level = skill == null ? "" : $"（第 {skill.level}／{SkillMastery.MaxLevel} 級）";
             return $"{name}・《{art.name}》經驗 +{experience:0.##}{level}" +

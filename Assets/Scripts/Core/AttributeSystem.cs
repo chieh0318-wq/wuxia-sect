@@ -73,7 +73,7 @@ namespace Wuxia
         internal static bool LegacyV1126d;
         /// <summary>v1126c PC3 #3: skill-line terms of the derived figures (輕功 / 內功 tier index C=0 … SSS), named so tooltips read them.</summary>
         public const int QinggongSpeedPerTier = 3, NeigongQiPerTier = 10;
-        public const float BaseDodge = .05f, QinggongDodgePerTier = .01f, FortuneCap = .6f;
+        public const float BaseDodge = 0f, QinggongDodgePerTier = .01f, FortuneCap = .6f;
 
         public static readonly string[] Benefits =
         {
@@ -158,14 +158,17 @@ namespace Wuxia
         {
             attrs = Normalize(attrs);
             lines ??= Array.Empty<SkillLine>();
-            float martial = RankSystem.Multiplier(lines.Length == 0 ? "C" : RankSystem.Martial(lines, weaponDelta: weaponDelta));
+            string martialTier = lines.Length == 0 ? "C" : RankSystem.Martial(lines, weaponDelta: weaponDelta);
+            float martial = RankSystem.Multiplier(martialTier);
+            float hpMul = RankSystem.HpMultiplier(martialTier);
+            int martialSpeedBonus = Math.Max(0, RankSystem.Index(martialTier) - 2) * 2;
             int Tier(string id) => RankSystem.Index(Array.Find(lines, line => line?.id == id)?.rank);
             int str = attrs[0], agi = attrs[1], con = attrs[2], qi = attrs[3], wit = attrs[4], luk = attrs[6];
             int attack = Mathf.RoundToInt(BaseAttack * Scale(str, OuterPerPoint) * martial);
-            int speed = Mathf.RoundToInt(BaseSpeed * Scale(agi, SpeedPerPoint)) + Tier("qinggong") * QinggongSpeedPerTier;
+            int speed = Mathf.RoundToInt(BaseSpeed * Scale(agi, SpeedPerPoint)) + Tier("qinggong") * QinggongSpeedPerTier + martialSpeedBonus;
             float dodge = Mathf.Clamp(BaseDodge + (agi - Base) * DodgePerPoint + Tier("qinggong") * QinggongDodgePerTier, 0, DodgeCap);
-            float hit = (agi - Base) * HitPerPoint;
-            int maxHp = Mathf.RoundToInt(BaseHp * Scale(con, HpPerPoint));
+            float hit = Mathf.Max(0f, (agi - Base) * HitPerPoint);
+            int maxHp = Mathf.RoundToInt(BaseHp * Scale(con, HpPerPoint) * hpMul);
             int maxQi = Mathf.RoundToInt(BaseQi * Scale(qi, QiPerPoint)) + Tier("neigong") * NeigongQiPerTier;
             int qiPower = Mathf.RoundToInt((LegacyV1126d ? LegacyBaseQiPower : BaseQiPower) * Scale(qi, QiPowerPerPoint) * martial);
             var (outerDefense, innerDefense) = LegacyV1126d

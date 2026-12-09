@@ -93,11 +93,16 @@ namespace Wuxia
                 if (hall.build.HasValue)
                 {
                     var (buildLabel, buildTip, buildRun) = hall.build.Value;
-                    var build = MapUi.Button(card, "", 20, cardH - 104, cardW - 40, 84, () => buildRun?.Invoke(), MapUi.Red);
+                    var build = MapUi.Button(card, "", 20, cardH - 120, cardW - 40, 104, () => buildRun?.Invoke(), MapUi.Red);
                     build.name = "堂口興建:" + hall.id;
                     build.interactable = buildRun != null;
-                    MapUi.Text(build.transform, buildLabel, 14, 4, cardW - 68, 38, 25, MapUi.Paper, TextAnchor.MiddleLeft, "Names");
-                    MapUi.Text(build.transform, buildTip, 14, 42, cardW - 68, 38, 17, MapUi.Gold, TextAnchor.UpperLeft);
+                    MapUi.Text(build.transform, buildLabel, 14, 4, cardW - 68, 32, 24, MapUi.Paper, TextAnchor.MiddleLeft, "Names");
+                    var tipTxt = MapUi.Text(build.transform, buildTip, 14, 36, cardW - 68, 64, 16, MapUi.Gold, TextAnchor.UpperLeft);
+                    tipTxt.resizeTextForBestFit = true;
+                    tipTxt.resizeTextMinSize = 12;
+                    tipTxt.resizeTextMaxSize = 16;
+                    tipTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    tipTxt.verticalOverflow = VerticalWrapMode.Truncate;
                 }
             }
             if (!string.IsNullOrEmpty(message))
@@ -106,6 +111,7 @@ namespace Wuxia
                 MapUi.Text(note, message, 20, 0, 1300, 76, 22, MapUi.Gold);
             }
             MapUi.Button(page, "返回山門", 1640, 976, 240, 64, leave, MapUi.Red, 26).name = "堂口返回";
+            if (leave != null) UiBack.Push(leave, () => page != null && page.gameObject.activeInHierarchy, page);
         }
 
         /// <summary>Target grid for a hall command (a fighter for 閉關, a slot for 打造).</summary>
@@ -128,6 +134,7 @@ namespace Wuxia
                 MapUi.Text(button.transform, target.sub, x, 58, w - x - 12, 80, 19, MapUi.Gold, TextAnchor.UpperLeft);
             }
             MapUi.Button(page, "返回", 1640, 976, 240, 64, back, null, 26).name = "堂口對象返回";
+            if (back != null) UiBack.Push(back, () => page != null && page.gameObject.activeInHierarchy, page);
         }
     }
 }

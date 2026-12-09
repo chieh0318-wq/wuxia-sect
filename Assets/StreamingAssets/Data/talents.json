@@ -1,1878 +1,2292 @@
 {
-  "budget": 25,
-  "maxPicks": 8,
-  "rerollFree": 0,
-  "ceilingNote": "創角的潛力提升有限。秘笈、奇遇、秘境與師承可讓潛力更上一層。",
-  "talents": [
-    {
-      "id": "double_duty",
-      "name": "兼程",
-      "desc": "此人每旬可做 2 次耗行動力的活動，另可做 2 次不耗行動力的建設。",
-      "summary": "每旬行動與建設各 2 次",
-      "category": "life",
-      "rarity": "common",
-      "cost": 4,
-      "weight": 4,
-      "modifiers": [
-        {
-          "key": "assignmentExtra",
-          "value": 1
-        }
-      ]
-    },
-    {
-      "id": "keen_eye",
-      "name": "鷹視",
-      "desc": "命中＋10%",
-      "summary": "命中＋10%",
-      "category": "martial",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "hit",
-          "value": 10
-        }
-      ]
-    },
-    {
-      "id": "side_step",
-      "name": "側身讓鋒",
-      "desc": "閃避＋8%",
-      "summary": "閃避＋8%",
-      "category": "martial",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "dodge",
-          "value": 8
-        }
-      ]
-    },
-    {
-      "id": "swift_feet",
-      "name": "捷足",
-      "desc": "先手＋3",
-      "summary": "先手＋3",
-      "category": "martial",
-      "rarity": "common",
-      "cost": 1,
-      "weight": 10,
-      "heroExclusive": "swift_feet",
-      "modifiers": [
-        {
-          "key": "speed",
-          "value": 3
-        }
-      ]
-    },
-    {
-      "id": "stone_body",
-      "name": "磐石身",
-      "desc": "氣血上限＋35",
-      "summary": "氣血上限＋35",
-      "category": "martial",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "hp",
-          "value": 35
-        }
-      ]
-    },
-    {
-      "id": "weighted_strike",
-      "name": "擰腕沉肩",
-      "desc": "普攻攻擊＋10",
-      "summary": "普攻攻擊＋10",
-      "category": "martial",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "basicAttack",
-          "value": 10
-        }
-      ]
-    },
-    {
-      "id": "inspect_iron",
-      "name": "相鐵",
-      "desc": "鍛造品質＋8%",
-      "summary": "鍛造品質＋8%",
-      "category": "production",
-      "rarity": "common",
-      "cost": 1,
-      "weight": 10,
-      "exclusive": "forge_quality",
-      "modifiers": [
-        {
-          "key": "forge",
-          "value": 8
-        }
-      ]
-    },
-    {
-      "id": "read_harvest",
-      "name": "量穀知歲",
-      "desc": "耕作產出＋15%",
-      "summary": "耕作產出＋15%",
-      "category": "production",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "farming",
-          "value": 15
-        }
-      ]
-    },
-    {
-      "id": "travel_light",
-      "name": "過澗無塵",
-      "desc": "外派腳程＋0.5 格／旬",
-      "summary": "外派腳程＋0.5 格／旬",
-      "category": "martial",
-      "rarity": "rare",
-      "cost": 3,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "march",
-          "value": 0.5
-        }
-      ]
-    },
-    {
-      "id": "heavy_force",
-      "name": "勢大力沉",
-      "desc": "攻擊＋10%",
-      "heroSummary": "攻擊＋10%，戰鬥攻擊另 +8",
-      "summary": "攻擊＋10%",
-      "category": "martial",
-      "rarity": "common",
-      "cost": 3,
-      "weight": 10,
-      "modifiers": [{ "key": "attack", "value": 8, "heroOnly": true },
-        {
-          "key": "attackPct",
-          "value": 10
-        }
-      ],
-      "heroExclusive": "brute_force"
-    },
-    {
-      "id": "wind_speed",
-      "name": "迅捷如風",
-      "desc": "先手＋12%",
-      "heroSummary": "先手＋12%，戰鬥速度另 +4",
-      "summary": "先手＋12%",
-      "category": "martial",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "modifiers": [{ "key": "speed", "value": 4, "heroOnly": true },
-        {
-          "key": "speedPct",
-          "value": 12
-        }
-      ],
-      "heroExclusive": "swift_feet"
-    },
-    {
-      "id": "needle_gap",
-      "name": "見縫插針",
-      "desc": "暴擊＋8%",
-      "summary": "暴擊＋8%",
-      "category": "martial",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "crit",
-          "value": 8
-        }
-      ]
-    },
-    {
-      "id": "iron_shirt",
-      "name": "鐵布衫底子",
-      "desc": "外防、內防各＋5",
-      "summary": "外防、內防各＋5",
-      "category": "martial",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "heroExclusive": "iron_shirt",
-      "modifiers": [
-        {
-          "key": "defense",
-          "value": 5
-        }
-      ]
-    },
-    {
-      "id": "brute_force",
-      "name": "一身蠻力",
-      "desc": "攻擊＋6",
-      "summary": "攻擊＋6",
-      "category": "martial",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "heroExclusive": "brute_force",
-      "modifiers": [
-        {
-          "key": "attack",
-          "value": 6
-        }
-      ]
-    },
-    {
-      "id": "pure_forge",
-      "name": "爐火純青",
-      "desc": "鍛造品質＋15%",
-      "summary": "鍛造品質＋15%",
-      "category": "production",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "exclusive": "forge_quality",
-      "modifiers": [
-        {
-          "key": "forge",
-          "value": 15
-        }
-      ]
-    },
-    {
-      "id": "trade_skill",
-      "name": "長袖善舞",
-      "desc": "經商收益＋15%",
-      "summary": "經商收益＋15%",
-      "category": "production",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "commerce",
-          "value": 15
-        }
-      ]
-    },
-    {
-      "id": "patient_teacher",
-      "name": "循循善誘",
-      "desc": "教導品質＋15%",
-      "summary": "教導品質＋15%",
-      "category": "production",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "teaching",
-          "value": 15
-        }
-      ]
-    },
-    {
-      "id": "handy_builder",
-      "name": "巧手匠心",
-      "desc": "建造品質＋15%",
-      "summary": "建造品質＋15%",
-      "category": "production",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "construction",
-          "value": 15
-        }
-      ]
-    },
-    {
-      "id": "late_bloomer",
-      "name": "大器晚成",
-      "desc": "前三年修練 −10%，第四年起＋30%",
-      "summary": "前三年修練 −10%，第四年起＋30%",
-      "category": "martial",
-      "rarity": "common",
-      "cost": 3,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "growth",
-          "value": 1
-        }
-      ]
-    },
-    {
-      "id": "perfect_recall",
-      "name": "過目不忘",
-      "desc": "研讀秘笈進度＋25%",
-      "summary": "研讀秘笈進度＋25%",
-      "category": "martial",
-      "rarity": "rare",
-      "cost": 3,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "read",
-          "value": 25
-        }
-      ]
-    },
-    {
-      "id": "broad_qi",
-      "name": "氣海如淵",
-      "desc": "內力上限＋15%",
-      "summary": "內力上限＋15%",
-      "category": "martial",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "qiPct",
-          "value": 15
-        }
-      ]
-    },
-    {
-      "id": "diamond_body",
-      "name": "金剛不壞",
-      "desc": "受到的傷害 −20%",
-      "heroSummary": "受到的傷害 −20%，戰鬥防禦另 +7",
-      "summary": "受到的傷害 −20%",
-      "category": "martial",
-      "rarity": "rare",
-      "cost": 6,
-      "weight": 10,
-      "modifiers": [{ "key": "defense", "value": 7, "heroOnly": true },
-        {
-          "key": "reduction",
-          "value": 20
-        }
-      ],
-      "heroExclusive": "iron_shirt"
-    },
-    {
-      "id": "sure_promise",
-      "name": "一諾千金",
-      "desc": "外交交涉成效＋15%",
-      "summary": "外交交涉成效＋15%",
-      "category": "production",
-      "rarity": "common",
-      "cost": 2,
-      "weight": 10,
-      "exclusive": "",
-      "modifiers": [
-        {
-          "key": "diplomacy",
-          "value": 15
-        }
-      ]
-    },
-    {
-      "id": "qihai",
-      "name": "氣海充盈",
-      "rarity": "common",
-      "cost": 1,
-      "desc": "丹田像一口深井，一口氣能比旁人多撐半炷香。",
-      "effects": [
-        {
-          "key": "qi",
-          "value": 2,
-          "ref": ""
-        }
-      ],
-      "weight": 12,
-      "negative": false
-    },
-    {
-      "id": "fuyuan",
-      "name": "福緣深厚",
-      "rarity": "common",
-      "cost": 1,
-      "desc": "走夜路撿過錢袋，落水被漁船撈起，老天似乎總留你一條路。",
-      "effects": [
-        {
-          "key": "luk",
-          "value": 2,
-          "ref": ""
-        }
-      ],
-      "weight": 12,
-      "negative": false
-    },
-    {
-      "id": "tongpi",
-      "name": "銅皮鐵骨",
-      "rarity": "common",
-      "cost": 1,
-      "desc": "自小挨打挨慣了，筋骨比旁人結實三分。",
-      "effects": [
-        {
-          "key": "con",
-          "value": 2,
-          "ref": ""
-        }
-      ],
-      "weight": 12,
-      "negative": false
-    },
-    {
-      "id": "lili",
-      "name": "膂力過人",
-      "rarity": "common",
-      "cost": 1,
-      "desc": "單手提得起兩斗米，石鎖在你手裡像個核桃。",
-      "effects": [
-        {
-          "key": "str",
-          "value": 2,
-          "ref": ""
-        }
-      ],
-      "weight": 12,
-      "negative": false
-    },
-    {
-      "id": "shenqing",
-      "name": "身輕如燕",
-      "rarity": "common",
-      "cost": 1,
-      "desc": "走在屋脊上，瓦片不響；跑過雪地，腳印極淺。",
-      "effects": [
-        {
-          "key": "agi",
-          "value": 2,
-          "ref": ""
-        }
-      ],
-      "weight": 12,
-      "negative": false
-    },
-    {
-      "id": "bowen",
-      "name": "博聞強記",
-      "rarity": "common",
-      "cost": 1,
-      "desc": "一部拳譜看過兩遍，便能從頭背到尾。",
-      "effects": [
-        {
-          "key": "wit",
-          "value": 2,
-          "ref": ""
-        }
-      ],
-      "weight": 12,
-      "negative": false
-    },
-    {
-      "id": "haoshuang",
-      "name": "豪爽好客",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "一碗酒、一句話，便能交下一個朋友。同門也願意跟著你。",
-      "effects": [
-        {
-          "key": "cha",
-          "value": 2,
-          "ref": ""
-        },
-        {
-          "key": "loyaltyAll",
-          "value": 5,
-          "ref": ""
-        }
-      ],
-      "weight": 10,
-      "negative": false
-    },
-    {
-      "id": "huiyan",
-      "name": "慧眼識人",
-      "rarity": "common",
-      "cost": 1,
-      "desc": "人群裡誰是塊料子，你一眼就看得出。",
-      "effects": [
-        {
-          "key": "recruitPoolSize",
-          "value": 1,
-          "ref": ""
-        }
-      ],
-      "weight": 10,
-      "negative": false
-    },
-    {
-      "id": "jingda",
-      "name": "精打細算",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "一文錢掰成兩半花，束脩聘禮都能壓下一成。",
-      "effects": [
-        {
-          "key": "silver",
-          "value": 30,
-          "ref": ""
-        },
-        {
-          "key": "recruitCostPct",
-          "value": -10,
-          "ref": ""
-        }
-      ],
-      "weight": 10,
-      "negative": false
-    },
-    {
-      "id": "tianjia",
-      "name": "田家子",
-      "rarity": "common",
-      "cost": 1,
-      "desc": "看天知雨，看土知收成。帶著一袋種子上路，總不至於餓死。",
-      "effects": [
-        {
-          "key": "food",
-          "value": 30,
-          "ref": ""
-        },
-        {
-          "key": "lineRank",
-          "value": 1,
-          "ref": "farming"
-        }
-      ],
-      "weight": 10,
-      "negative": false
-    },
-    {
-      "id": "jiangren",
-      "name": "匠人之後",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "祖父是將作監的木匠，榫卯斗栱，你閉著眼也摸得出好壞。",
-      "effects": [
-        {
-          "key": "buildCostPct",
-          "value": -10,
-          "ref": ""
-        },
-        {
-          "key": "lineRank",
-          "value": 1,
-          "ref": "construction"
-        }
-      ],
-      "weight": 9,
-      "negative": false
-    },
-    {
-      "id": "qinmian",
-      "name": "聞鐘即起",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "晨鐘未落，你已在演武場上。勤能補拙，也能帶人。",
-      "effects": [
-        {
-          "key": "trainBonusPct",
-          "value": 10,
-          "ref": ""
-        }
-      ],
-      "weight": 10,
-      "negative": false
-    },
-    {
-      "id": "renmai",
-      "name": "江湖人脈",
-      "rarity": "common",
-      "cost": 1,
-      "desc": "茶寮驛館裡總有人認得你，消息比腿跑得快。",
-      "effects": [
-        {
-          "key": "reputation",
-          "value": 8,
-          "ref": ""
-        }
-      ],
-      "weight": 10,
-      "negative": false
-    },
-    {
-      "id": "yedu",
-      "name": "挑燈夜讀",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "燈油費得多，心思也想得深。偶有一念，豁然開朗。",
-      "effects": [
-        {
-          "key": "insightChance",
-          "value": 0.02,
-          "ref": ""
-        }
-      ],
-      "weight": 9,
-      "negative": false
-    },
-    {
-      "id": "jiachuan_yi",
-      "name": "家傳醫術",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "母親是鄉里的穩婆兼郎中，金創跌打，你從小看著學。",
-      "effects": [
-        {
-          "key": "lineRank",
-          "value": 1,
-          "ref": "medicine"
-        },
-        {
-          "key": "studyPct",
-          "value": 20,
-          "ref": "medicine"
-        }
-      ],
-      "weight": 9,
-      "negative": false
-    },
-    {
-      "id": "shangcai",
-      "name": "商賈之才",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "西市的胡商跟你殺價，最後總是笑著虧了一點。",
-      "effects": [
-        {
-          "key": "lineRank",
-          "value": 1,
-          "ref": "commerce"
-        },
-        {
-          "key": "silver",
-          "value": 10,
-          "ref": ""
-        }
-      ],
-      "weight": 9,
-      "negative": false
-    },
-    {
-      "id": "jianxin",
-      "name": "劍心初萌",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "劍在手裡，像是多長出來的一截手指。",
-      "effects": [
-        {
-          "key": "lineRank",
-          "value": 1,
-          "ref": "sword"
-        },
-        {
-          "key": "studyPct",
-          "value": 20,
-          "ref": "sword"
-        }
-      ],
-      "weight": 9,
-      "negative": false,
-      "heroExclusive": "p_sword"
-    },
-    {
-      "id": "daoke",
-      "name": "刀客之子",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "父親在驛道上替人押鏢，你是聽著刀出鞘的聲音長大的。",
-      "effects": [
-        {
-          "key": "lineRank",
-          "value": 1,
-          "ref": "blade"
-        },
-        {
-          "key": "studyPct",
-          "value": 20,
-          "ref": "blade"
-        }
-      ],
-      "weight": 9,
-      "negative": false,
-      "heroExclusive": "p_blade"
-    },
-    {
-      "id": "quanjiao",
-      "name": "拳腳伶俐",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "坊間孩子打架，你從來沒輸過，也從來沒先動手。",
-      "effects": [
-        {
-          "key": "lineRank",
-          "value": 1,
-          "ref": "fist"
-        },
-        {
-          "key": "studyPct",
-          "value": 20,
-          "ref": "fist"
-        }
-      ],
-      "weight": 9,
-      "negative": false,
-      "heroExclusive": "p_fist"
-    },
-    {
-      "id": "qiangbang",
-      "name": "槍棒教頭之後",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "外祖父在折衝府教槍，你五歲便會扎馬步、抖槍花。",
-      "effects": [
-        {
-          "key": "lineRank",
-          "value": 1,
-          "ref": "polearm"
-        },
-        {
-          "key": "studyPct",
-          "value": 20,
-          "ref": "polearm"
-        }
-      ],
-      "weight": 9,
-      "negative": false,
-      "heroExclusive": "p_polearm"
-    },
-    {
-      "id": "lieyan",
-      "name": "獵戶眼力",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "百步外的野兔，你一眼便看清牠下一步往哪跳。",
-      "effects": [
-        {
-          "key": "lineRank",
-          "value": 1,
-          "ref": "hidden"
-        },
-        {
-          "key": "studyPct",
-          "value": 20,
-          "ref": "hidden"
-        }
-      ],
-      "weight": 9,
-      "negative": false,
-      "heroExclusive": "p_hidden"
-    },
-    {
-      "id": "tuna",
-      "name": "吐納有方",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "睡著了也是三長一短的呼吸，像是天生就會打坐。",
-      "effects": [
-        {
-          "key": "lineRank",
-          "ref": "neigong",
-          "value": 1
-        },
-        {
-          "key": "studyPct",
-          "ref": "neigong",
-          "value": 20
-        }
-      ],
-      "weight": 9,
-      "negative": false,
-      "heroExclusive": "p_neigong"
-    },
-    {
-      "id": "zhiyin",
-      "name": "知音",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "聽風過竹便能辨出清濁，尋常聲響也入得曲。",
-      "effects": [
-        {
-          "key": "lineRank",
-          "ref": "music",
-          "value": 1
-        },
-        {
-          "key": "studyPct",
-          "ref": "music",
-          "value": 20
-        }
-      ],
-      "weight": 9,
-      "negative": false,
-      "heroExclusive": "p_music"
-    },
-    {
-      "id": "qingling",
-      "name": "天生輕靈",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "攀樹上牆從不用手，落地像一片葉子。",
-      "effects": [
-        {
-          "key": "lineRank",
-          "ref": "qinggong",
-          "value": 1
-        },
-        {
-          "key": "studyPct",
-          "ref": "qinggong",
-          "value": 20
-        }
-      ],
-      "weight": 9,
-      "negative": false,
-      "heroExclusive": "p_qinggong"
-    },
-    {
-      "id": "haoshi",
-      "name": "好為人師",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "鄰家孩子的字是你教的，比私塾先生教得還快。",
-      "effects": [
-        {
-          "key": "lineRank",
-          "value": 1,
-          "ref": "teaching"
-        },
-        {
-          "key": "studyPct",
-          "value": 20,
-          "ref": "teaching"
-        }
-      ],
-      "weight": 9,
-      "negative": false
-    },
-    {
-      "id": "zhuanxin",
-      "name": "心無旁騖",
-      "rarity": "common",
-      "cost": 2,
-      "desc": "認準一門功夫，便一頭扎進去，旁的事一概不理。（加在主修武學）",
-      "effects": [
-        {
-          "key": "studyPct",
-          "value": 25,
-          "ref": "martial"
-        }
-      ],
-      "weight": 9,
-      "negative": false
-    },
-    {
-      "id": "lingtai",
-      "name": "靈台清明",
-      "rarity": "rare",
-      "cost": 6,
-      "desc": "打坐時萬念俱寂，內息自行周天，連師父都說你是練內功的料。",
-      "effects": [
-        {
-          "key": "qi",
-          "value": 2,
-          "ref": ""
-        },
-        {
-          "key": "studyPct",
-          "value": 30,
-          "ref": "neigong"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "neigong"
-        }
-      ],
-      "weight": 6,
-      "negative": false,
-      "heroExclusive": "p_neigong"
-    },
-    {
-      "id": "xianwai",
-      "name": "絃外有心",
-      "rarity": "rare",
-      "cost": 6,
-      "desc": "絃音已歇，餘韻猶在心頭，連師父也停步細聽。",
-      "effects": [
-        {
-          "key": "qi",
-          "value": 2,
-          "ref": ""
-        },
-        {
-          "key": "studyPct",
-          "value": 30,
-          "ref": "music"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "music"
-        }
-      ],
-      "weight": 6,
-      "negative": false,
-      "heroExclusive": "p_music"
-    },
-    {
-      "id": "tianxuan",
-      "name": "天選之人",
-      "rarity": "rare",
-      "cost": 4,
-      "desc": "山崩落石偏偏繞開你，懸崖底下偏偏有本秘笈。江湖奇遇像是排著隊來找你。",
-      "effects": [
-        {
-          "key": "luk",
-          "value": 4,
-          "ref": ""
-        },
-        {
-          "key": "insightChance",
-          "value": 0.03,
-          "ref": ""
-        }
-      ],
-      "weight": 5,
-      "negative": false
-    },
-    {
-      "id": "wenji",
-      "name": "聞雞起舞",
-      "rarity": "rare",
-      "cost": 7,
-      "desc": "雞鳴即起，夜半方歇。旁人一旬辦四件事，你辦得了五件。",
-      "effects": [
-        {
-          "key": "apMax",
-          "value": 1,
-          "ref": ""
-        }
-      ],
-      "weight": 5,
-      "negative": false
-    },
-    {
-      "id": "qigu",
-      "name": "奇骨天成",
-      "rarity": "rare",
-      "cost": 5,
-      "desc": "摸骨的老道說你骨相奇特，是塊練武的料，可惜生錯了年頭。（加在主修武學）",
-      "effects": [
-        {
-          "key": "con",
-          "value": 3,
-          "ref": ""
-        },
-        {
-          "key": "studyPct",
-          "value": 25,
-          "ref": "martial"
-        }
-      ],
-      "weight": 4,
-      "negative": false
-    },
-    {
-      "id": "wuxing",
-      "name": "悟性超群",
-      "rarity": "rare",
-      "cost": 4,
-      "desc": "看一場雨，能悟出一路劍；聽一聲琴，能想通一處經脈。",
-      "effects": [
-        {
-          "key": "wit",
-          "value": 4,
-          "ref": ""
-        },
-        {
-          "key": "insightChance",
-          "value": 0.05,
-          "ref": ""
-        }
-      ],
-      "weight": 4,
-      "negative": false
-    },
-    {
-      "id": "lixian",
-      "name": "禮賢下士",
-      "rarity": "rare",
-      "cost": 3,
-      "desc": "三顧茅廬的故事你聽得多了，也學得像。四方之士聞名而來。",
-      "effects": [
-        {
-          "key": "recruitPoolSize",
-          "value": 1,
-          "ref": ""
-        },
-        {
-          "key": "recruitCostPct",
-          "value": -25,
-          "ref": ""
-        }
-      ],
-      "weight": 5,
-      "negative": false
-    },
-    {
-      "id": "mingmen",
-      "name": "名門之後",
-      "rarity": "rare",
-      "cost": 3,
-      "desc": "祖上出過一位名動江湖的人物。名帖遞出去，各派掌門都要給三分面子。",
-      "effects": [
-        {
-          "key": "reputation",
-          "value": 15,
-          "ref": ""
-        },
-        {
-          "key": "relation",
-          "value": 10,
-          "ref": "huayue"
-        },
-        {
-          "key": "relation",
-          "value": 10,
-          "ref": "shaolin"
-        }
-      ],
-      "weight": 5,
-      "negative": false
-    },
-    {
-      "id": "jianchi",
-      "name": "劍癡",
-      "rarity": "rare",
-      "cost": 5,
-      "desc": "吃飯想劍，睡覺夢劍。旁人說你瘋，你只嫌一天練得太短。",
-      "effects": [
-        {
-          "key": "studyPct",
-          "ref": "sword",
-          "value": 30
-        },
-        {
-          "key": "cap",
-          "ref": "sword",
-          "value": 1
-        }
-      ],
-      "weight": 4,
-      "negative": false,
-      "heroExclusive": "p_sword"
-    },
-    {
-      "id": "yaowang",
-      "name": "藥王門徒",
-      "rarity": "rare",
-      "cost": 5,
-      "desc": "少時在終南山採藥，得一位老醫者指點，讀過半部《千金方》。",
-      "effects": [
-        {
-          "key": "lineRank",
-          "value": 1,
-          "ref": "medicine"
-        },
-        {
-          "key": "studyPct",
-          "value": 15,
-          "ref": "alchemy"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "alchemy"
-        }
-      ],
-      "weight": 5,
-      "negative": false
-    },
-    {
-      "id": "renyi",
-      "name": "仁義之名",
-      "rarity": "rare",
-      "cost": 3,
-      "desc": "你救過的人比殺過的人多。江湖人提起你，先說一個「義」字。",
-      "effects": [
-        {
-          "key": "loyaltyAll",
-          "value": 10,
-          "ref": ""
-        },
-        {
-          "key": "reputation",
-          "value": 5,
-          "ref": ""
-        }
-      ],
-      "weight": 5,
-      "negative": false
-    },
-    {
-      "id": "zhuanjing",
-      "name": "一門專精",
-      "rarity": "rare",
-      "cost": 6,
-      "desc": "十八般兵器你只練一樣，練到旁人看一眼便知是你。（加在主修武學）",
-      "effects": [
-        {
-          "key": "studyPct",
-          "ref": "martial",
-          "value": 30
-        },
-        {
-          "key": "cap",
-          "ref": "martial",
-          "value": 1
-        }
-      ],
-      "weight": 4,
-      "negative": false
-    },
-    {
-      "id": "daohun",
-      "name": "刀魂",
-      "rarity": "rare",
-      "cost": 5,
-      "desc": "刀未出鞘，殺氣先到。陌刀橫刀到你手裡都一樣聽話。",
-      "effects": [
-        {
-          "key": "studyPct",
-          "ref": "blade",
-          "value": 30
-        },
-        {
-          "key": "cap",
-          "ref": "blade",
-          "value": 1
-        }
-      ],
-      "weight": 5,
-      "negative": false,
-      "heroExclusive": "p_blade"
-    },
-    {
-      "id": "tiezhang",
-      "name": "鐵掌",
-      "rarity": "rare",
-      "cost": 5,
-      "desc": "掌心老繭厚如銅錢，一掌拍下，木樁裂成兩半。",
-      "effects": [
-        {
-          "key": "studyPct",
-          "ref": "fist",
-          "value": 30
-        },
-        {
-          "key": "cap",
-          "ref": "fist",
-          "value": 1
-        }
-      ],
-      "weight": 5,
-      "negative": false,
-      "heroExclusive": "p_fist"
-    },
-    {
-      "id": "bawang",
-      "name": "丈八之勇",
-      "rarity": "rare",
-      "cost": 5,
-      "desc": "長槍在手，十步之內無人近身。",
-      "effects": [
-        {
-          "key": "studyPct",
-          "ref": "polearm",
-          "value": 30
-        },
-        {
-          "key": "cap",
-          "ref": "polearm",
-          "value": 1
-        }
-      ],
-      "weight": 5,
-      "negative": false,
-      "heroExclusive": "p_polearm"
-    },
-    {
-      "id": "feizhen",
-      "name": "飛針神手",
-      "rarity": "rare",
-      "cost": 5,
-      "desc": "隔窗打滅燭火，窗紙上只留一個針眼。",
-      "effects": [
-        {
-          "key": "studyPct",
-          "ref": "hidden",
-          "value": 30
-        },
-        {
-          "key": "cap",
-          "ref": "hidden",
-          "value": 1
-        }
-      ],
-      "weight": 5,
-      "negative": false,
-      "heroExclusive": "p_hidden"
-    },
-    {
-      "id": "lingxu",
-      "name": "凌虛之姿",
-      "rarity": "rare",
-      "cost": 5,
-      "desc": "提一口氣，便能在竹梢上站一炷香。",
-      "effects": [
-        {
-          "key": "studyPct",
-          "ref": "qinggong",
-          "value": 30
-        },
-        {
-          "key": "cap",
-          "ref": "qinggong",
-          "value": 1
-        }
-      ],
-      "weight": 5,
-      "negative": false,
-      "heroExclusive": "p_qinggong"
-    },
-    {
-      "id": "yixin",
-      "name": "醫者仁心",
-      "rarity": "rare",
-      "cost": 5,
-      "desc": "看見病人，手比心先動。藥方記得比劍譜還熟。",
-      "effects": [
-        {
-          "key": "studyPct",
-          "value": 20,
-          "ref": "medicine"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "medicine"
-        }
-      ],
-      "weight": 5,
-      "negative": false
-    },
-    {
-      "id": "taozhu",
-      "name": "陶朱遺風",
-      "rarity": "rare",
-      "cost": 5,
-      "desc": "一筆生意做三年，三年後連對手都成了夥計。",
-      "effects": [
-        {
-          "key": "silver",
-          "value": 40,
-          "ref": ""
-        },
-        {
-          "key": "studyPct",
-          "value": 15,
-          "ref": "commerce"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "commerce"
-        }
-      ],
-      "weight": 5,
-      "negative": false
-    },
-    {
-      "id": "chuandao",
-      "name": "傳道之才",
-      "rarity": "rare",
-      "cost": 5,
-      "desc": "講一遍，師弟妹便懂了；再講一遍，連你自己都懂得更深。",
-      "effects": [
-        {
-          "key": "trainBonusPct",
-          "value": 10,
-          "ref": ""
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "teaching"
-        }
-      ],
-      "weight": 5,
-      "negative": false
-    },
-    {
-      "id": "fuxing",
-      "name": "福星高照",
-      "rarity": "rare",
-      "cost": 5,
-      "desc": "逢凶化吉，從不重傷亦不殞命。刀槍劍戟到了你身上，總是差那麼一寸。",
-      "effects": [
-        {
-          "key": "noGraveInjury",
-          "value": 1,
-          "ref": ""
-        }
-      ],
-      "weight": 2,
-      "negative": false
-    },
-    {
-      "id": "tianzong",
-      "name": "天縱奇才",
-      "rarity": "legendary",
-      "legendClass": "ongoing",
-      "unlockRank": "S",
-      "cost": 0,
-      "desc": "百年難遇的武學奇才。別人十年才摸到的門檻，你三年就摸到了——但門檻還得自己跨。",
-      "effects": [
-        {
-          "key": "apMax",
-          "value": 1
-        },
-        {
-          "key": "studyPct",
-          "ref": "",
-          "value": 30
-        },
-        {
-          "key": "studyPct",
-          "ref": "martial",
-          "value": 20
-        },
-        {
-          "key": "insightChance",
-          "value": 0.06
-        }
-      ],
-      "weight": 1,
-      "negative": false
-    },
-    {
-      "id": "wangzuo",
-      "name": "王佐之才",
-      "rarity": "legendary",
-      "legendClass": "ongoing",
-      "unlockRank": "S",
-      "cost": 0,
-      "desc": "胸中自有丘壑，調度人事如臂使指。門中上下，無一人閒著，也無一人不服。",
-      "effects": [
-        {
-          "key": "apMax",
-          "value": 1,
-          "ref": ""
-        },
-        {
-          "key": "wit",
-          "value": 3,
-          "ref": ""
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "teaching"
-        }
-      ],
-      "weight": 1,
-      "negative": false
-    },
-    {
-      "id": "p_sword",
-      "name": "一劍照雪",
-      "desc": "劍法修習 +45%、劍法潛力 +1、命中 +12",
-      "summary": "劍法修習 +45%、劍法潛力 +1、命中 +12",
-      "rarity": "legendary",
-      "legendClass": "laterOnly",
-      "cost": 0,
-      "unlockRank": "SS",
-      "unlockSkill": "sword",
-      "unlockHint": "劍法 SS",
-      "effects": [
-        {
-          "key": "studyPct",
-          "value": 45,
-          "ref": "sword"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "sword"
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "hit",
-          "value": 12
-        }
-      ],
-      "heroExclusive": "p_sword"
-    },
-    {
-      "id": "p_blade",
-      "name": "橫刀斷雨",
-      "desc": "刀法修習 +45%、刀法潛力 +1、攻擊 +10",
-      "summary": "刀法修習 +45%、刀法潛力 +1、攻擊 +10",
-      "rarity": "legendary",
-      "legendClass": "laterOnly",
-      "cost": 0,
-      "unlockRank": "SS",
-      "unlockSkill": "blade",
-      "unlockHint": "刀法 SS",
-      "effects": [
-        {
-          "key": "studyPct",
-          "value": 45,
-          "ref": "blade"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "blade"
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "attack",
-          "value": 10
-        }
-      ],
-      "heroExclusive": "p_blade"
-    },
-    {
-      "id": "p_fist",
-      "name": "空山聽雷",
-      "desc": "拳掌修習 +45%、拳掌潛力 +1、普通攻擊加成 +12",
-      "summary": "拳掌修習 +45%、拳掌潛力 +1、普通攻擊加成 +12",
-      "rarity": "legendary",
-      "legendClass": "laterOnly",
-      "cost": 0,
-      "unlockRank": "S",
-      "unlockSkill": "fist",
-      "unlockHint": "拳掌 S",
-      "effects": [
-        {
-          "key": "studyPct",
-          "value": 45,
-          "ref": "fist"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "fist"
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "basicAttack",
-          "value": 12
-        }
-      ],
-      "heroExclusive": "p_fist"
-    },
-    {
-      "id": "p_polearm",
-      "name": "雁門孤槍",
-      "desc": "槍棍修習 +45%、槍棍潛力 +1、攻擊 +10%",
-      "summary": "槍棍修習 +45%、槍棍潛力 +1、攻擊 +10%",
-      "rarity": "legendary",
-      "legendClass": "laterOnly",
-      "cost": 0,
-      "unlockRank": "S",
-      "unlockSkill": "polearm",
-      "unlockHint": "槍棍 S",
-      "effects": [
-        {
-          "key": "studyPct",
-          "value": 45,
-          "ref": "polearm"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "polearm"
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "attackPct",
-          "value": 10
-        }
-      ],
-      "heroExclusive": "p_polearm"
-    },
-    {
-      "id": "p_hidden",
-      "name": "寒燈落星",
-      "desc": "暗器修習 +45%、暗器潛力 +1、會心 +12",
-      "summary": "暗器修習 +45%、暗器潛力 +1、會心 +12",
-      "rarity": "legendary",
-      "legendClass": "laterOnly",
-      "cost": 0,
-      "unlockRank": "S",
-      "unlockSkill": "hidden",
-      "unlockHint": "暗器 S",
-      "effects": [
-        {
-          "key": "studyPct",
-          "value": 45,
-          "ref": "hidden"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "hidden"
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "crit",
-          "value": 12
-        }
-      ],
-      "heroExclusive": "p_hidden"
-    },
-    {
-      "id": "p_breath",
-      "name": "玄關抱月",
-      "desc": "內功修習 +45%、內功潛力 +1、內息 +3、真氣 +20%",
-      "summary": "內功修習 +45%、內功潛力 +1、內息 +3、真氣 +20%",
-      "rarity": "legendary",
-      "legendClass": "laterOnly",
-      "cost": 0,
-      "unlockRank": "S",
-      "unlockSkill": "neigong",
-      "unlockHint": "內功 S",
-      "effects": [
-        {
-          "key": "studyPct",
-          "value": 45,
-          "ref": "neigong"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "neigong"
-        },
-        {
-          "key": "qi",
-          "value": 3,
-          "ref": ""
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "qiPct",
-          "value": 20
-        }
-      ],
-      "heroExclusive": "p_neigong"
-    },
-    {
-      "id": "p_music",
-      "name": "廣陵遺韻",
-      "desc": "音律修習 +45%、音律潛力 +1、內息 +3、真氣 +20%",
-      "summary": "音律修習 +45%、音律潛力 +1、內息 +3、真氣 +20%",
-      "rarity": "legendary",
-      "legendClass": "laterOnly",
-      "cost": 0,
-      "unlockRank": "S",
-      "unlockSkill": "music",
-      "unlockHint": "音律 S",
-      "effects": [
-        {
-          "key": "studyPct",
-          "value": 45,
-          "ref": "music"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "music"
-        },
-        {
-          "key": "qi",
-          "value": 3,
-          "ref": ""
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "qiPct",
-          "value": 20
-        }
-      ],
-      "heroExclusive": "p_music"
-    },
-    {
-      "id": "p_step",
-      "name": "踏霧渡江",
-      "desc": "輕功修習 +45%、輕功潛力 +1、閃避 +12",
-      "summary": "輕功修習 +45%、輕功潛力 +1、閃避 +12",
-      "rarity": "legendary",
-      "legendClass": "laterOnly",
-      "cost": 0,
-      "unlockRank": "S",
-      "unlockSkill": "qinggong",
-      "unlockHint": "輕功 S",
-      "effects": [
-        {
-          "key": "studyPct",
-          "value": 45,
-          "ref": "qinggong"
-        },
-        {
-          "key": "cap",
-          "value": 1,
-          "ref": "qinggong"
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "dodge",
-          "value": 12
-        }
-      ],
-      "heroExclusive": "p_qinggong"
-    },
-    {
-      "id": "p_hermit",
-      "name": "石室藏春",
-      "desc": "生命 +40、防禦 +8",
-      "summary": "生命 +40、防禦 +8",
-      "rarity": "legendary",
-      "legendClass": "laterOnly",
-      "cost": 0,
-      "unlockRank": "S",
-      "unlockSkill": "",
-      "unlockHint": "總體戰力 S 且通關過江湖秘境",
-      "effects": [],
-      "modifiers": [
-        {
-          "key": "hp",
-          "value": 40
-        },
-        {
-          "key": "defense",
-          "value": 8
-        }
-      ],
-      "unlockSource": "realm"
-    },
-    {
-      "id": "p_teacher",
-      "name": "薪火入松",
-      "desc": "操練收益 +18%、教導收益 +18%",
-      "summary": "操練收益 +18%、教導收益 +18%",
-      "rarity": "legendary",
-      "legendClass": "laterOnly",
-      "cost": 0,
-      "unlockRank": "S",
-      "unlockSkill": "",
-      "unlockHint": "師父回山指點，或回山後總體戰力達 S",
-      "effects": [
-        {
-          "key": "trainBonusPct",
-          "value": 18,
-          "ref": ""
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "teaching",
-          "value": 18
-        }
-      ],
-      "unlockSource": "mentor"
-    },
-    {
-      "id": "p_wanderer",
-      "name": "孤舟問渡",
-      "desc": "外派腳程 +0.75 格／旬、速度 +5",
-      "summary": "外派腳程 +0.75 格／旬、速度 +5",
-      "rarity": "legendary",
-      "legendClass": "laterOnly",
-      "cost": 0,
-      "unlockRank": "SS",
-      "unlockSkill": "",
-      "unlockHint": "總體戰力 SS 且成功完成過巡山奇遇",
-      "effects": [],
-      "modifiers": [
-        {
-          "key": "march",
-          "value": 0.75
-        },
-        {
-          "key": "speed",
-          "value": 5
-        }
-      ],
-      "unlockSource": "road"
-    },
-    {
-      "id": "fuke",
-      "name": "富可敵國",
-      "rarity": "legendary",
-      "legendClass": "creationOnly",
-      "cost": 0,
-      "desc": "家中櫃坊遍布兩京，臨行前，母親往你包袱裡塞了一沓櫃坊憑帖。",
-      "effects": [
-        {
-          "key": "silver",
-          "value": 150
-        },
-        {
-          "key": "cha",
-          "value": 3
-        },
-        {
-          "key": "cap",
-          "ref": "commerce",
-          "value": 1
-        },
-        {
-          "key": "studyPct",
-          "ref": "commerce",
-          "value": 30
-        },
-        {
-          "key": "buildCostPct",
-          "value": -15
-        },
-        {
-          "key": "recruitCostPct",
-          "value": -20
-        }
-      ],
-      "weight": 2,
-      "negative": false
-    },
-    {
-      "id": "jiushang",
-      "name": "舊傷在身",
-      "rarity": "common",
-      "cost": -1,
-      "desc": "少年時摔斷過肋骨，陰雨天隱隱作痛，氣力也短了一截。",
-      "effects": [
-        {
-          "key": "con",
-          "value": -2,
-          "ref": ""
-        }
-      ],
-      "weight": 6,
-      "negative": true
-    },
-    {
-      "id": "choujia",
-      "name": "仇家遍地",
-      "rarity": "common",
-      "cost": -2,
-      "desc": "你得罪過太行山的響馬，他們的畫像比官府的海捕文書還多。",
-      "effects": [
-        {
-          "key": "reputation",
-          "value": -5,
-          "ref": ""
-        },
-        {
-          "key": "relation",
-          "value": -30,
-          "ref": "taihang"
-        }
-      ],
-      "weight": 6,
-      "negative": true
-    },
-    {
-      "id": "jiatu",
-      "name": "家徒四壁",
-      "rarity": "common",
-      "cost": -1,
-      "desc": "上山時兩手空空，連束脩都是師父墊的。",
-      "effects": [
-        {
-          "key": "silver",
-          "value": -30,
-          "ref": ""
-        }
-      ],
-      "weight": 6,
-      "negative": true
-    },
-    {
-      "id": "kouzhuo",
-      "name": "拙於言辭",
-      "rarity": "common",
-      "cost": -2,
-      "desc": "心裡有一百句話，說出口只剩三個字，還常常說錯。",
-      "effects": [
-        {
-          "key": "cha",
-          "value": -4,
-          "ref": ""
-        }
-      ],
-      "weight": 6,
-      "negative": true
-    },
-    {
-      "id": "dunwu",
-      "name": "資質駑鈍",
-      "rarity": "common",
-      "cost": -2,
-      "desc": "一招劍法，旁人看三遍，你要練三十遍。（主修武學修習變慢）",
-      "effects": [
-        {
-          "key": "studyPct",
-          "value": -20,
-          "ref": "martial"
-        }
-      ],
-      "weight": 6,
-      "negative": true
-    }
-  ]
+    "budget":  25,
+    "maxPicks":  8,
+    "rerollFree":  0,
+    "ceilingNote":  "創角的潛力提升有限。秘笈、奇遇、秘境與師承可讓潛力更上一層。",
+    "talents":  [
+                    {
+                        "id":  "double_duty",
+                        "name":  "兼程",
+                        "desc":  "此人每旬可做 2 次耗行動力的活動，另可做 2 次不耗行動力的建設。",
+                        "summary":  "每旬行動與建設各 2 次",
+                        "category":  "life",
+                        "rarity":  "common",
+                        "cost":  4,
+                        "weight":  4,
+                        "modifiers":  [
+                                          {
+                                              "key":  "assignmentExtra",
+                                              "value":  1
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "keen_eye",
+                        "name":  "鷹視",
+                        "desc":  "命中＋10%",
+                        "summary":  "命中＋10%",
+                        "category":  "martial",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "hit",
+                                              "value":  10
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "side_step",
+                        "name":  "側身讓鋒",
+                        "desc":  "閃避＋8%",
+                        "summary":  "閃避＋8%",
+                        "category":  "martial",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "dodge",
+                                              "value":  8
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "swift_feet",
+                        "name":  "捷足",
+                        "desc":  "先手＋3",
+                        "summary":  "先手＋3",
+                        "category":  "martial",
+                        "rarity":  "common",
+                        "cost":  1,
+                        "weight":  10,
+                        "heroExclusive":  "swift_feet",
+                        "modifiers":  [
+                                          {
+                                              "key":  "speed",
+                                              "value":  3
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "stone_body",
+                        "name":  "磐石身",
+                        "desc":  "氣血上限＋35",
+                        "summary":  "氣血上限＋35",
+                        "category":  "martial",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "hp",
+                                              "value":  35
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "weighted_strike",
+                        "name":  "擰腕沉肩",
+                        "desc":  "普攻攻擊＋10",
+                        "summary":  "普攻攻擊＋10",
+                        "category":  "martial",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "basicAttack",
+                                              "value":  10
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "inspect_iron",
+                        "name":  "相鐵",
+                        "desc":  "鍛造品質＋8%",
+                        "summary":  "鍛造品質＋8%",
+                        "category":  "production",
+                        "rarity":  "common",
+                        "cost":  1,
+                        "weight":  10,
+                        "exclusive":  "forge_quality",
+                        "modifiers":  [
+                                          {
+                                              "key":  "forge",
+                                              "value":  8
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "read_harvest",
+                        "name":  "量穀知歲",
+                        "desc":  "耕作產出＋15%",
+                        "summary":  "耕作產出＋15%",
+                        "category":  "production",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "farming",
+                                              "value":  15
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "travel_light",
+                        "name":  "過澗無塵",
+                        "desc":  "外派腳程＋0.5 格／旬",
+                        "summary":  "外派腳程＋0.5 格／旬",
+                        "category":  "martial",
+                        "rarity":  "rare",
+                        "cost":  3,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "march",
+                                              "value":  0.5
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "heavy_force",
+                        "name":  "勢大力沉",
+                        "desc":  "攻擊＋10%",
+                        "heroSummary":  "攻擊＋10%，戰鬥攻擊另 +8",
+                        "summary":  "攻擊＋10%",
+                        "category":  "martial",
+                        "rarity":  "common",
+                        "cost":  3,
+                        "weight":  10,
+                        "modifiers":  [
+                                          {
+                                              "key":  "attack",
+                                              "value":  8,
+                                              "heroOnly":  true
+                                          },
+                                          {
+                                              "key":  "attackPct",
+                                              "value":  10
+                                          }
+                                      ],
+                        "heroExclusive":  "brute_force"
+                    },
+                    {
+                        "id":  "wind_speed",
+                        "name":  "迅捷如風",
+                        "desc":  "先手＋12%",
+                        "heroSummary":  "先手＋12%，戰鬥速度另 +4",
+                        "summary":  "先手＋12%",
+                        "category":  "martial",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "modifiers":  [
+                                          {
+                                              "key":  "speed",
+                                              "value":  4,
+                                              "heroOnly":  true
+                                          },
+                                          {
+                                              "key":  "speedPct",
+                                              "value":  12
+                                          }
+                                      ],
+                        "heroExclusive":  "swift_feet"
+                    },
+                    {
+                        "id":  "needle_gap",
+                        "name":  "見縫插針",
+                        "desc":  "暴擊＋8%",
+                        "summary":  "暴擊＋8%、暴傷＋15%",
+                        "category":  "martial",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "crit",
+                                              "value":  8
+                                          },
+                                          {
+                                              "key":  "critDmg",
+                                              "value":  15
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "iron_shirt",
+                        "name":  "鐵布衫底子",
+                        "desc":  "外防、內防各＋5",
+                        "summary":  "外防、內防各＋5",
+                        "category":  "martial",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "heroExclusive":  "iron_shirt",
+                        "modifiers":  [
+                                          {
+                                              "key":  "defense",
+                                              "value":  5
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "brute_force",
+                        "name":  "一身蠻力",
+                        "desc":  "攻擊＋6",
+                        "summary":  "攻擊＋6",
+                        "category":  "martial",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "heroExclusive":  "brute_force",
+                        "modifiers":  [
+                                          {
+                                              "key":  "attack",
+                                              "value":  6
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "pure_forge",
+                        "name":  "爐火純青",
+                        "desc":  "鍛造品質＋15%",
+                        "summary":  "鍛造品質＋15%",
+                        "category":  "production",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "exclusive":  "forge_quality",
+                        "modifiers":  [
+                                          {
+                                              "key":  "forge",
+                                              "value":  15
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "trade_skill",
+                        "name":  "長袖善舞",
+                        "desc":  "經商收益＋15%",
+                        "summary":  "經商收益＋15%",
+                        "category":  "production",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "commerce",
+                                              "value":  15
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "patient_teacher",
+                        "name":  "循循善誘",
+                        "desc":  "教導品質＋15%",
+                        "summary":  "教導品質＋15%",
+                        "category":  "production",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "teaching",
+                                              "value":  15
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "handy_builder",
+                        "name":  "巧手匠心",
+                        "desc":  "建造品質＋15%",
+                        "summary":  "建造品質＋15%",
+                        "category":  "production",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "construction",
+                                              "value":  15
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "late_bloomer",
+                        "name":  "大器晚成",
+                        "desc":  "前三年修練 −10%，第四年起＋30%",
+                        "summary":  "前三年修練 −10%，第四年起＋30%",
+                        "category":  "martial",
+                        "rarity":  "common",
+                        "cost":  3,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "growth",
+                                              "value":  1
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "perfect_recall",
+                        "name":  "過目不忘",
+                        "desc":  "研讀秘笈進度＋25%",
+                        "summary":  "研讀秘笈進度＋25%",
+                        "category":  "martial",
+                        "rarity":  "rare",
+                        "cost":  3,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "read",
+                                              "value":  25
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "broad_qi",
+                        "name":  "氣海如淵",
+                        "desc":  "內力上限＋15%",
+                        "summary":  "內力上限＋15%",
+                        "category":  "martial",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "qiPct",
+                                              "value":  15
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "diamond_body",
+                        "name":  "金剛不壞",
+                        "desc":  "受到的傷害 −20%",
+                        "heroSummary":  "受到的傷害 −20%，戰鬥防禦另 +7",
+                        "summary":  "受到的傷害 −20%",
+                        "category":  "martial",
+                        "rarity":  "rare",
+                        "cost":  6,
+                        "weight":  10,
+                        "modifiers":  [
+                                          {
+                                              "key":  "defense",
+                                              "value":  7,
+                                              "heroOnly":  true
+                                          },
+                                          {
+                                              "key":  "reduction",
+                                              "value":  20
+                                          }
+                                      ],
+                        "heroExclusive":  "iron_shirt"
+                    },
+                    {
+                        "id":  "sure_promise",
+                        "name":  "一諾千金",
+                        "desc":  "外交交涉成效＋15%",
+                        "summary":  "外交交涉成效＋15%",
+                        "category":  "production",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "weight":  10,
+                        "exclusive":  "",
+                        "modifiers":  [
+                                          {
+                                              "key":  "diplomacy",
+                                              "value":  15
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "qihai",
+                        "name":  "氣海充盈",
+                        "rarity":  "common",
+                        "cost":  1,
+                        "desc":  "丹田像一口深井，一口氣能比旁人多撐半炷香。",
+                        "effects":  [
+                                        {
+                                            "key":  "qi",
+                                            "value":  2,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  12,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "fuyuan",
+                        "name":  "福緣深厚",
+                        "rarity":  "common",
+                        "cost":  1,
+                        "desc":  "走夜路撿過錢袋，落水被漁船撈起，老天似乎總留你一條路。",
+                        "effects":  [
+                                        {
+                                            "key":  "luk",
+                                            "value":  2,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  12,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "tongpi",
+                        "name":  "銅皮鐵骨",
+                        "rarity":  "common",
+                        "cost":  1,
+                        "desc":  "自小挨打挨慣了，筋骨比旁人結實三分。",
+                        "effects":  [
+                                        {
+                                            "key":  "con",
+                                            "value":  2,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  12,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "lili",
+                        "name":  "膂力過人",
+                        "rarity":  "common",
+                        "cost":  1,
+                        "desc":  "單手提得起兩斗米，石鎖在你手裡像個核桃。",
+                        "effects":  [
+                                        {
+                                            "key":  "str",
+                                            "value":  2,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  12,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "shenqing",
+                        "name":  "身輕如燕",
+                        "rarity":  "common",
+                        "cost":  1,
+                        "desc":  "走在屋脊上，瓦片不響；跑過雪地，腳印極淺。",
+                        "effects":  [
+                                        {
+                                            "key":  "agi",
+                                            "value":  2,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  12,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "bowen",
+                        "name":  "博聞強記",
+                        "rarity":  "common",
+                        "cost":  1,
+                        "desc":  "一部拳譜看過兩遍，便能從頭背到尾。",
+                        "effects":  [
+                                        {
+                                            "key":  "wit",
+                                            "value":  2,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  12,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "haoshuang",
+                        "name":  "豪爽好客",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "一碗酒、一句話，便能交下一個朋友。同門也願意跟著你。",
+                        "effects":  [
+                                        {
+                                            "key":  "cha",
+                                            "value":  2,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "loyaltyAll",
+                                            "value":  5,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  10,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "huiyan",
+                        "name":  "慧眼識人",
+                        "rarity":  "common",
+                        "cost":  1,
+                        "desc":  "人群裡誰是塊料子，你一眼就看得出。",
+                        "effects":  [
+                                        {
+                                            "key":  "recruitPoolSize",
+                                            "value":  1,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  10,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "jingda",
+                        "name":  "精打細算",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "一文錢掰成兩半花，束脩聘禮都能壓下一成。",
+                        "effects":  [
+                                        {
+                                            "key":  "silver",
+                                            "value":  30,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "recruitCostPct",
+                                            "value":  -10,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  10,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "tianjia",
+                        "name":  "田家子",
+                        "rarity":  "common",
+                        "cost":  1,
+                        "desc":  "看天知雨，看土知收成。帶著一袋種子上路，總不至於餓死。",
+                        "effects":  [
+                                        {
+                                            "key":  "food",
+                                            "value":  30,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "lineRank",
+                                            "value":  1,
+                                            "ref":  "farming"
+                                        }
+                                    ],
+                        "weight":  10,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "jiangren",
+                        "name":  "匠人之後",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "祖父是將作監的木匠，榫卯斗栱，你閉著眼也摸得出好壞。",
+                        "effects":  [
+                                        {
+                                            "key":  "buildCostPct",
+                                            "value":  -10,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "lineRank",
+                                            "value":  1,
+                                            "ref":  "construction"
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "qinmian",
+                        "name":  "聞鐘即起",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "晨鐘未落，你已在演武場上。勤能補拙，也能帶人。",
+                        "effects":  [
+                                        {
+                                            "key":  "trainBonusPct",
+                                            "value":  10,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  10,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "renmai",
+                        "name":  "江湖人脈",
+                        "rarity":  "common",
+                        "cost":  1,
+                        "desc":  "茶寮驛館裡總有人認得你，消息比腿跑得快。",
+                        "effects":  [
+                                        {
+                                            "key":  "reputation",
+                                            "value":  8,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  10,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "yedu",
+                        "name":  "挑燈夜讀",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "燈油費得多，心思也想得深。偶有一念，豁然開朗。",
+                        "effects":  [
+                                        {
+                                            "key":  "insightChance",
+                                            "value":  0.02,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "jiachuan_yi",
+                        "name":  "家傳醫術",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "母親是鄉里的穩婆兼郎中，金創跌打，你從小看著學。",
+                        "effects":  [
+                                        {
+                                            "key":  "lineRank",
+                                            "value":  1,
+                                            "ref":  "medicine"
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  20,
+                                            "ref":  "medicine"
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "shangcai",
+                        "name":  "商賈之才",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "西市的胡商跟你殺價，最後總是笑著虧了一點。",
+                        "effects":  [
+                                        {
+                                            "key":  "lineRank",
+                                            "value":  1,
+                                            "ref":  "commerce"
+                                        },
+                                        {
+                                            "key":  "silver",
+                                            "value":  10,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "jianxin",
+                        "name":  "劍心初萌",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "劍在手裡，像是多長出來的一截手指。",
+                        "effects":  [
+                                        {
+                                            "key":  "lineRank",
+                                            "value":  1,
+                                            "ref":  "sword"
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  20,
+                                            "ref":  "sword"
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false,
+                        "heroExclusive":  "p_sword"
+                    },
+                    {
+                        "id":  "daoke",
+                        "name":  "刀客之子",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "父親在驛道上替人押鏢，你是聽著刀出鞘的聲音長大的。",
+                        "effects":  [
+                                        {
+                                            "key":  "lineRank",
+                                            "value":  1,
+                                            "ref":  "blade"
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  20,
+                                            "ref":  "blade"
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false,
+                        "heroExclusive":  "p_blade"
+                    },
+                    {
+                        "id":  "quanjiao",
+                        "name":  "拳腳伶俐",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "坊間孩子打架，你從來沒輸過，也從來沒先動手。",
+                        "effects":  [
+                                        {
+                                            "key":  "lineRank",
+                                            "value":  1,
+                                            "ref":  "fist"
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  20,
+                                            "ref":  "fist"
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false,
+                        "heroExclusive":  "p_fist"
+                    },
+                    {
+                        "id":  "qiangbang",
+                        "name":  "槍棒教頭之後",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "外祖父在折衝府教槍，你五歲便會扎馬步、抖槍花。",
+                        "effects":  [
+                                        {
+                                            "key":  "lineRank",
+                                            "value":  1,
+                                            "ref":  "polearm"
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  20,
+                                            "ref":  "polearm"
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false,
+                        "heroExclusive":  "p_polearm"
+                    },
+                    {
+                        "id":  "lieyan",
+                        "name":  "獵戶眼力",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "百步外的野兔，你一眼便看清牠下一步往哪跳。",
+                        "effects":  [
+                                        {
+                                            "key":  "lineRank",
+                                            "value":  1,
+                                            "ref":  "hidden"
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  20,
+                                            "ref":  "hidden"
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false,
+                        "heroExclusive":  "p_hidden"
+                    },
+                    {
+                        "id":  "tuna",
+                        "name":  "吐納有方",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "睡著了也是三長一短的呼吸，像是天生就會打坐。",
+                        "effects":  [
+                                        {
+                                            "key":  "lineRank",
+                                            "ref":  "neigong",
+                                            "value":  1
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "neigong",
+                                            "value":  20
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false,
+                        "heroExclusive":  "p_neigong"
+                    },
+                    {
+                        "id":  "zhiyin",
+                        "name":  "知音",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "聽風過竹便能辨出清濁，尋常聲響也入得曲。",
+                        "effects":  [
+                                        {
+                                            "key":  "lineRank",
+                                            "ref":  "music",
+                                            "value":  1
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "music",
+                                            "value":  20
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false,
+                        "heroExclusive":  "p_music"
+                    },
+                    {
+                        "id":  "qingling",
+                        "name":  "天生輕靈",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "攀樹上牆從不用手，落地像一片葉子。",
+                        "effects":  [
+                                        {
+                                            "key":  "lineRank",
+                                            "ref":  "qinggong",
+                                            "value":  1
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "qinggong",
+                                            "value":  20
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false,
+                        "heroExclusive":  "p_qinggong"
+                    },
+                    {
+                        "id":  "haoshi",
+                        "name":  "好為人師",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "鄰家孩子的字是你教的，比私塾先生教得還快。",
+                        "effects":  [
+                                        {
+                                            "key":  "lineRank",
+                                            "value":  1,
+                                            "ref":  "teaching"
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  20,
+                                            "ref":  "teaching"
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "zhuanxin",
+                        "name":  "心無旁騖",
+                        "rarity":  "common",
+                        "cost":  2,
+                        "desc":  "認準一門功夫，便一頭扎進去，旁的事一概不理。（加在主修武學）",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  25,
+                                            "ref":  "martial"
+                                        }
+                                    ],
+                        "weight":  9,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "lingtai",
+                        "name":  "靈台清明",
+                        "rarity":  "rare",
+                        "cost":  6,
+                        "desc":  "打坐時萬念俱寂，內息自行周天，連師父都說你是練內功的料。",
+                        "effects":  [
+                                        {
+                                            "key":  "qi",
+                                            "value":  2,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  30,
+                                            "ref":  "neigong"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "neigong"
+                                        }
+                                    ],
+                        "weight":  6,
+                        "negative":  false,
+                        "heroExclusive":  "p_neigong",
+                        "summary":  "內力＋2、內功修習＋30%；內力上限＋18%、防禦＋5",
+                        "modifiers":  [
+                                          {
+                                              "key":  "qiPct",
+                                              "value":  18
+                                          },
+                                          {
+                                              "key":  "defense",
+                                              "value":  5
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "xianwai",
+                        "name":  "絃外有心",
+                        "rarity":  "rare",
+                        "cost":  6,
+                        "desc":  "絃音已歇，餘韻猶在心頭，連師父也停步細聽。",
+                        "effects":  [
+                                        {
+                                            "key":  "qi",
+                                            "value":  2,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  30,
+                                            "ref":  "music"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "music"
+                                        }
+                                    ],
+                        "weight":  6,
+                        "negative":  false,
+                        "heroExclusive":  "p_music",
+                        "summary":  "內力＋2、音律修習＋30%；內力上限＋15%、暴擊＋10%、暴傷＋25%",
+                        "modifiers":  [
+                                          {
+                                              "key":  "qiPct",
+                                              "value":  15
+                                          },
+                                          {
+                                              "key":  "crit",
+                                              "value":  10
+                                          },
+                                          {
+                                              "key":  "critDmg",
+                                              "value":  25
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "tianxuan",
+                        "name":  "天選之人",
+                        "rarity":  "rare",
+                        "cost":  4,
+                        "desc":  "山崩落石偏偏繞開你，懸崖底下偏偏有本秘笈。江湖奇遇像是排著隊來找你。",
+                        "effects":  [
+                                        {
+                                            "key":  "luk",
+                                            "value":  4,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "insightChance",
+                                            "value":  0.03,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false,
+                        "summary":  "幸運＋4、頓悟機率提升；暴擊＋12%、閃避＋8%、暴傷＋25%",
+                        "modifiers":  [
+                                          {
+                                              "key":  "crit",
+                                              "value":  12
+                                          },
+                                          {
+                                              "key":  "dodge",
+                                              "value":  8
+                                          },
+                                          {
+                                              "key":  "critDmg",
+                                              "value":  25
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "wenji",
+                        "name":  "聞雞起舞",
+                        "rarity":  "rare",
+                        "cost":  7,
+                        "desc":  "雞鳴即起，夜半方歇。旁人一旬辦四件事，你辦得了五件。",
+                        "effects":  [
+                                        {
+                                            "key":  "apMax",
+                                            "value":  1,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false,
+                        "summary":  "先手＋5、每日行軍與練武更勤",
+                        "modifiers":  [
+                                          {
+                                              "key":  "speed",
+                                              "value":  5
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "qigu",
+                        "name":  "奇骨天成",
+                        "rarity":  "rare",
+                        "cost":  5,
+                        "desc":  "摸骨的老道說你骨相奇特，是塊練武的料，可惜生錯了年頭。（加在主修武學）",
+                        "effects":  [
+                                        {
+                                            "key":  "con",
+                                            "value":  3,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  25,
+                                            "ref":  "martial"
+                                        }
+                                    ],
+                        "weight":  4,
+                        "negative":  false,
+                        "summary":  "根骨＋3、主修潛力＋1；氣血＋55、防禦＋6",
+                        "modifiers":  [
+                                          {
+                                              "key":  "hp",
+                                              "value":  55
+                                          },
+                                          {
+                                              "key":  "defense",
+                                              "value":  6
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "wuxing",
+                        "name":  "悟性超群",
+                        "rarity":  "rare",
+                        "cost":  4,
+                        "desc":  "看一場雨，能悟出一路劍；聽一聲琴，能想通一處經脈。",
+                        "effects":  [
+                                        {
+                                            "key":  "wit",
+                                            "value":  4,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "insightChance",
+                                            "value":  0.05,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  4,
+                        "negative":  false,
+                        "summary":  "悟性＋4、頓悟機率提升；研讀秘笈＋25%、命中＋6%",
+                        "modifiers":  [
+                                          {
+                                              "key":  "read",
+                                              "value":  25
+                                          },
+                                          {
+                                              "key":  "hit",
+                                              "value":  6
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "lixian",
+                        "name":  "禮賢下士",
+                        "rarity":  "rare",
+                        "cost":  3,
+                        "desc":  "三顧茅廬的故事你聽得多了，也學得像。四方之士聞名而來。",
+                        "effects":  [
+                                        {
+                                            "key":  "recruitPoolSize",
+                                            "value":  1,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "recruitCostPct",
+                                            "value":  -25,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "mingmen",
+                        "name":  "名門之後",
+                        "rarity":  "rare",
+                        "cost":  3,
+                        "desc":  "祖上出過一位名動江湖的人物。名帖遞出去，各派掌門都要給三分面子。",
+                        "effects":  [
+                                        {
+                                            "key":  "reputation",
+                                            "value":  15,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "relation",
+                                            "value":  10,
+                                            "ref":  "huayue"
+                                        },
+                                        {
+                                            "key":  "relation",
+                                            "value":  10,
+                                            "ref":  "shaolin"
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "jianchi",
+                        "name":  "劍癡",
+                        "rarity":  "rare",
+                        "cost":  5,
+                        "desc":  "吃飯想劍，睡覺夢劍。旁人說你瘋，你只嫌一天練得太短。",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "sword",
+                                            "value":  30
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "ref":  "sword",
+                                            "value":  1
+                                        }
+                                    ],
+                        "weight":  4,
+                        "negative":  false,
+                        "heroExclusive":  "p_sword",
+                        "summary":  "劍法修習＋30%、劍法潛力＋1；攻擊＋10%、命中＋10%、暴傷＋25%",
+                        "modifiers":  [
+                                          {
+                                              "key":  "attackPct",
+                                              "value":  10
+                                          },
+                                          {
+                                              "key":  "hit",
+                                              "value":  10
+                                          },
+                                          {
+                                              "key":  "critDmg",
+                                              "value":  25
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "yaowang",
+                        "name":  "藥王門徒",
+                        "rarity":  "rare",
+                        "cost":  5,
+                        "desc":  "少時在終南山採藥，得一位老醫者指點，讀過半部《千金方》。",
+                        "effects":  [
+                                        {
+                                            "key":  "lineRank",
+                                            "value":  1,
+                                            "ref":  "medicine"
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  15,
+                                            "ref":  "alchemy"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "alchemy"
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false,
+                        "summary":  "煉丹潛力＋1、煉丹修習＋15%；醫術＋22%、煉丹＋18%",
+                        "modifiers":  [
+                                          {
+                                              "key":  "medicine",
+                                              "value":  22
+                                          },
+                                          {
+                                              "key":  "alchemy",
+                                              "value":  18
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "renyi",
+                        "name":  "仁義之名",
+                        "rarity":  "rare",
+                        "cost":  3,
+                        "desc":  "你救過的人比殺過的人多。江湖人提起你，先說一個「義」字。",
+                        "effects":  [
+                                        {
+                                            "key":  "loyaltyAll",
+                                            "value":  10,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "reputation",
+                                            "value":  5,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "zhuanjing",
+                        "name":  "一門專精",
+                        "rarity":  "rare",
+                        "cost":  6,
+                        "desc":  "十八般兵器你只練一樣，練到旁人看一眼便知是你。（加在主修武學）",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "martial",
+                                            "value":  30
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "ref":  "martial",
+                                            "value":  1
+                                        }
+                                    ],
+                        "weight":  4,
+                        "negative":  false,
+                        "summary":  "主修武學潛力＋1、修習＋30%；攻擊＋12%、暴擊＋8%、暴傷＋25%",
+                        "modifiers":  [
+                                          {
+                                              "key":  "attackPct",
+                                              "value":  12
+                                          },
+                                          {
+                                              "key":  "crit",
+                                              "value":  8
+                                          },
+                                          {
+                                              "key":  "critDmg",
+                                              "value":  25
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "daohun",
+                        "name":  "刀魂",
+                        "rarity":  "rare",
+                        "cost":  5,
+                        "desc":  "刀未出鞘，殺氣先到。陌刀橫刀到你手裡都一樣聽話。",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "blade",
+                                            "value":  30
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "ref":  "blade",
+                                            "value":  1
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false,
+                        "heroExclusive":  "p_blade",
+                        "summary":  "刀法修習＋30%、刀法潛力＋1；攻擊＋10、攻擊＋10%、暴傷＋25%",
+                        "modifiers":  [
+                                          {
+                                              "key":  "attack",
+                                              "value":  10
+                                          },
+                                          {
+                                              "key":  "attackPct",
+                                              "value":  10
+                                          },
+                                          {
+                                              "key":  "critDmg",
+                                              "value":  25
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "tiezhang",
+                        "name":  "鐵掌",
+                        "rarity":  "rare",
+                        "cost":  5,
+                        "desc":  "掌心老繭厚如銅錢，一掌拍下，木樁裂成兩半。",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "fist",
+                                            "value":  30
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "ref":  "fist",
+                                            "value":  1
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false,
+                        "heroExclusive":  "p_fist",
+                        "summary":  "拳掌修習＋30%、拳掌潛力＋1；普攻＋14、氣血＋40",
+                        "modifiers":  [
+                                          {
+                                              "key":  "basicAttack",
+                                              "value":  14
+                                          },
+                                          {
+                                              "key":  "hp",
+                                              "value":  40
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "bawang",
+                        "name":  "丈八之勇",
+                        "rarity":  "rare",
+                        "cost":  5,
+                        "desc":  "長槍在手，十步之內無人近身。",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "polearm",
+                                            "value":  30
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "ref":  "polearm",
+                                            "value":  1
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false,
+                        "heroExclusive":  "p_polearm",
+                        "summary":  "槍棍修習＋30%、槍棍潛力＋1；攻擊＋12%、防禦＋5",
+                        "modifiers":  [
+                                          {
+                                              "key":  "attackPct",
+                                              "value":  12
+                                          },
+                                          {
+                                              "key":  "defense",
+                                              "value":  5
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "feizhen",
+                        "name":  "飛針神手",
+                        "rarity":  "rare",
+                        "cost":  5,
+                        "desc":  "隔窗打滅燭火，窗紙上只留一個針眼。",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "hidden",
+                                            "value":  30
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "ref":  "hidden",
+                                            "value":  1
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false,
+                        "heroExclusive":  "p_hidden",
+                        "summary":  "暗器修習＋30%、暗器潛力＋1；暴擊＋12%、命中＋10%、暴傷＋30%",
+                        "modifiers":  [
+                                          {
+                                              "key":  "crit",
+                                              "value":  12
+                                          },
+                                          {
+                                              "key":  "hit",
+                                              "value":  10
+                                          },
+                                          {
+                                              "key":  "critDmg",
+                                              "value":  30
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "lingxu",
+                        "name":  "凌虛之姿",
+                        "rarity":  "rare",
+                        "cost":  5,
+                        "desc":  "提一口氣，便能在竹梢上站一炷香。",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "qinggong",
+                                            "value":  30
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "ref":  "qinggong",
+                                            "value":  1
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false,
+                        "heroExclusive":  "p_qinggong",
+                        "summary":  "輕功修習＋30%、輕功潛力＋1；閃避＋10%、先手＋12%",
+                        "modifiers":  [
+                                          {
+                                              "key":  "dodge",
+                                              "value":  10
+                                          },
+                                          {
+                                              "key":  "speedPct",
+                                              "value":  12
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "yixin",
+                        "name":  "醫者仁心",
+                        "rarity":  "rare",
+                        "cost":  5,
+                        "desc":  "看見病人，手比心先動。藥方記得比劍譜還熟。",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  20,
+                                            "ref":  "medicine"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "medicine"
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false,
+                        "summary":  "醫術修習＋20%、醫術潛力＋1；醫術品質＋20%、氣血＋30",
+                        "modifiers":  [
+                                          {
+                                              "key":  "medicine",
+                                              "value":  20
+                                          },
+                                          {
+                                              "key":  "hp",
+                                              "value":  30
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "taozhu",
+                        "name":  "陶朱遺風",
+                        "rarity":  "rare",
+                        "cost":  5,
+                        "desc":  "一筆生意做三年，三年後連對手都成了夥計。",
+                        "effects":  [
+                                        {
+                                            "key":  "silver",
+                                            "value":  40,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  15,
+                                            "ref":  "commerce"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "commerce"
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false,
+                        "summary":  "銀兩＋40、經商潛力＋1；經商＋22%、外交＋12%",
+                        "modifiers":  [
+                                          {
+                                              "key":  "commerce",
+                                              "value":  22
+                                          },
+                                          {
+                                              "key":  "diplomacy",
+                                              "value":  12
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "chuandao",
+                        "name":  "傳道之才",
+                        "rarity":  "rare",
+                        "cost":  5,
+                        "desc":  "講一遍，師弟妹便懂了；再講一遍，連你自己都懂得更深。",
+                        "effects":  [
+                                        {
+                                            "key":  "trainBonusPct",
+                                            "value":  10,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "teaching"
+                                        }
+                                    ],
+                        "weight":  5,
+                        "negative":  false,
+                        "summary":  "操練收益＋10%、教導潛力＋1；教導品質＋22%",
+                        "modifiers":  [
+                                          {
+                                              "key":  "teaching",
+                                              "value":  22
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "fuxing",
+                        "name":  "福星高照",
+                        "rarity":  "rare",
+                        "cost":  5,
+                        "desc":  "逢凶化吉，從不重傷亦不殞命。刀槍劍戟到了你身上，總是差那麼一寸。",
+                        "effects":  [
+                                        {
+                                            "key":  "noGraveInjury",
+                                            "value":  1,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  2,
+                        "negative":  false,
+                        "summary":  "暴擊＋10%、閃避＋6%、暴傷＋20%",
+                        "modifiers":  [
+                                          {
+                                              "key":  "crit",
+                                              "value":  10
+                                          },
+                                          {
+                                              "key":  "dodge",
+                                              "value":  6
+                                          },
+                                          {
+                                              "key":  "critDmg",
+                                              "value":  20
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "tianzong",
+                        "name":  "天縱奇才",
+                        "rarity":  "legendary",
+                        "legendClass":  "ongoing",
+                        "unlockRank":  "S",
+                        "cost":  0,
+                        "desc":  "百年難遇的武學奇才。別人十年才摸到的門檻，你三年就摸到了——但門檻還得自己跨。",
+                        "effects":  [
+                                        {
+                                            "key":  "apMax",
+                                            "value":  1
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "",
+                                            "value":  30
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "martial",
+                                            "value":  20
+                                        },
+                                        {
+                                            "key":  "insightChance",
+                                            "value":  0.06
+                                        }
+                                    ],
+                        "weight":  1,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "wangzuo",
+                        "name":  "王佐之才",
+                        "rarity":  "legendary",
+                        "legendClass":  "ongoing",
+                        "unlockRank":  "S",
+                        "cost":  0,
+                        "desc":  "胸中自有丘壑，調度人事如臂使指。門中上下，無一人閒著，也無一人不服。",
+                        "effects":  [
+                                        {
+                                            "key":  "apMax",
+                                            "value":  1,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "wit",
+                                            "value":  3,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "teaching"
+                                        }
+                                    ],
+                        "weight":  1,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "p_sword",
+                        "name":  "一劍照雪",
+                        "desc":  "劍法修習 +45%、劍法潛力 +1、命中 +12",
+                        "summary":  "劍法修習 +45%、劍法潛力 +1、命中 +12",
+                        "rarity":  "legendary",
+                        "legendClass":  "laterOnly",
+                        "cost":  0,
+                        "unlockRank":  "SS",
+                        "unlockSkill":  "sword",
+                        "unlockHint":  "劍法 SS",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  45,
+                                            "ref":  "sword"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "sword"
+                                        }
+                                    ],
+                        "modifiers":  [
+                                          {
+                                              "key":  "hit",
+                                              "value":  12
+                                          }
+                                      ],
+                        "heroExclusive":  "p_sword"
+                    },
+                    {
+                        "id":  "p_blade",
+                        "name":  "橫刀斷雨",
+                        "desc":  "刀法修習 +45%、刀法潛力 +1、攻擊 +10",
+                        "summary":  "刀法修習 +45%、刀法潛力 +1、攻擊 +10",
+                        "rarity":  "legendary",
+                        "legendClass":  "laterOnly",
+                        "cost":  0,
+                        "unlockRank":  "SS",
+                        "unlockSkill":  "blade",
+                        "unlockHint":  "刀法 SS",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  45,
+                                            "ref":  "blade"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "blade"
+                                        }
+                                    ],
+                        "modifiers":  [
+                                          {
+                                              "key":  "attack",
+                                              "value":  10
+                                          }
+                                      ],
+                        "heroExclusive":  "p_blade"
+                    },
+                    {
+                        "id":  "p_fist",
+                        "name":  "空山聽雷",
+                        "desc":  "拳掌修習 +45%、拳掌潛力 +1、普通攻擊加成 +12",
+                        "summary":  "拳掌修習 +45%、拳掌潛力 +1、普通攻擊加成 +12",
+                        "rarity":  "legendary",
+                        "legendClass":  "laterOnly",
+                        "cost":  0,
+                        "unlockRank":  "S",
+                        "unlockSkill":  "fist",
+                        "unlockHint":  "拳掌 S",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  45,
+                                            "ref":  "fist"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "fist"
+                                        }
+                                    ],
+                        "modifiers":  [
+                                          {
+                                              "key":  "basicAttack",
+                                              "value":  12
+                                          }
+                                      ],
+                        "heroExclusive":  "p_fist"
+                    },
+                    {
+                        "id":  "p_polearm",
+                        "name":  "雁門孤槍",
+                        "desc":  "槍棍修習 +45%、槍棍潛力 +1、攻擊 +10%",
+                        "summary":  "槍棍修習 +45%、槍棍潛力 +1、攻擊 +10%",
+                        "rarity":  "legendary",
+                        "legendClass":  "laterOnly",
+                        "cost":  0,
+                        "unlockRank":  "S",
+                        "unlockSkill":  "polearm",
+                        "unlockHint":  "槍棍 S",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  45,
+                                            "ref":  "polearm"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "polearm"
+                                        }
+                                    ],
+                        "modifiers":  [
+                                          {
+                                              "key":  "attackPct",
+                                              "value":  10
+                                          }
+                                      ],
+                        "heroExclusive":  "p_polearm"
+                    },
+                    {
+                        "id":  "p_hidden",
+                        "name":  "寒燈落星",
+                        "desc":  "暗器修習 +45%、暗器潛力 +1、會心 +12",
+                        "summary":  "暗器修習 +45%、暗器潛力 +1、會心 +12、暴傷＋45%",
+                        "rarity":  "legendary",
+                        "legendClass":  "laterOnly",
+                        "cost":  0,
+                        "unlockRank":  "S",
+                        "unlockSkill":  "hidden",
+                        "unlockHint":  "暗器 S",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  45,
+                                            "ref":  "hidden"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "hidden"
+                                        }
+                                    ],
+                        "modifiers":  [
+                                          {
+                                              "key":  "crit",
+                                              "value":  12
+                                          },
+                                          {
+                                              "key":  "critDmg",
+                                              "value":  45
+                                          }
+                                      ],
+                        "heroExclusive":  "p_hidden"
+                    },
+                    {
+                        "id":  "p_breath",
+                        "name":  "玄關抱月",
+                        "desc":  "內功修習 +45%、內功潛力 +1、內息 +3、真氣 +20%",
+                        "summary":  "內功修習 +45%、內功潛力 +1、內息 +3、真氣 +20%",
+                        "rarity":  "legendary",
+                        "legendClass":  "laterOnly",
+                        "cost":  0,
+                        "unlockRank":  "S",
+                        "unlockSkill":  "neigong",
+                        "unlockHint":  "內功 S",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  45,
+                                            "ref":  "neigong"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "neigong"
+                                        },
+                                        {
+                                            "key":  "qi",
+                                            "value":  3,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "modifiers":  [
+                                          {
+                                              "key":  "qiPct",
+                                              "value":  20
+                                          }
+                                      ],
+                        "heroExclusive":  "p_neigong"
+                    },
+                    {
+                        "id":  "p_music",
+                        "name":  "廣陵遺韻",
+                        "desc":  "音律修習 +45%、音律潛力 +1、內息 +3、真氣 +20%",
+                        "summary":  "音律修習 +45%、音律潛力 +1、內息 +3、真氣 +20%",
+                        "rarity":  "legendary",
+                        "legendClass":  "laterOnly",
+                        "cost":  0,
+                        "unlockRank":  "S",
+                        "unlockSkill":  "music",
+                        "unlockHint":  "音律 S",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  45,
+                                            "ref":  "music"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "music"
+                                        },
+                                        {
+                                            "key":  "qi",
+                                            "value":  3,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "modifiers":  [
+                                          {
+                                              "key":  "qiPct",
+                                              "value":  20
+                                          }
+                                      ],
+                        "heroExclusive":  "p_music"
+                    },
+                    {
+                        "id":  "p_step",
+                        "name":  "踏霧渡江",
+                        "desc":  "輕功修習 +45%、輕功潛力 +1、閃避 +12",
+                        "summary":  "輕功修習 +45%、輕功潛力 +1、閃避 +12",
+                        "rarity":  "legendary",
+                        "legendClass":  "laterOnly",
+                        "cost":  0,
+                        "unlockRank":  "S",
+                        "unlockSkill":  "qinggong",
+                        "unlockHint":  "輕功 S",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  45,
+                                            "ref":  "qinggong"
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "value":  1,
+                                            "ref":  "qinggong"
+                                        }
+                                    ],
+                        "modifiers":  [
+                                          {
+                                              "key":  "dodge",
+                                              "value":  12
+                                          }
+                                      ],
+                        "heroExclusive":  "p_qinggong"
+                    },
+                    {
+                        "id":  "p_hermit",
+                        "name":  "石室藏春",
+                        "desc":  "生命 +40、防禦 +8",
+                        "summary":  "生命 +40、防禦 +8",
+                        "rarity":  "legendary",
+                        "legendClass":  "laterOnly",
+                        "cost":  0,
+                        "unlockRank":  "S",
+                        "unlockSkill":  "",
+                        "unlockHint":  "總體戰力 S 且通關過江湖秘境",
+                        "effects":  [
+
+                                    ],
+                        "modifiers":  [
+                                          {
+                                              "key":  "hp",
+                                              "value":  40
+                                          },
+                                          {
+                                              "key":  "defense",
+                                              "value":  8
+                                          }
+                                      ],
+                        "unlockSource":  "realm"
+                    },
+                    {
+                        "id":  "p_teacher",
+                        "name":  "薪火入松",
+                        "desc":  "操練收益 +18%、教導收益 +18%",
+                        "summary":  "操練收益 +18%、教導收益 +18%",
+                        "rarity":  "legendary",
+                        "legendClass":  "laterOnly",
+                        "cost":  0,
+                        "unlockRank":  "S",
+                        "unlockSkill":  "",
+                        "unlockHint":  "師父回山指點，或回山後總體戰力達 S",
+                        "effects":  [
+                                        {
+                                            "key":  "trainBonusPct",
+                                            "value":  18,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "modifiers":  [
+                                          {
+                                              "key":  "teaching",
+                                              "value":  18
+                                          }
+                                      ],
+                        "unlockSource":  "mentor"
+                    },
+                    {
+                        "id":  "p_wanderer",
+                        "name":  "孤舟問渡",
+                        "desc":  "外派腳程 +0.75 格／旬、速度 +5",
+                        "summary":  "外派腳程 +0.75 格／旬、速度 +5",
+                        "rarity":  "legendary",
+                        "legendClass":  "laterOnly",
+                        "cost":  0,
+                        "unlockRank":  "SS",
+                        "unlockSkill":  "",
+                        "unlockHint":  "總體戰力 SS 且成功完成過巡山奇遇",
+                        "effects":  [
+
+                                    ],
+                        "modifiers":  [
+                                          {
+                                              "key":  "march",
+                                              "value":  0.75
+                                          },
+                                          {
+                                              "key":  "speed",
+                                              "value":  5
+                                          }
+                                      ],
+                        "unlockSource":  "road"
+                    },
+                    {
+                        "id":  "fuke",
+                        "name":  "富可敵國",
+                        "rarity":  "legendary",
+                        "legendClass":  "creationOnly",
+                        "cost":  0,
+                        "desc":  "家中櫃坊遍布兩京，臨行前，母親往你包袱裡塞了一沓櫃坊憑帖。",
+                        "effects":  [
+                                        {
+                                            "key":  "silver",
+                                            "value":  150
+                                        },
+                                        {
+                                            "key":  "cha",
+                                            "value":  3
+                                        },
+                                        {
+                                            "key":  "cap",
+                                            "ref":  "commerce",
+                                            "value":  1
+                                        },
+                                        {
+                                            "key":  "studyPct",
+                                            "ref":  "commerce",
+                                            "value":  30
+                                        },
+                                        {
+                                            "key":  "buildCostPct",
+                                            "value":  -15
+                                        },
+                                        {
+                                            "key":  "recruitCostPct",
+                                            "value":  -20
+                                        }
+                                    ],
+                        "weight":  2,
+                        "negative":  false
+                    },
+                    {
+                        "id":  "jiushang",
+                        "name":  "舊傷在身",
+                        "rarity":  "common",
+                        "cost":  -1,
+                        "desc":  "少年時摔斷過肋骨，陰雨天隱隱作痛，氣力也短了一截。",
+                        "effects":  [
+                                        {
+                                            "key":  "con",
+                                            "value":  -2,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  6,
+                        "negative":  true
+                    },
+                    {
+                        "id":  "choujia",
+                        "name":  "仇家遍地",
+                        "rarity":  "common",
+                        "cost":  -2,
+                        "desc":  "你得罪過太行山的響馬，他們的畫像比官府的海捕文書還多。",
+                        "effects":  [
+                                        {
+                                            "key":  "reputation",
+                                            "value":  -5,
+                                            "ref":  ""
+                                        },
+                                        {
+                                            "key":  "relation",
+                                            "value":  -30,
+                                            "ref":  "taihang"
+                                        }
+                                    ],
+                        "weight":  6,
+                        "negative":  true
+                    },
+                    {
+                        "id":  "jiatu",
+                        "name":  "家徒四壁",
+                        "rarity":  "common",
+                        "cost":  -1,
+                        "desc":  "上山時兩手空空，連束脩都是師父墊的。",
+                        "effects":  [
+                                        {
+                                            "key":  "silver",
+                                            "value":  -30,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  6,
+                        "negative":  true
+                    },
+                    {
+                        "id":  "kouzhuo",
+                        "name":  "拙於言辭",
+                        "rarity":  "common",
+                        "cost":  -2,
+                        "desc":  "心裡有一百句話，說出口只剩三個字，還常常說錯。",
+                        "effects":  [
+                                        {
+                                            "key":  "cha",
+                                            "value":  -4,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "weight":  6,
+                        "negative":  true
+                    },
+                    {
+                        "id":  "dunwu",
+                        "name":  "資質駑鈍",
+                        "rarity":  "common",
+                        "cost":  -2,
+                        "desc":  "一招劍法，旁人看三遍，你要練三十遍。（主修武學修習變慢）",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  -20,
+                                            "ref":  "martial"
+                                        }
+                                    ],
+                        "weight":  6,
+                        "negative":  true
+                    },
+                    {
+                        "id":  "baidu_buqin",
+                        "name":  "百毒不侵",
+                        "desc":  "歷經藥泉淬體或絕境試煉，百毒難侵、氣血堅韌。",
+                        "summary":  "外防、內防各＋6、減傷＋12%、氣血＋35",
+                        "category":  "martial",
+                        "rarity":  "rare",
+                        "cost":  0,
+                        "weight":  0,
+                        "legendClass":  "laterOnly",
+                        "unlockHint":  "奇遇／秘境領悟",
+                        "modifiers":  [
+                                          {
+                                              "key":  "defense",
+                                              "value":  6
+                                          },
+                                          {
+                                              "key":  "reduction",
+                                              "value":  12
+                                          },
+                                          {
+                                              "key":  "hp",
+                                              "value":  35
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "juejing_fengsheng",
+                        "name":  "絕境逢生",
+                        "desc":  "屢次在險境中死裡逃生，反手搏殺與閃避身法已成本能。",
+                        "summary":  "暴擊＋12%、閃避＋10%、暴傷＋30%",
+                        "category":  "martial",
+                        "rarity":  "rare",
+                        "cost":  0,
+                        "weight":  0,
+                        "legendClass":  "laterOnly",
+                        "unlockHint":  "奇遇／秘境領悟",
+                        "modifiers":  [
+                                          {
+                                              "key":  "crit",
+                                              "value":  12
+                                          },
+                                          {
+                                              "key":  "dodge",
+                                              "value":  10
+                                          },
+                                          {
+                                              "key":  "critDmg",
+                                              "value":  30
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "gubei_yinxin",
+                        "name":  "古碑印心",
+                        "desc":  "觀摩前人古碑殘刻後靈台通明，研讀與悟招事半功倍。",
+                        "summary":  "全武學修習＋20%、研讀秘笈＋25%、命中＋10%",
+                        "category":  "martial",
+                        "rarity":  "rare",
+                        "cost":  0,
+                        "weight":  0,
+                        "legendClass":  "laterOnly",
+                        "unlockHint":  "奇遇／秘境領悟",
+                        "effects":  [
+                                        {
+                                            "key":  "studyPct",
+                                            "value":  20,
+                                            "ref":  ""
+                                        }
+                                    ],
+                        "modifiers":  [
+                                          {
+                                              "key":  "read",
+                                              "value":  25
+                                          },
+                                          {
+                                              "key":  "hit",
+                                              "value":  10
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "yunyou_sifang",
+                        "name":  "雲遊四方",
+                        "desc":  "走遍州郡山道、見多識廣，行腳商旅與四方交涉皆游刃有餘。",
+                        "summary":  "外派腳程＋0.5 格／旬、經商＋15%、外交＋10%",
+                        "category":  "life",
+                        "rarity":  "rare",
+                        "cost":  0,
+                        "weight":  0,
+                        "legendClass":  "laterOnly",
+                        "unlockHint":  "奇遇／山道巡訪領悟",
+                        "modifiers":  [
+                                          {
+                                              "key":  "march",
+                                              "value":  0.5
+                                          },
+                                          {
+                                              "key":  "commerce",
+                                              "value":  15
+                                          },
+                                          {
+                                              "key":  "diplomacy",
+                                              "value":  10
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "wuxiang_xinfa",
+                        "name":  "無相心法",
+                        "desc":  "於高階秘境或宗師遺刻中窺見無相真意，攻守兼備、氣息綿延不絕。",
+                        "summary":  "攻擊＋12%、氣血＋50、內力＋20%、每回合回氣＋3",
+                        "category":  "martial",
+                        "rarity":  "legendary",
+                        "cost":  0,
+                        "weight":  0,
+                        "legendClass":  "laterOnly",
+                        "unlockRank":  "A",
+                        "unlockHint":  "任一武學 A 階起可於高階奇遇／秘境領悟",
+                        "modifiers":  [
+                                          {
+                                              "key":  "attackPct",
+                                              "value":  12
+                                          },
+                                          {
+                                              "key":  "hp",
+                                              "value":  50
+                                          },
+                                          {
+                                              "key":  "qiPct",
+                                              "value":  20
+                                          },
+                                          {
+                                              "key":  "qiRegen",
+                                              "value":  3
+                                          }
+                                      ]
+                    },
+                    {
+                        "id":  "tianji_suance",
+                        "name":  "天機算策",
+                        "desc":  "歷遍江湖風波後洞悉全局，每旬可多理一事，門中教導與外事籌謀皆倍添章法。",
+                        "summary":  "每旬行動與建設各 2 次、外交＋20%、教導＋20%、經商＋20%",
+                        "category":  "life",
+                        "rarity":  "legendary",
+                        "cost":  0,
+                        "weight":  0,
+                        "legendClass":  "laterOnly",
+                        "unlockRank":  "A",
+                        "unlockHint":  "任一武學 A 階起可於高階奇遇／秘境領悟",
+                        "modifiers":  [
+                                          {
+                                              "key":  "assignmentExtra",
+                                              "value":  1
+                                          },
+                                          {
+                                              "key":  "diplomacy",
+                                              "value":  20
+                                          },
+                                          {
+                                              "key":  "teaching",
+                                              "value":  20
+                                          },
+                                          {
+                                              "key":  "commerce",
+                                              "value":  20
+                                          }
+                                      ]
+                    }
+                ]
 }

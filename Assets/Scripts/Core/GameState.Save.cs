@@ -266,12 +266,15 @@ namespace Wuxia
                 state.Disciples.Clear();
                 state.Disciples.AddRange(snapshot.disciples.Select(CloneDisciple));
                 state.LoadPersonLocations();
+                state.NormalizeFactionSuccessions();
                 state.RecordOwnedMythicGear();
                 bool migratePortraits = state.Story.usedPortraits?.Length > 0 != true;
                 state.Story.usedPortraits ??= Array.Empty<StoryValue>();
                 foreach (var disciple in state.Disciples)
                 {
-                    if (disciple.title is "雜役" or "雜役弟子") disciple.title = AssignmentSystem.Ladder[0].Name;
+                    if (string.IsNullOrWhiteSpace(disciple.title) ||
+                        disciple.title is "雜役" or "雜役弟子" or "入門弟子" or "記名弟子")
+                        disciple.title = AutoTitle(disciple);
                     // Named disciples always resync to their own portrait, overriding stale ids from old saves.
                     if (state.IsNamedDisciple(disciple.id) && PortraitService.FindPortrait(disciple.id) != null)
                         disciple.portrait = disciple.id;
@@ -285,6 +288,8 @@ namespace Wuxia
                 state.MigrateT42Arts(); // v1129 T42: old saves that already earned faction 鎮派絕學
                 state.MigrateT50bTreasureManuals();
                 state.MigrateHeroTalentEffects();
+                state.MigrateDiscipleAttributes();
+                state.EnsureAllSkillLevels();
                 state.SyncProductionMastery(HeroId);
                 foreach (var disciple in state.Disciples) state.SyncProductionMastery(disciple.id);
                 _ = state.HeroTalentCap;
@@ -296,6 +301,45 @@ namespace Wuxia
             {
                 Debug.LogWarning($"[Load] {error.Message}");
                 return null;
+            }
+        }
+
+        private void MigrateDiscipleAttributes()
+        {
+            if (ValueOf(Story.flags, "attr_rebalance_v1148") > 0) return;
+            SetValue(ref Story.flags, "attr_rebalance_v1148", 1, false);
+            var charCatalog = M2Data.Load<CharacterCatalog>("characters");
+            var specials = M2Data.Load<RecruitCatalog>("recruit")?.specials;
+
+            foreach (var d in Disciples)
+            {
+                if (d == null) continue;
+                bool isFlat = d.attrs == null || d.attrs.Length < AttributeSystem.Count ||
+                    d.attrs.All(v => v >= 10 && v <= 12);
+
+                if (d.id is "friend_m" or "friend_f")
+                {
+                    var person = charCatalog?.storyCharacters?.FirstOrDefault(p => p?.id == d.id);
+                    if (person?.attrs?.Length >= AttributeSystem.Count && isFlat)
+                        d.attrs = (int[])person.attrs.Clone();
+                    continue;
+                }
+
+                var seed = Data?.Disciples?.FirstOrDefault(s => s?.id == d.id);
+                if (seed?.attrs?.Length >= AttributeSystem.Count && isFlat)
+                {
+                    d.attrs = (int[])seed.attrs.Clone();
+                    continue;
+                }
+
+                var spec = specials?.FirstOrDefault(s => s?.id == d.id);
+                if (spec != null)
+                {
+                    if (spec.attrs?.Length >= AttributeSystem.Count && (d.attrs == null || d.attrs.Sum() < 82))
+                        d.attrs = (int[])spec.attrs.Clone();
+                    if (spec.talents?.Length > 0)
+                        d.talents = (d.talents ?? Array.Empty<string>()).Concat(spec.talents).Distinct().ToArray();
+                }
             }
         }
     }

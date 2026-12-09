@@ -19,16 +19,42 @@ namespace Wuxia
         private AudioSource effects, voice, jingle;
         private Coroutine fade;
         private int active;
-        private string cue;
+        private string cue, requestedCue;
+        internal static Func<GameState> CurrentState;
+        private static readonly string[] CourtyardCues = { "spring", "summer", "autumn", "winter", "grand_spring", "grand_summer", "grand_autumn", "grand_winter" };
+
+        internal static string SelectCue(string scene, int scale, SectSeason season)
+        {
+            if (scene == "courtyard") return CourtyardCues[(scale >= 2 ? 4 : 0) + (int)season];
+            return scene == "jianghu_map" && scale >= 2 ? "grand_map" : scene;
+        }
+        private static string ResolveCue(string scene)
+        {
+            if (scene != "courtyard" && scene != "jianghu_map") return scene;
+            var state = CurrentState?.Invoke();
+            return SelectCue(scene, state?.SectScale ?? 0, state?.Season ?? SectSeason.Spring);
+        }
         private float duck = 1, startedAt;
         private Dictionary<string, VoiceEntry> voiceMap;
 
         private static readonly Dictionary<string, string[]> Playlists = new()
         {
             ["title"] = new[] { "title_g1" },
-            ["courtyard"] = new[] { "courtyard_g1" },
+            ["spring"] = new[] { "Peach_Blossoms_at_the_Peak" },
+            ["summer"] = new[] { "Grace_of_the_Mountain_Stream" },
+            ["autumn"] = new[] { "Where_the_Wind_Rests" },
+            ["winter"] = new[] { "Snowfall_at_the_Mountain_Gate" },
+            ["grand_spring"] = new[] { "Bronze_Bells_at_Daybreak" },
+            ["grand_map"] = new[] { "Beyond_The_Jade_Peak" },
+            ["realm"] = new[] { "Beyond_the_Bronze_Gate" },
+            ["battle"] = new[] { "Blade_and_Bamboo_Dance" },
+            ["realm_battle"] = new[] { "Temple_of_the_Iron_Wind" },
+            ["siege"] = new[] { "Siege_of_the_Mountain_Gate" },
+            ["grand_summer"] = new[] { "Sword_Forms_at_Sunrise" },
+            ["grand_autumn"] = new[] { "Rite_of_the_Autumn_Peak" },
+            ["grand_winter"] = new[] { "Vigil_of_the_First_Watch" },
             ["jianghu_map"] = new[] { "jianghu_map_a_g1", "jianghu_map_b_g1" },
-            ["battle"] = new[] { "battle_a_g1", "battle_b_g1" },
+
             ["boss"] = new[] { "boss_a_g1", "boss_b_g1" },
             ["sorrow"] = new[] { "sorrow_a_g1", "sorrow_b_g1" }
         };
@@ -43,6 +69,33 @@ namespace Wuxia
             UiSfx.Handler = Play; // UI kit buttons route click/hover cues through UiSfx
             Music("title"); // title and opening story; the courtyard switches to its own cue
         }
+
+#if UNITY_EDITOR
+        public static void ValidateMusic()
+        {
+            var cues = new HashSet<string>();
+            foreach (SectSeason season in Enum.GetValues(typeof(SectSeason)))
+            {
+                cues.Add(SelectCue("courtyard", 0, season));
+                cues.Add(SelectCue("courtyard", 2, season));
+            }
+            cues.Add(SelectCue("jianghu_map", 2, SectSeason.Spring));
+            cues.Add("realm");
+            cues.Add(new BattleRequest().MusicCue);
+            cues.Add(new BattleRequest { realmBattle = true }.MusicCue);
+            cues.Add(new BattleRequest { defendingGate = true }.MusicCue);
+            var tracks = new HashSet<string>();
+            foreach (string key in cues)
+            {
+                string name = Playlists[key].Single();
+                var clip = Resources.Load<AudioClip>("Audio/Music/" + name);
+                if (!clip || clip.length < 60 || clip.samples <= 0 || !tracks.Add(name))
+                    throw new InvalidOperationException("Invalid music track: " + key + "/" + name);
+                Debug.Log($"[MusicCheck] {key} = {name} ({clip.length:F1}s)");
+            }
+            if (tracks.Count != 13) throw new InvalidOperationException("Expected 13 distinct music tracks.");
+        }
+#endif
 
         private void Awake()
         {
@@ -83,6 +136,7 @@ namespace Wuxia
 
         private void Update()
         {
+            if (requestedCue != null && ResolveCue(requestedCue) != cue) Music(requestedCue);
             // Duck the score under the jingle or spoken lines.
             float target = DuckTarget;
             if (!Mathf.Approximately(duck, target))
@@ -123,6 +177,8 @@ namespace Wuxia
         public static void Music(string cue)
         {
             if (instance == null) return;
+            instance.requestedCue = cue;
+            cue = ResolveCue(cue);
             var tracks = instance.Tracks(cue);
             if (tracks.Length == 0) return;
             var playing = instance.music[instance.active];

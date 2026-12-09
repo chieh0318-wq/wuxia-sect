@@ -62,6 +62,8 @@ namespace Wuxia
         internal static bool IsConstruction(string action, int apCost) =>
             apCost == 0 && action is ("build" or "build_plot");
 
+        internal static int RankGrade(GameState state, string id) => Record(state, id)?.rank ?? 0;
+
         internal static int Remaining(GameState state, string id, string action = null, int apCost = 0)
         {
             var record = Record(state, id);

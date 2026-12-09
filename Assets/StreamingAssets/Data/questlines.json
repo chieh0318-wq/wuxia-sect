@@ -740,7 +740,7 @@
                 }
               ],
               "setFlag": "uncle_letters",
-              "next": "q_uncle_schemer_3",
+              "next": "q_uncle_schemer_2c",
               "relation": 10
             },
             {
@@ -753,7 +753,7 @@
                 }
               ],
               "setFlag": "uncle_refused",
-              "next": "q_uncle_schemer_3",
+              "next": "q_uncle_schemer_2c",
               "relation": -5
             }
           ],
@@ -817,7 +817,7 @@
                 }
               ],
               "setFlag": "uncle_tailed",
-              "next": "q_uncle_schemer_3",
+              "next": "q_uncle_schemer_2c",
               "relation": 0
             },
             {
@@ -830,8 +830,103 @@
                 }
               ],
               "setFlag": "uncle_confronted",
-              "next": "q_uncle_schemer_3",
+              "next": "q_uncle_schemer_2c",
               "relation": -10
+            }
+          ],
+          "outline": ""
+        },
+        {
+          "id": "q_uncle_schemer_2c",
+          "title": "松下試劍",
+          "summary": "黃昏松林，師叔折枝為劍，也折出了十年閉關的心事。",
+          "playable": true,
+          "trigger": {
+            "minMonth": 8,
+            "maxMonth": 0,
+            "flag": "",
+            "notFlag": "",
+            "disaster": "",
+            "response": "",
+            "minRelation": -100,
+            "location": ""
+          },
+          "scene": [
+            {
+              "speaker": "",
+              "portrait": "",
+              "image": "",
+              "text": "黃昏，後山松林。聶遠山折了一截松枝當劍，在滿地松針上劃出一道弧，回頭叫你也折一截來。"
+            },
+            {
+              "speaker": "師叔　聶遠山",
+              "portrait": "uncle_schemer__smile",
+              "image": "",
+              "text": "{title}，你師父教你的劍，快、直、不回頭。是好劍。可惜崤山的劍，原不只這一路。"
+            },
+            {
+              "speaker": "",
+              "portrait": "",
+              "image": "",
+              "text": "松枝相交，他只出了三招，你已三度失了中門。那手腕穩得不像閉關十年的人——倒像這十年裡，每一夜都在練。"
+            },
+            {
+              "speaker": "{name}",
+              "portrait": "hero",
+              "image": "",
+              "text": "師叔這幾手，門中從沒人使過。"
+            },
+            {
+              "speaker": "師叔　聶遠山",
+              "portrait": "uncle_schemer",
+              "image": "",
+              "text": "當年我與你師父同拜一師。他練的是「守」，我練的是「變」。師尊說，崤山要兩個人才撐得起來。後來只剩他一個撐，我進了後山。"
+            },
+            {
+              "speaker": "師叔　聶遠山",
+              "portrait": "uncle_schemer",
+              "image": "",
+              "text": "旁人以為我在洞裡悟劍。其實我想的只有一件事——一座山門，是該抱著一句誓言死，還是放下誓言活。"
+            },
+            {
+              "speaker": "",
+              "portrait": "",
+              "image": "",
+              "text": "山下傳來暮鼓。他收了松枝，望著新山門那幾處稀落的燈火，良久不語。"
+            },
+            {
+              "speaker": "師叔　聶遠山",
+              "portrait": "uncle_schemer__smile",
+              "image": "",
+              "text": "天黑了。你要學劍，我教；你要問別的，也可以問——只是我未必答。"
+            }
+          ],
+          "choices": [
+            {
+              "text": "躬身請師叔傳劍",
+              "effects": [
+                {
+                  "key": "progress",
+                  "value": 2,
+                  "ref": "sword"
+                }
+              ],
+              "setFlag": "uncle_sparred",
+              "next": "q_uncle_schemer_3",
+              "relation": 8
+            },
+            {
+              "text": "輕聲問起他與師父的舊事",
+              "effects": [
+                {
+                  "key": "reputation",
+                  "value": 2,
+                  "ref": ""
+                }
+              ],
+              "setFlag": "uncle_probed",
+              "next": "q_uncle_schemer_3",
+              "relation": 2
             }
           ],
           "outline": ""
@@ -839,8 +934,8 @@
         {
           "id": "q_uncle_schemer_3",
           "title": "舊約",
-          "summary": "師叔的「舊約」因災禍而異。",
-          "playable": false,
+          "summary": "劍經上改過的四句劍訣，與幾封寄往山外的信。",
+          "playable": true,
           "trigger": {
             "minMonth": 10,
             "maxMonth": 0,
@@ -851,17 +946,106 @@
             "minRelation": -100,
             "location": ""
           },
-          "scene": [],
-          "choices": [],
+          "scene": [
+            {
+              "speaker": "",
+              "portrait": "",
+              "image": "",
+              "text": "入冬，經匣受了潮。許雁把《崤山劍經》一頁頁攤在廊下晾曬，翻到第十三劍時，手停了很久。"
+            },
+            {
+              "speaker": "二師姐　許雁",
+              "portrait": "xu",
+              "image": "",
+              "text": "{title}，你看這四句劍訣。墨色比前後深了一層，筆意也不對——原句被人刮去，重新填過。這是師叔的字。"
+            },
+            {
+              "speaker": "二師姐　許雁",
+              "portrait": "xu",
+              "image": "",
+              "text": "照這四句練，劍到第十三式便要岔氣，練得愈勤，傷得愈深。好在門中還沒人練到這一式。"
+            },
+            {
+              "speaker": "{friend}",
+              "portrait": "friend",
+              "image": "",
+              "text": "還有一事。這半年他寄出去的信，我托人查了去向：有一封進了長安，收信的姓馮，是宮裡的綠袍內侍；另有幾封，往華嶽去了。"
+            },
+            {
+              "speaker": "",
+              "portrait": "",
+              "image": "",
+              "text": "信裡寫了甚麼，誰也讀不全。拼來拼去，只拼出一句：「讓山保人，不必讓人保山。」"
+            },
+            {
+              "speaker": "{name}",
+              "portrait": "hero",
+              "image": "",
+              "text": "讓山保人……他要把崤山讓給誰？他口中的「舊約」，又是與誰立的？"
+            },
+            {
+              "speaker": "",
+              "portrait": "",
+              "image": "",
+              "text": "當夜，後山又響起簫聲，仍是〈松風引〉。吹到第十三拍，戛然而止。"
+            },
+            {
+              "speaker": "{friend}",
+              "portrait": "friend",
+              "image": "",
+              "text": "他知道我們查到了。{title}，該拿主意了。"
+            }
+          ],
+          "choices": [
+            {
+              "text": "召集門人，當眾與師叔對質",
+              "effects": [
+                {
+                  "key": "loyaltyAll",
+                  "value": 3,
+                  "ref": ""
+                }
+              ],
+              "setFlag": "uncle_accused",
+              "next": "q_uncle_schemer_4",
+              "relation": -15
+            },
+            {
+              "text": "按下不發，暗中收集證據",
+              "effects": [
+                {
+                  "key": "reputation",
+                  "value": 3,
+                  "ref": ""
+                }
+              ],
+              "setFlag": "uncle_investigated",
+              "next": "q_uncle_schemer_4",
+              "relation": 0
+            },
+            {
+              "text": "裝作不知，仍請他教劍",
+              "effects": [
+                {
+                  "key": "loyaltyAll",
+                  "value": -2,
+                  "ref": ""
+                }
+              ],
+              "setFlag": "uncle_trusted",
+              "next": "q_uncle_schemer_4",
+              "relation": 10
+            }
+          ],
           "outline": "同道背盟線：證據確鑿——聶遠山把崤山佈防圖交給秦無咎，換秦承諾立他為掌門、不傷弟子，秦食言。懷璧線：向屈突烈透露鐵匣的密信用的是崤山暗語，但無鐵證。官府線：他曾與綠袍內侍馮順通信，主張「讓山保人」。大疫線：他私下把劍門田契押給封伯陽換糧。另揭：他篡改過《崤山劍經》第十三劍四句劍訣。選擇：公開對質／暗中收集證據／裝作不知繼續用他。"
         },
         {
           "id": "q_uncle_schemer_4",
           "title": "清理門戶",
           "summary": "師叔的終局。",
-          "playable": false,
+          "playable": true,
           "trigger": {
-            "minMonth": 18,
+            "minMonth": 16,
             "maxMonth": 0,
             "flag": "",
             "notFlag": "",
@@ -870,9 +1054,113 @@
             "minRelation": -100,
             "location": ""
           },
-          "scene": [],
-          "choices": [],
-          "outline": "結局：①公開問罪、逐出門牆——門人忠誠上升，聶遠山投向封伯陽，日後成為華嶽的謀士；②讓他戴罪立功——與秦無咎或屈突烈決戰時，他替你擋下一劍而死，臨終默出《崤山劍經》正確的四句劍訣；③若你始終全信他而聲望低落——他聯合外援奪門自立，你須奪回本門，他在後山吹完最後一曲〈松風引〉後自刎。"
+          "scene": [
+            {
+              "speaker": "",
+              "portrait": "",
+              "image": "",
+              "text": "這日午後，山下來了一隊人馬，打的不是官旗，也不是華嶽的旗。為首那人在山門前勒馬，高聲要見聶長老。"
+            },
+            {
+              "speaker": "",
+              "portrait": "",
+              "image": "",
+              "text": "聶遠山沒有出去。他在祖師堂裡，把那管吹了十年的簫擱上供案，像是早知道你會來。"
+            },
+            {
+              "speaker": "師叔　聶遠山",
+              "portrait": "uncle_schemer",
+              "image": "",
+              "text": "他們是來接我的。我與人有約：山破之日，我替他開門，他不傷一個孩子。如今看來，他未必守約。"
+            },
+            {
+              "speaker": "{name}",
+              "portrait": "hero",
+              "image": "",
+              "text": "師叔，您守的究竟是崤山，還是掌門之位？"
+            },
+            {
+              "speaker": "師叔　聶遠山",
+              "portrait": "uncle_schemer__smile",
+              "image": "",
+              "text": "都有罷。這掌門之位，我想了二十年。可我更怕的，是看崤山再燒一回。你師父寧死守約，我寧可失節保山——我們兩個，誰也沒錯，誰也沒對。"
+            },
+            {
+              "speaker": "師叔　聶遠山",
+              "portrait": "uncle_schemer",
+              "image": "",
+              "text": "第十三劍那四句劍訣，是我改的；原句還在我心裡。要我說出來，你先給我一句話——我是崤山的罪人，還是崤山的人？"
+            },
+            {
+              "speaker": "{friend}",
+              "portrait": "friend",
+              "image": "",
+              "text": "門外的人等不了太久。{title}，崤山的規矩，向來由掌門來定。"
+            },
+            {
+              "speaker": "",
+              "portrait": "",
+              "image": "",
+              "text": "祖師堂外，弟子們按劍而立，一雙雙眼睛都望著你。"
+            }
+          ],
+          "choices": [
+            {
+              "text": "決意清理門戶，請他下山",
+              "effects": [
+                {
+                  "key": "loyaltyAll",
+                  "value": 6,
+                  "ref": ""
+                },
+                {
+                  "key": "reputation",
+                  "value": 5,
+                  "ref": ""
+                }
+              ],
+              "setFlag": "uncle_exiled",
+              "next": "",
+              "relation": -30
+            },
+            {
+              "text": "准他戴罪立功，了卻舊債",
+              "effects": [
+                {
+                  "key": "reputation",
+                  "value": 8,
+                  "ref": ""
+                },
+                {
+                  "key": "progress",
+                  "value": 3,
+                  "ref": "sword"
+                }
+              ],
+              "setFlag": "uncle_dead",
+              "next": "",
+              "relation": 10
+            },
+            {
+              "text": "以誠相待，請師叔放下前嫌共守山門",
+              "effects": [
+                {
+                  "key": "loyaltyAll",
+                  "value": 3,
+                  "ref": ""
+                },
+                {
+                  "key": "reputation",
+                  "value": 3,
+                  "ref": ""
+                }
+              ],
+              "setFlag": "uncle_joined",
+              "next": "",
+              "relation": 20
+            }
+          ],
+          "outline": "結局：①公開問罪、逐出門牆——門人忠誠上升，聶遠山投向封伯陽，日後成為華嶽的謀士；②讓他戴罪立功——與秦無咎或屈突烈決戰時，他替你擋下一劍而死，臨終默出《崤山劍經》正確的四句劍訣；③若你始終全信他而聲望低落——他聯合外援奪門自立，你須奪回本門，他在後山吹完最後一曲〈松風引〉後自刎；④以誠相待——他默出原句、親手開門退敵，從此以長老之身留在山上，與你共守崤山。"
         }
       ]
     },

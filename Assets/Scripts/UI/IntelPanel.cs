@@ -33,7 +33,7 @@ namespace Wuxia
             MapUi.Kit(root, "情報卷冊", 14, 99, 1572, 784, "Paper", false);
             factionsTab = MapUi.Button(root, "勢力情報", 34, 117, 196, 48, () => Select(false));
             peopleTab = MapUi.Button(root, "江湖俠客", 244, 117, 196, 48, () => Select(true));
-            specialTab = MapUi.Button(root, "特殊勢力", 454, 117, 196, 48, () => Select(false, true));
+            specialTab = MapUi.Button(root, "朝廷・諸勢力", 454, 117, 196, 48, () => Select(false, true));
             count = MapUi.Text(root, "", 1095, 117, 448, 48, 21, MapUi.Jade, TextAnchor.MiddleRight);
             var viewport = MapUi.Panel(root, "卷冊視窗", 34, 192, ListWidth, ListHeight, new Color(.66f, .55f, .38f, .11f));
             viewport.gameObject.AddComponent<RectMask2D>();
@@ -122,7 +122,8 @@ namespace Wuxia
             MapUi.Text(card, faction.RelationWith(shift), 477, 12, 100, 35, 20, attitude, TextAnchor.MiddleRight);
             MapUi.Text(card, known ? faction.leader ?? "首領不詳" : "首領尚待打探", 148, 50, 565, 31, 21, MapUi.Ink);
             string strength = known ? $"人數 {faction.disciples:N0}　聲望 {faction.reputation}" : "名冊尚待打探";
-            MapUi.Text(card, $"{faction.TypeName}　據點 {data.Holdings(faction).Count()} 處　{strength}",
+            string locText = faction.IsMinorPower ? $"駐地 {data.NodeLabel(faction.seat)}" : $"據點 {data.Holdings(faction).Count()} 處";
+            MapUi.Text(card, $"{faction.TypeName}・{faction.AiStyleLabel}　{locText}　{strength}",
                 148, 82, 565, 28, 19, MapUi.Jade);
             if (known && GameState.Patronage(faction) is PatronageTerms terms)
                 MapUi.Text(card, terms.Benefit + "\n" + terms.Cost, 148, 168, 565, 45, 18, MapUi.Jade, TextAnchor.UpperLeft);

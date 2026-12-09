@@ -16,6 +16,7 @@ namespace Wuxia
         {
             RecordMythicGear(item);
             Story.armoury = (Story.armoury ?? Array.Empty<GearItem>()).Append(item).ToArray();
+            MarkNewGear(1);
             return $"【{item.grade}】{item.name}收入庫房。";
         }
 
@@ -73,11 +74,21 @@ namespace Wuxia
             if (line == null) return learned;
 
             int capXp = ManualClaimXp(art.tier);
-            float applied = capXp - RankSystem.AddCapProgress(line, capXp, RankSystem.Index(RankSystem.NormalMaxCap));
+            string oldCap = line.cap;
+            string oldRank = line.rank;
+            if (RankSystem.IsCombat(art.category))
+            {
+                RankSystem.AddCapProgress(line, capXp, RankSystem.Index(RankSystem.NormalMaxCap));
+            }
+            else
+            {
+                RankSystem.AddLifeCapProgress(line, capXp);
+                FlushLifeBank(memberId, art.category);
+            }
             string lineName = EffectText.LineName(art.category);
-            if (!gated)
-                return $"{learned}（{lineName}潛力 +{applied:0.##}；低階秘笈只加經驗，潛力上限與品級不變）";
-            return applied > 0 ? $"{learned}（{lineName}潛力 +{applied:0.##}）" : learned;
+            string capNote = line.cap != oldCap ? $"，上限升至 {line.cap}" : "";
+            string burstNote = line.rank != oldRank ? $"（厚積薄發，逕升至 {line.rank} 階！）" : "";
+            return $"{learned}（{lineName}上限經驗 +{capXp}{capNote}{burstNote}）";
         }
     }
 }

@@ -97,12 +97,13 @@ namespace Wuxia
             modalScroll.verticalScrollbar = null;
             modalScroll.StopMovement();
             modalList.anchoredPosition = Vector2.zero;
-            foreach (var decoration in new[] { creationBackdrop, creationPlaque, creationSummary, characterDecoration, creationCancelButton })
+            foreach (var decoration in new[] { creationBackdrop, creationPlaque, creationSummary, characterDecoration, prisonerDecoration, creationCancelButton })
             {
                 if (decoration == null) continue;
                 decoration.gameObject.SetActive(false);
                 UnityEngine.Object.Destroy(decoration.gameObject);
             }
+            prisonerDecoration = null;
             creationCancelButton = null;
             Anchor((RectTransform)modalList.parent, Vector2.zero, Vector2.one, new(32, 84), new(-32, -28));
         }
@@ -502,6 +503,7 @@ namespace Wuxia
             int top = hasBanner ? 198 : 0;
             bool storyChoice = reserveEffect || !string.IsNullOrEmpty(effect) || (art != null && rarity == null && !cost.HasValue);
             caption.alignment = TextAnchor.MiddleLeft;
+            caption.supportRichText = true;
             caption.resizeTextMinSize = 20;
             Anchor(caption.rectTransform, Vector2.up, Vector2.one, new(left, -44 - top),
                 new(cost.HasValue ? -120 : -16, -6 - top));
@@ -546,6 +548,7 @@ namespace Wuxia
                 body.lineSpacing = .94f;
             }
             body.color = CardText;
+            body.supportRichText = true;
             body.resizeTextForBestFit = false;
             if (rarity != null && icon != null)
                 body.verticalOverflow = VerticalWrapMode.Truncate;

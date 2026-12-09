@@ -125,6 +125,38 @@ namespace Wuxia
             }
         }
 
+        internal void RecruitUncleElder()
+        {
+            if (Disciples.Any(d => d?.id == "uncle_schemer")) return;
+            var recruit = new DiscipleData
+            {
+                id = "uncle_schemer",
+                name = "聶遠山",
+                gender = "男",
+                age = 52,
+                title = "後山長老",
+                origin = "崤山劍門師叔",
+                portrait = "uncle_schemer",
+                blurb = "師父的師弟，歷經十年閉關與舊事風波後放下心結，正式出關輔佐山門。",
+                personality = "深沉練達",
+                trait = "後山長老",
+                loyalty = 75,
+                attrs = new[] { 17, 14, 17, 18, 12, 16, 17 },
+                talents = new[] { "keen_eye", "broad_qi" },
+                signatureSkills = new[] { "xiaoshan13" },
+                lines = RankSystem.Seed(new[]
+                {
+                    new SkillLine { id = "sword", rank = "S", cap = "S" },
+                    new SkillLine { id = "neigong", rank = "A", cap = "A+" },
+                    new SkillLine { id = "qinggong", rank = "B", cap = "A" },
+                    new SkillLine { id = "teaching", rank = "A", cap = "A+" },
+                    new SkillLine { id = "medicine", rank = "B", cap = "B" }
+                }, null, null, "C", "B")
+            };
+            Disciples.Add(recruit);
+            EnsureAllSkillLevels();
+        }
+
         private int QuestPriority(string character) => character == "master" ? 0 :
             character == FriendId ? 1 : character == "uncle_schemer" ? 2 : 3;
 
@@ -170,7 +202,10 @@ namespace Wuxia
 
             ApplyEffects(choice?.effects);
             if (!string.IsNullOrEmpty(choice?.setFlag))
+            {
                 SetValue(ref Story.flags, choice.setFlag, 1, false);
+                if (choice.setFlag == "uncle_joined") RecruitUncleElder();
+            }
             if ((choice?.relation ?? 0) != 0)
                 SetValue(ref Story.characterRelations, CharacterId(line.character), choice.relation, true);
             DequeueQuest();

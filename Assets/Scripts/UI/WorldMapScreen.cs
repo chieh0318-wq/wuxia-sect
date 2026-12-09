@@ -17,17 +17,23 @@ namespace Wuxia
         private WorldMapData data;
         private IWorldMapHost host;
         private Canvas canvas;
-        private RectTransform frame, viewport, map, card, party, routeLayer, iconLayer, plateLayer;
-        private Text ap, status, victoryStrip, diplomacyLabel;
+        private RectTransform frame, viewport, map, card, party, routeLayer, iconLayer, plateLayer, territoryLayer, territoryFlagsLayer;
+        private Text ap, status, victoryStrip, diplomacyLabel, territoryToggleLabel;
         private IntelPanel intel;
         private DiplomacyPanel diplomacy;
         private MapFaction cardFaction;
         private readonly List<(MapNode node, RectTransform plate, Text label, Vector2 point)> labels = new();
+        private readonly Dictionary<string, Image> plateAccents = new();
+        private readonly Dictionary<string, (Image paper, Text label, bool isCapital)> plateVisuals = new();
         private readonly Dictionary<string, Text> factionAlerts = new();
         private readonly List<RectTransform> regionNames = new();
         private RectTransform openedCard;
         private readonly List<(RectTransform marker, float size)> nodeMarkers = new();
         private readonly List<(RectTransform flag, Vector2 point, int seatOrder, string nodeId)> flags = new();
+        private readonly List<(RectTransform badge, Vector2 point, int order)> minorBadges = new();
+        private static Sprite softCircleSprite;
+        private Texture2D voronoiTex;
+        private bool showTerritoryColors = true;
         private readonly List<Button> cardActions = new();
         private Vector2 pan, lastMouse, targetPan;
         private float zoom = MinZoom, targetZoom = MinZoom;
@@ -61,6 +67,7 @@ namespace Wuxia
             seats ??= new HashSet<string>(data.Factions.Select(f => f.seat));
             if (canvas == null) Build();
             RefreshSeason();
+            RefreshTerritoryVisuals();
             canvas.gameObject.SetActive(true);
             intel.Close();
             diplomacy.Close();
@@ -93,6 +100,7 @@ namespace Wuxia
         private void OnDestroy()
         {
             StopAllCoroutines();
+            if (voronoiTex != null) Destroy(voronoiTex);
             if (canvas != null) Destroy(canvas.gameObject);
         }
 
@@ -117,14 +125,16 @@ namespace Wuxia
             var top = MapUi.Kit(frame,"Map top bar",12,8,1576,64,"Wood");
             MapUi.Text(top,"江湖地圖",26,4,170,56,34,MapUi.Paper);
             // Both victory routes side by side, always visible on the map.
-            victoryStrip = MapUi.Text(top,"",200,8,400,48,20,MapUi.Gold,TextAnchor.MiddleLeft,"Numbers");
-            ap = MapUi.Text(top,"",600,8,320,48,22,MapUi.Paper,TextAnchor.MiddleRight,"Numbers");
-            var diplomacyButton = MapUi.Button(top,"外交",930,10,120,44,() => OpenDiplomacy(null),MapUi.Red);
+            victoryStrip = MapUi.Text(top,"",200,8,340,48,19,MapUi.Gold,TextAnchor.MiddleLeft,"Numbers");
+            ap = MapUi.Text(top,"",540,8,250,48,21,MapUi.Paper,TextAnchor.MiddleRight,"Numbers");
+            var terrBtn = MapUi.Button(top,"勢力版圖：開",800,10,146,44,ToggleTerritoryOverlay,MapUi.Red,17);
+            territoryToggleLabel = terrBtn.GetComponentInChildren<Text>();
+            var diplomacyButton = MapUi.Button(top,"外交",956,10,104,44,() => OpenDiplomacy(null),MapUi.Red);
             diplomacyButton.name = "地圖外交";
             diplomacyLabel = diplomacyButton.GetComponentInChildren<Text>();
-            MapUi.Button(top,"情報",1060,10,150,44,OpenIntel,MapUi.Red);
-            MapUi.Button(top,"全圖",1220,10,96,44,() => { targetZoom = MinZoom; targetPan = Vector2.zero; });
-            MapUi.Button(top,"返回宗門　M",1326,10,232,44,Close,MapUi.Red);
+            MapUi.Button(top,"情報",1070,10,116,44,OpenIntel,MapUi.Red);
+            MapUi.Button(top,"全圖",1196,10,96,44,() => { targetZoom = MinZoom; targetPan = Vector2.zero; });
+            MapUi.Button(top,"返回宗門　M",1302,10,256,44,Close,MapUi.Red);
             MapUi.Kit(frame,"Map border",14,71,ViewWidth+20,ViewHeight+12,"Wood",false);
             viewport = MapUi.Panel(frame,"Map viewport",24,77,ViewWidth,ViewHeight,new Color(.34f,.39f,.36f));
             viewport.gameObject.AddComponent<RectMask2D>();
@@ -147,6 +157,7 @@ namespace Wuxia
                 outline.effectColor = new Color(.10f, .08f, .05f, .55f);
                 outline.effectDistance = new Vector2(1, -1);
             }
+            territoryLayer = MapUi.Rect(map, "Territory overlay", 0, 0, MapWidth, MapHeight);
             // Subtle post roads: a soft earth-brown bed with a pale dashed track on top.
             foreach (var road in data.Roads)
             {
@@ -157,19 +168,9 @@ namespace Wuxia
             }
             iconLayer = MapUi.Rect(map,"Stronghold icons",0,0,MapWidth,MapHeight);
             plateLayer = MapUi.Rect(map,"Nameplates",0,0,MapWidth,MapHeight);
+            territoryFlagsLayer = MapUi.Rect(map, "Territory flags", 0, 0, MapWidth, MapHeight);
             foreach (var node in data.Nodes.Values.OrderBy(node => Position(node).y)) AddNode(node);
             AddResourceMarkers();
-            foreach (var group in data.Factions.GroupBy(f => f.seat))
-            {
-                if (!data.Nodes.TryGetValue(group.Key ?? "",out var node)) continue;
-                Vector2 p = Position(node);
-                int index = 0;
-                foreach (var faction in group)
-                {
-                    int n = index++;
-                    flags.Add((Banner(faction),p,n,node.id));
-                }
-            }
             BuildTreasures(); // v1124 C16 寶物秘境 seals
             BuildHome(); // v1125 #6 本門 banner, ring and 回到本門
             focusMarker = MapUi.Rect(map,"Selected seat",0,0,36,36);
@@ -288,17 +289,239 @@ namespace Wuxia
             "capital" => "甲上", "pass" => "甲", "city" => "乙", "sect" => "乙", "outpost" => "丙", _ => "丁"
         };
 
-        /// <summary>A small faction banner: ink pole, cloth in the faction colour and the faction's first glyph.</summary>
-        private RectTransform Banner(MapFaction faction)
+        /// <summary>A small faction banner: ink pole, cloth in the faction's own pigment colour and first glyph.</summary>
+        private RectTransform Banner(MapFaction faction, bool isCapital = true)
         {
-            var button = MapUi.Button(map,"",0,0,30,34,() => FocusFaction(faction),Color.clear);
+            float clothSize = isCapital ? 25f : 19f;
+            float w = clothSize + 6f, h = clothSize + 10f;
+            var button = MapUi.Button(territoryFlagsLayer, "", 0, 0, w, h, () => FocusFaction(faction), Color.clear);
             var rect = (RectTransform)button.transform;
-            rect.pivot = new Vector2(.5f,1);
-            MapUi.Panel(rect,"Pole",2,0,2.5f,34,MapUi.Ink).GetComponent<Image>().raycastTarget = false;
-            // v1126 #13: the cloth tells the kind at a glance (綠林 / 朝廷・方鎮 / 武林 / 外族); hover names it.
-            DrawFlag(rect, KindOf(faction), faction.Label.Substring(0,1), 4.5f, 1, 25, Beige(faction));
+            rect.pivot = new Vector2(.5f, 1);
+            MapUi.Panel(rect, "Pole", 2, 0, isCapital ? 2.5f : 2f, h, MapUi.Ink).GetComponent<Image>().raycastTarget = false;
+            DrawFlag(rect, KindOf(faction), faction.Label.Substring(0, 1), 4.5f, 1, clothSize, Beige(faction), faction.Tint, isCapital);
             Hover(button.gameObject, () => FlagTip(faction));
             return rect;
+        }
+
+        private RectTransform MinorBadge(MapFaction faction)
+        {
+            var button = MapUi.Button(territoryFlagsLayer, "", 0, 0, 20, 20, () => FocusFaction(faction), Color.clear);
+            var rect = (RectTransform)button.transform;
+            rect.pivot = new Vector2(.5f, 1);
+            DrawMinorSeal(rect, faction.Label.Substring(0, 1), 1, 1, 18, faction.Tint);
+            Hover(button.gameObject, () => FlagTip(faction));
+            return rect;
+        }
+
+        private static Sprite SoftCircleSprite()
+        {
+            if (softCircleSprite != null) return softCircleSprite;
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(half, half)) / half;
+                float a = d >= 1f ? 0f : Mathf.Pow(1f - d, 1.35f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+            tex.Apply();
+            softCircleSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return softCircleSprite;
+        }
+
+        private void ToggleTerritoryOverlay()
+        {
+            showTerritoryColors = !showTerritoryColors;
+            if (territoryToggleLabel != null)
+                territoryToggleLabel.text = showTerritoryColors ? "勢力版圖：開" : "勢力版圖：關";
+            RefreshTerritoryVisuals();
+        }
+
+        private static Color VividFactionColor(Color raw)
+        {
+            Color.RGBToHSV(raw, out float h, out float s, out float v);
+            if (s < 0.55f) s = Mathf.Clamp(Mathf.Max(s * 1.35f, 0.58f), 0.58f, 0.96f);
+            if (v < 0.45f) v = Mathf.Clamp(Mathf.Max(v * 1.25f, 0.46f), 0.46f, 0.94f);
+            return Color.HSVToRGB(h, s, v);
+        }
+
+        internal void RefreshTerritoryVisuals()
+        {
+            if (territoryLayer == null || territoryFlagsLayer == null || data == null) return;
+            MapUi.Clear(territoryLayer);
+            MapUi.Clear(territoryFlagsLayer);
+            flags.Clear();
+            minorBadges.Clear();
+
+            var ownerMap = new Dictionary<string, (string key, Color tint, MapFaction faction, bool isPlayer)>();
+            var playerTint = new Color(0.92f, 0.22f, 0.16f);
+            foreach (var node in data.Nodes.Values)
+            {
+                if (host != null && host.HoldsNode(node.id))
+                {
+                    ownerMap[node.id] = ("__player__", playerTint, null, true);
+                    continue;
+                }
+                var fac = (host is GameState gs ? gs.FactionControllers(node) : data.Controllers(node)).FirstOrDefault();
+                if (fac != null && !fac.IsMinorPower)
+                    ownerMap[node.id] = (fac.id, VividFactionColor(fac.Tint), fac, false);
+            }
+
+            if (showTerritoryColors)
+            {
+                // Procedural Voronoi political territory overlay with crisp borders.
+                const int W = 320, H = 180;
+                const float MaxRadiusSq = 82f * 82f;
+                if (voronoiTex == null)
+                    voronoiTex = new Texture2D(W, H, TextureFormat.RGBA32, false)
+                    {
+                        filterMode = FilterMode.Bilinear,
+                        wrapMode = TextureWrapMode.Clamp
+                    };
+
+                var ownedList = new List<(Vector2 pos, string key, Color tint, bool isPlayer)>(ownerMap.Count);
+                foreach (var kv in ownerMap)
+                    if (data.Nodes.TryGetValue(kv.Key, out var n))
+                        ownedList.Add((Position(n), kv.Value.key, kv.Value.tint, kv.Value.isPlayer));
+
+                var grid = new int[W * H];
+                var distSqGrid = new float[W * H];
+                for (int i = 0; i < grid.Length; i++) grid[i] = -1;
+
+                if (ownedList.Count > 0)
+                {
+                    for (int y = 0; y < H; y++)
+                    {
+                        float py = (1f - (y + 0.5f) / H) * MapHeight;
+                        for (int x = 0; x < W; x++)
+                        {
+                            float px = (x + 0.5f) / W * MapWidth;
+                            int best = -1;
+                            float bestD2 = MaxRadiusSq;
+                            for (int k = 0; k < ownedList.Count; k++)
+                            {
+                                Vector2 np = ownedList[k].pos;
+                                float dx = px - np.x, dy = py - np.y;
+                                float d2 = dx * dx + dy * dy;
+                                if (d2 < bestD2) { bestD2 = d2; best = k; }
+                            }
+                            int idx = y * W + x;
+                            grid[idx] = best;
+                            distSqGrid[idx] = bestD2;
+                        }
+                    }
+                }
+
+                var pixels = new Color32[W * H];
+                for (int y = 0; y < H; y++)
+                {
+                    for (int x = 0; x < W; x++)
+                    {
+                        int idx = y * W + x;
+                        int owner = grid[idx];
+                        if (owner < 0)
+                        {
+                            pixels[idx] = new Color32(0, 0, 0, 0);
+                            continue;
+                        }
+                        var o = ownedList[owner];
+                        bool interBorder = false, outerBorder = false;
+                        for (int dy = -1; dy <= 1 && !interBorder; dy++)
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            if (dx == 0 && dy == 0) continue;
+                            int nx = x + dx, ny = y + dy;
+                            if (nx < 0 || nx >= W || ny < 0 || ny >= H) { outerBorder = true; continue; }
+                            int nOwner = grid[ny * W + nx];
+                            if (nOwner < 0) outerBorder = true;
+                            else if (ownedList[nOwner].key != o.key) { interBorder = true; break; }
+                        }
+
+                        Color c;
+                        if (interBorder)
+                        {
+                            c = Color.Lerp(o.tint, Color.white, 0.25f);
+                            c.a = 0.88f;
+                        }
+                        else if (outerBorder)
+                        {
+                            c = o.tint;
+                            c.a = 0.78f;
+                        }
+                        else
+                        {
+                            float falloff = Mathf.Lerp(1f, 0.76f, Mathf.Sqrt(distSqGrid[idx]) / 82f);
+                            c = o.tint;
+                            c.a = (o.isPlayer ? 0.44f : 0.38f) * falloff;
+                        }
+                        pixels[idx] = c;
+                    }
+                }
+                voronoiTex.SetPixels32(pixels);
+                voronoiTex.Apply();
+
+                var overlayRect = MapUi.Rect(territoryLayer, "VoronoiTerritory", 0, 0, MapWidth, MapHeight);
+                var raw = overlayRect.gameObject.AddComponent<RawImage>();
+                raw.texture = voronoiTex;
+                raw.raycastTarget = false;
+
+                // Same-faction territory road corridors underneath post roads.
+                foreach (var road in data.Roads)
+                {
+                    if (ownerMap.TryGetValue(road.a, out var oa) && ownerMap.TryGetValue(road.b, out var ob) && oa.key == ob.key)
+                        Line(territoryLayer, Position(data.Nodes[road.a]), Position(data.Nodes[road.b]),
+                            new Color(oa.tint.r, oa.tint.g, oa.tint.b, 0.72f), 5f, false);
+                }
+            }
+
+            // Update city nameplates & spawn banners for all owned strongholds.
+            foreach (var node in data.Nodes.Values)
+            {
+                bool owned = ownerMap.TryGetValue(node.id, out var own);
+                bool paintPlate = showTerritoryColors && owned;
+                if (plateAccents.TryGetValue(node.id, out var accent))
+                {
+                    bool isCap = own.isPlayer || (own.faction != null && node.id == own.faction.seat);
+                    accent.color = paintPlate ? (isCap ? MapUi.Gold : Color.Lerp(own.tint, Color.white, 0.35f)) : Color.clear;
+                }
+                if (plateVisuals.TryGetValue(node.id, out var pv))
+                {
+                    if (paintPlate)
+                    {
+                        Color bg = Color.Lerp(own.tint, new Color(0.10f, 0.08f, 0.06f), 0.18f);
+                        float lum = bg.r * 0.299f + bg.g * 0.587f + bg.b * 0.114f;
+                        pv.paper.color = bg;
+                        pv.label.color = lum > 0.65f ? MapUi.Ink : MapUi.Paper;
+                    }
+                    else
+                    {
+                        pv.paper.color = pv.isCapital ? new Color(.62f, .22f, .15f) : new Color(.95f, .89f, .76f);
+                        pv.label.color = pv.isCapital ? MapUi.Paper : MapUi.Ink;
+                    }
+                }
+                if (!owned) continue;
+
+                Vector2 p = Position(node);
+                if (!own.isPlayer && own.faction != null)
+                {
+                    bool isCap = node.id == own.faction.seat;
+                    flags.Add((Banner(own.faction, isCap), p, 0, node.id));
+                }
+            }
+
+            // Minor powers (朝廷 / 方鎮 / 外族 諸勢力): compact non-territorial seals.
+            foreach (var group in data.Factions.Where(f => f.IsMinorPower).GroupBy(f => f.seat))
+            {
+                if (!data.Nodes.TryGetValue(group.Key ?? "", out var node)) continue;
+                Vector2 p = Position(node);
+                int idx = 0;
+                foreach (var mp in group)
+                    minorBadges.Add((MinorBadge(mp), p, idx++));
+            }
+
+            LayoutLabels();
         }
 
         private static void Line(Transform root,Vector2 a,Vector2 b,Color color,float width,bool dashed)
@@ -335,7 +558,7 @@ namespace Wuxia
                     continue;
                 int idx = perNodeCount.TryGetValue(res.parentNode, out int c) ? c : 0;
                 perNodeCount[res.parentNode] = idx + 1;
-                Vector2 p = Position(node) + new Vector2(28 + idx * 24, 16);
+                Vector2 p = Position(node) + new Vector2(36 + idx * 24, -28);
                 string glyph = res.kind switch
                 {
                     "mine" => "礦",
@@ -354,6 +577,9 @@ namespace Wuxia
                 bool mine = host is GameState gs && gs.PlayerOwnsResource(res.id);
                 Color bgCol = mine ? new Color(0.14f, 0.45f, 0.30f, 0.96f) : new Color(0.55f, 0.36f, 0.12f, 0.96f);
                 var btn = MapUi.Button(iconLayer, glyph, p.x - 13, p.y - 13, 26, 26, () => ShowNode(node), bgCol, 15);
+                var outline = btn.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(0.95f, 0.80f, 0.35f, 0.90f);
+                outline.effectDistance = new Vector2(1.5f, -1.5f);
                 var rect = (RectTransform)btn.transform;
                 rect.pivot = new Vector2(.5f, .5f);
                 nodeMarkers.Add((rect, 26));
@@ -426,8 +652,12 @@ namespace Wuxia
             paper.offsetMin = new Vector2(1.5f, 1.5f);
             paper.offsetMax = new Vector2(-1.5f, -1.5f);
             paper.GetComponent<Image>().raycastTarget = false;
+            var accent = MapUi.Panel(plate, "Territory accent", 1.5f, 1.5f, 5f, 27f, Color.clear).GetComponent<Image>();
+            accent.raycastTarget = false;
+            plateAccents[node.id] = accent;
             var label = MapUi.Text(plate, node.Label, 0, 0, 80, 30, major ? 20 : 18,
                 node.type == "capital" ? MapUi.Paper : MapUi.Ink, TextAnchor.MiddleCenter, "Names");
+            plateVisuals[node.id] = (paper.GetComponent<Image>(), label, node.type == "capital");
             label.resizeTextForBestFit = false;
             label.horizontalOverflow = HorizontalWrapMode.Overflow;
             label.verticalOverflow = VerticalWrapMode.Overflow;
@@ -545,6 +775,13 @@ namespace Wuxia
                 flag.anchoredPosition = new Vector2(local.x,-local.y);
                 occupied.Add(bounds);
             }
+            foreach (var (badge, point, order) in minorBadges)
+            {
+                badge.localScale = Vector3.one / zoom;
+                Vector2 pos = new(-20 - order % 3 * 20, -40 * iconScale - order / 3 * 20);
+                Vector2 local = point + pos / zoom;
+                badge.anchoredPosition = new Vector2(local.x, -local.y);
+            }
             Rect cardBounds = openedCard == null ? default :
                 new Rect(card.anchoredPosition.x - viewport.anchoredPosition.x,
                     viewport.anchoredPosition.y - card.anchoredPosition.y, openedCard.rect.width, openedCard.rect.height);
@@ -645,11 +882,14 @@ namespace Wuxia
             }
             else if (faction != null)
             {
-                MapUi.Portrait(panel, known ? PortraitService.Resolve(faction.PortraitId) : null, 20, 116, 104, 138);
+                var gameRef = host as GameState;
+                string fPortrait = gameRef != null ? gameRef.FactionPortrait(faction) : faction.PortraitId;
+                string fLeader = gameRef != null ? gameRef.FactionLeaderName(faction) : (faction.leader ?? "不詳");
+                MapUi.Portrait(panel, known ? PortraitService.Resolve(fPortrait) : null, 20, 116, 104, 138);
                 if (!known) MapUi.Text(panel, "？", 20, 116, 104, 138, 54, MapUi.Paper, TextAnchor.MiddleCenter);
                 MapUi.Text(panel, "控制勢力", 140, 112, 140, 24, 18, MapUi.Red);
                 MapUi.Text(panel, faction.Label, 140, 134, 266, 34, 26, MapUi.Ink);
-                MapUi.Text(panel, known ? $"首領　{faction.leader ?? "不詳"}" : "首領　尚待打探", 140, 168, 266, 26, 19, MapUi.Ink);
+                MapUi.Text(panel, known ? $"首領　{fLeader}" : "首領　尚待打探", 140, 168, 266, 26, 19, MapUi.Ink);
                 string relation = faction.RelationWith(host.RelationShift(faction.id));
                 MapUi.Text(panel, $"關係　{relation}", 140, 194, 150, 26, 19,
                     relation == "敵對" ? MapUi.Red : relation == "友好" ? MapUi.Jade : MapUi.Ink);
@@ -666,23 +906,110 @@ namespace Wuxia
                 MapUi.Text(panel, held ? $"【本派據點・{host.SectLabel}】" : "【草莽據點・易攻】", 140, 222, 266, 30, 20,
                     held ? MapUi.Jade : MapUi.Red, TextAnchor.MiddleLeft, "Names");
 
-            // Local defences and faction intelligence.
-            int y = faction == null && !held ? 160 : 262;
-            Stat(20, "守備", held ? "本派" : outlaw ? OutlawGuard(node) : Defence(node.type));
-            string leaderRank = !known ? "？" : host is GameState martialState && !string.IsNullOrEmpty(faction.leader)
-                ? martialState.FighterRank(martialState.FactionFighter(faction, faction.leader)) : faction.leaderRank == "B+" ? "B" : faction.leaderRank ?? "—";
-            if (held && host is GameState player)
-                leaderRank = player.FighterRank(player.Protagonist.lines, player.Protagonist.weapon);
-            Stat(150, "掌門武階", leaderRank);
-            Stat(280, "聲望", held && host is GameState owner ? owner.Reputation.ToString() : known ? faction.reputation.ToString() : faction == null ? "—" : "？");
-            y += 58;
+            // Local per-city defences and strategic intelligence.
+            int y = faction == null && !held ? 160 : 260;
+            var cityGame = host as GameState;
+            bool isSeat = faction != null && cityGame != null && cityGame.IsFactionSeat(faction, node.id);
+            if (held && cityGame != null)
+            {
+                int garrisonCount = cityGame.PeopleAt(node.id).Length;
+                int incomingCount = cityGame.PeopleBoundFor(node.id) - garrisonCount;
+                int builtCount = cityGame.ActiveStrongholdId == node.id
+                    ? cityGame.Buildings.Count(b => b != null)
+                    : cityGame.GetOrCreateStronghold(node.id, "player").buildingIds.Count(id => !string.IsNullOrEmpty(id));
+                Stat(20, "據點定位", node.id == cityGame.StartNode ? "本門總舵" : "轄下分城");
+                Stat(150, "城內駐守", incomingCount > 0 ? $"{garrisonCount}+{incomingCount}人" : $"{garrisonCount}人");
+                Stat(280, "城內建築", $"{builtCount}棟");
+            }
+            else if (faction != null)
+            {
+                Stat(20, "據點定位", outlaw ? "草莽寨" : isSeat ? "勢力總壇" : "轄下分城");
+                int realmDef = cityGame?.FindRealm(faction.id)?.defenses ?? 15;
+                Stat(150, "實際城防", !known ? "？" : outlaw ? OutlawGuard(node) : $"防 {realmDef}");
+                string estGarrison = "待打探";
+                if (known && cityGame != null)
+                {
+                    var estReq = cityGame.AssaultBattleRequest(faction, targetNode: node);
+                    var estRoster = cityGame.SandboxEncounterRoster(estReq);
+                    string estLeadRank = estRoster.Length > 0 ? cityGame.FighterRank(estRoster[0]) : "B";
+                    estGarrison = $"{estRoster.Length}人・{estLeadRank}";
+                }
+                else if (known)
+                {
+                    estGarrison = faction.leaderRank == "B+" ? "B" : (faction.leaderRank ?? "—");
+                }
+                Stat(280, "預估守軍", estGarrison);
+            }
+            else
+            {
+                Stat(20, "據點定位", TypeName(node.type));
+                Stat(150, "守備", Defence(node.type));
+                Stat(280, "控制勢力", "無主");
+            }
+            y += 54;
             if (!held && factions.Length > 1)
             {
-                MapUi.Text(panel, "另有勢力　" + string.Join("、", factions.Skip(1).Select(f => f.Label)), 20, y, 386, 24, 18, MapUi.Ink);
+                MapUi.Text(panel, "另有勢力　" + string.Join("、", factions.Skip(1).Select(f => f.Label)), 20, y, 386, 22, 16, MapUi.Ink);
+                y += 22;
+            }
+            var minors = (host is GameState mState ? mState.MinorPowersAt(node) : data.MinorPowersAt(node)).ToArray();
+            if (minors.Length > 0)
+            {
+                string minorText = "諸勢力駐地：" + string.Join("、", minors.Select(m => m.Label)) + "（征伐可跨過）";
+                var minorBtn = MapUi.Button(panel, minorText, 20, y, 386, 24, () => ShowFaction(minors[0]), new Color(.28f, .22f, .16f, .90f), 14);
+                cardActions.Add(minorBtn);
                 y += 26;
             }
-            MapUi.Text(panel, node.desc ?? "", 20, y, 386, 64, 18, MapUi.Ink, TextAnchor.UpperLeft, "Narration");
-            y += 70;
+            var descTxt = MapUi.Text(panel, node.desc ?? "", 20, y, 386, 38, 16, MapUi.Ink, TextAnchor.UpperLeft, "Narration");
+            descTxt.resizeTextForBestFit = true;
+            descTxt.resizeTextMinSize = 13;
+            descTxt.resizeTextMaxSize = 16;
+            y += 40;
+
+            var cityRes = GameState.RegionalResources.Where(r => r.parentNode == node.id).ToArray();
+            string resSummary = cityRes.Length == 0
+                ? "附屬產區：無（交通要道）"
+                : "附屬產區：" + string.Join("、", cityRes.Select(r =>
+                {
+                    var parts = new List<string>();
+                    if (r.silverPerXun > 0) parts.Add($"銀+{r.silverPerXun}");
+                    if (r.foodPerXun > 0) parts.Add($"糧+{r.foodPerXun}");
+                    if (r.materialsPerXun > 0) parts.Add($"材+{r.materialsPerXun}");
+                    string yieldStr = parts.Count > 0 ? $"（{string.Join(" ", parts)}）" : "";
+                    return r.name + yieldStr;
+                }));
+            string cityDetailLine = "";
+            if (held && cityGame != null)
+            {
+                var stationed = cityGame.PeopleAt(node.id).Select(cityGame.SparName).ToArray();
+                cityDetailLine = stationed.Length > 0
+                    ? "駐守門人：" + string.Join("、", stationed.Take(4)) + (stationed.Length > 4 ? $" 等{stationed.Length}人" : "")
+                    : "駐守門人：目前空城（可自總舵調派駐守）";
+            }
+            else if (faction != null && known && cityGame != null)
+            {
+                if (isSeat)
+                {
+                    int capBooks = cityGame.AiTradeableManuals(faction.id).Length;
+                    cityDetailLine = $"總壇重地：{cityGame.FactionLeaderName(faction)}親鎮；攻克可奪鎮派武學" + (capBooks > 0 ? $"及{capBooks}冊藏書" : "");
+                }
+                else
+                {
+                    cityDetailLine = $"分城防務：守將率部防禦（首領坐鎮{data.NodeLabel(cityGame.FactionSeat(faction))}）；攻克即奪產區";
+                }
+            }
+            else if (faction != null)
+            {
+                cityDetailLine = "單城虛實：尚待派人打探守軍人數與城防";
+            }
+            var intelStrip = MapUi.Kit(panel, "單城情報", 20, y, 386, 44, "Xuan", false);
+            intelStrip.GetComponent<Image>().raycastTarget = false;
+            var intelTxt = MapUi.Text(intelStrip, string.IsNullOrEmpty(cityDetailLine) ? resSummary : resSummary + "\n" + cityDetailLine,
+                8, 3, 370, 38, 14, MapUi.Ink, TextAnchor.MiddleLeft, "Narration");
+            intelTxt.resizeTextForBestFit = true;
+            intelTxt.resizeTextMinSize = 12;
+            intelTxt.resizeTextMaxSize = 14;
+            y += 48;
 
             // Connected roads as chips; clicking one jumps to that stronghold.
             MapUi.Text(panel, "相通驛路", 20, y, 200, 24, 18, MapUi.Red);
@@ -696,12 +1023,12 @@ namespace Wuxia
             foreach (var road in roads.GroupBy(road => road.Other(node.id)).Select(group => group.First()).Take(6))
             {
                 var other = data.Nodes[road.Other(node.id)];
-                var button = MapUi.Button(panel, $"{other.Label}　{road.days}日", 20 + chip % 3 * 130, y + chip / 3 * 36, 124, 32,
-                    () => ShowNode(other), null, 16);
+                var button = MapUi.Button(panel, $"{other.Label}　{road.days}日", 20 + chip % 3 * 130, y + chip / 3 * 33, 124, 29,
+                    () => ShowNode(other), null, 15);
                 cardActions.Add(button);
                 chip++;
             }
-            y += Mathf.Max(1, (chip + 2) / 3) * 36 + 6;
+            y += Mathf.Max(1, (chip + 2) / 3) * 33 + 4;
 
             var route = data.Route(host.PartyNode, node.id);
             string message = node.id == host.PartyNode ? "隊伍就在此地" : route == null ? "沒有可通的道路" :
@@ -729,6 +1056,7 @@ namespace Wuxia
                 CampaignRequested.Invoke(node, faction, result =>
                 {
                     UpdateAp();
+                    RefreshTerritoryVisuals();
                     ShowNode(node);
                     status.text = result;
                 });
@@ -742,9 +1070,9 @@ namespace Wuxia
             cardActions.Add(attackButton);
             if (held)
             {
-                var own = MapUi.Button(panel, "本派據點", 118, buttonY, buttonW, buttonH, () => { }, null, 16);
-                own.interactable = false;
-                cardActions.Add(own);
+                var enterBtn = MapUi.Button(panel, "進入內政", 118, buttonY, buttonW, buttonH, () => EnterStrongholdRequested?.Invoke(node.id), MapUi.Red, 16);
+                enterBtn.name = "進入內政";
+                cardActions.Add(enterBtn);
             }
             else if (faction != null && !known)
             {
@@ -780,18 +1108,24 @@ namespace Wuxia
 
             void Stat(int x, string caption, string value)
             {
-                var box = MapUi.Kit(panel, caption, x, y, 120, 52, "Wood", false);
-                MapUi.Text(box, caption, 10, 3, 100, 20, 17, MapUi.Gold);
-                MapUi.Text(box, value, 10, 23, 100, 27, 22, MapUi.Paper, TextAnchor.MiddleRight, "Numbers");
+                var box = MapUi.Kit(panel, caption, x, y, 120, 50, "Wood", false);
+                MapUi.Text(box, caption, 10, 3, 100, 19, 16, MapUi.Gold);
+                var valTxt = MapUi.Text(box, value, 10, 22, 100, 26, 21, MapUi.Paper, TextAnchor.MiddleRight, "Numbers");
+                valTxt.resizeTextForBestFit = true;
+                valTxt.resizeTextMinSize = 13;
+                valTxt.resizeTextMaxSize = 21;
             }
         }
 
         internal event Action<MapFaction> LeaderSelected;
+        internal event Action<string> EnterStrongholdRequested;
 
         internal void ShowFaction(MapFaction faction)
         {
             if (traveling) return;
-            var panel = Card(faction.Label,$"{faction.TypeName}　{(faction.Court ? "朝廷／官府　" : "")}{data.NodeLabel(faction.seat)}");
+            var world = host as GameState;
+            string curSeat = world != null ? world.FactionSeat(faction) : faction.seat;
+            var panel = Card(faction.Label,$"{faction.TypeName}・{faction.AiStyleLabel}　{data.NodeLabel(curSeat)}");
             bool known = host.IsFactionKnown(faction.id);
             int shift = host.RelationShift(faction.id);
             string current = faction.StanceWith(shift);
@@ -820,13 +1154,14 @@ namespace Wuxia
                 scout.interactable = host.ActionPoints >= 1;
                 return;
             }
-            MapUi.Portrait(panel, PortraitService.Resolve(faction.PortraitId), 20, 149, 100, 119);
-            MapUi.Text(panel,$"首領　{faction.leader ?? "—"}",133,149,GameState.IsMaster(faction) ? 166 : 274,32,22,MapUi.Ink);
+            string curPortrait = world != null ? world.FactionPortrait(faction) : faction.PortraitId;
+            string curLeader = world != null ? world.FactionLeaderName(faction) : (faction.leader ?? "—");
+            MapUi.Portrait(panel, PortraitService.Resolve(curPortrait), 20, 149, 100, 119);
+            MapUi.Text(panel,$"首領　{curLeader}",133,149,GameState.IsMaster(faction) ? 166 : 274,32,22,MapUi.Ink);
             MasterChallengeButton(panel, faction); // v1126b 決定 3: 天下第一
             MapUi.Button(panel,"掌門",303,105,103,34,() => LeaderSelected?.Invoke(faction),MapUi.Red);
-            var world = host as GameState;
-            var leader = world != null && !string.IsNullOrEmpty(faction.leader) ? world.FactionFighter(faction, faction.leader) : null;
-            string rank = leader == null ? faction.leaderRank : world.FighterRank(leader);
+            var leader = world != null && !string.IsNullOrEmpty(curLeader) ? world.FactionFighter(faction, curLeader) : null;
+            string rank = leader == null ? (world != null ? world.FactionLeaderRank(faction) : faction.leaderRank) : world.FighterRank(leader);
             string cap = leader == null ? faction.leaderCap : GameState.FighterCap(leader);
             MapUi.Text(panel, RankSystem.FormatKnown(rank, cap), 133, 183, 270, 30, 22, RankSystem.Color(rank));
             if (!string.IsNullOrEmpty(faction.leaderWeapon))
@@ -847,7 +1182,9 @@ namespace Wuxia
             bool hasLines = faction.leaderLines?.Any(line => line != null) == true;
             string keqing = host is GameState econ ? econ.KeqingSummary(faction) : null; // v1129 S2ECON 客卿
             string artsRule = host is GameState artsHost ? artsHost.FactionArtsUnlockText(faction) : null; // v1129 T42B
-            MapUi.Text(panel,(faction.desc ?? "") + (keqing != null ? "\n" + keqing : "") + (artsRule != null ? "\n秘笈　" + artsRule : ""),20,337,386,hasLines ? 104 : 212,20,MapUi.Ink,TextAnchor.UpperLeft,"Narration");
+            string aiManuals = host is GameState aiHost ? aiHost.AiCapturedManualSummary(faction) : null;
+            string extraDesc = (faction.desc ?? "") + (keqing != null ? "\n" + keqing : "") + (artsRule != null ? "\n秘笈　" + artsRule : "") + (aiManuals != null ? "\n" + aiManuals : "");
+            MapUi.Text(panel, extraDesc, 20, 337, 386, hasLines ? 104 : 212, 20, MapUi.Ink, TextAnchor.UpperLeft, "Narration");
             if (hasLines)
             {
                 MapUi.Panel(panel,"Skill divider",20,444,386,1,new Color(.65f,.51f,.34f));
@@ -990,12 +1327,13 @@ namespace Wuxia
             if (diplomacyLabel != null) diplomacyLabel.text = game.PendingDiploEvent != null ? "外交・急報" : "外交";
         }
 
-        internal void OpenDiplomacy(MapFaction faction)
+        internal void OpenDiplomacy(MapFaction faction, bool openEvent = false)
         {
             if (traveling || host is not GameState game) return;
             intel.Close();
             AudioManager.Play("page");
             diplomacy.Open(game, faction);
+            if (openEvent && game.PendingDiploEvent != null) diplomacy.OpenPendingEvent();
         }
 
         internal DiplomacyPanel CaptureDiplomacy => diplomacy;

@@ -194,11 +194,11 @@ namespace Wuxia
 
         private void ShowGatePrisoners()
         {
-            var buttons = state.GatePrisoners.Where(p => p.Available).Select(p =>
-                ($"{p.name}・{GameState.FindFaction(p.faction)?.Label ?? p.faction}{(p.held ? "（收押）" : "")}", (Action)(() => ShowGatePrisoner(p)))).ToList();
-            buttons.Add(("關閉", () => ui.CloseModal(force: true)));
-            ui.ShowCreation("山門俘虜", new[] { buttons.Count == 1 ? "守門弟子來報：「石室中無人待審。」"
-                : "守門弟子移來一盞油燈，將戰後留在山中的名冊呈上。" }, buttons.ToArray(), null);
+            var available = state.GatePrisoners.Where(p => p.Available).ToArray();
+            ui.ShowGatePrisonersModal(state, available, ShowGatePrisoner, () => ui.CloseModal(force: true));
+
+
+
         }
 
         private void ShowGatePrisoner(GatePrisoner p)
@@ -211,7 +211,7 @@ namespace Wuxia
                 if (!capturing) state.Save();
                 ui.Refresh(state);
                 ShowCommands();
-                ui.ShowCreation(p.name, new[] { line }, new (string, Action)[] { ("回名冊", ShowGatePrisoners) }, null);
+                ui.ShowGatePrisonerModal(state, p, new (string, Action)[] { ("回名冊", ShowGatePrisoners) }, line);
             }));
             Add($"勸誘（{state.PersuadePrisonerChance(p, false):P0}）", PrisonerOrder.Persuade);
             Add($"贈銀 {GameState.PrisonerGift} 再勸（{state.PersuadePrisonerChance(p, true):P0}）", PrisonerOrder.Persuade, true);
@@ -219,11 +219,11 @@ namespace Wuxia
             Add("解縛釋放", PrisonerOrder.Release);
             if (p.held) Add("下令處斬", PrisonerOrder.Execute);
             buttons.Add(("回名冊", ShowGatePrisoners));
-            ui.ShowCreation(p.name, new[] { p.held ? "石室中燈火微明。囚者抬頭默候。"
-                : "階前山風未止。來人衣上血跡已乾，仍站得筆直。" }, buttons.ToArray(), null);
+            ui.ShowGatePrisonerModal(state, p, buttons.ToArray());
+
         }
 
-        private string AssaultRanks(MapFaction foe) => state.SandboxOpposition(state.AssaultBattleRequest(foe));
+        private string AssaultRanks(MapFaction foe, MapNode node = null) => state.SandboxOpposition(state.AssaultBattleRequest(foe, targetNode: node));
 
         private string PartyRanks(string[] party) => "我方　" + string.Join("、", party.Select(id =>
         {
@@ -253,7 +253,7 @@ namespace Wuxia
             void ChooseAssaultAid(string[] party)
             {
                 var invited = new List<WarHelper>();
-                var lines = AssaultRanks(foe).Split('\n').Append(PartyRanks(party)).ToList();
+                var lines = AssaultRanks(foe, node).Split('\n').Append(PartyRanks(party)).ToList();
                 var allied = state.LeagueAssaultHelpers(foe);
                 var guarding = state.DefenderLeagueHelpers(foe);
                 var options = state.AssaultAidOptions(node.id, foe);
@@ -287,7 +287,7 @@ namespace Wuxia
                 if (state.AssaultPartyBlock(node, foe, party) is string blocked) { finished(blocked); return; }
                 string prisonerReport = null;
                 var refusals = new List<string>();
-                var req = state.AssaultBattleRequest(foe, party, invited);
+                var req = state.AssaultBattleRequest(foe, party, invited, node);
                 req.onBattleRefusal = refusals.Add;
                 req.onGateAftermath = outcomes => prisonerReport = state.TakeGatePrisoners(outcomes);
                 req.onComplete = won =>
@@ -296,9 +296,11 @@ namespace Wuxia
                         string leagueNews = null, ultimateNews = "";
                         if (won)
                         {
-                            state.KeqingEmployerFell(foe.id, "總舵失守"); // v1129 S2ECON
+                            bool wasSeat = state.IsFactionSeat(foe, node.id);
                             state.Story.heldNodes = (state.Story.heldNodes ?? Array.Empty<string>()).Append(node.id).Distinct().ToArray();
                             state.ClaimStrongholdFromAI(node.id, foe.id);
+                            if (wasSeat || !state.FactionHasHoldings(foe.id))
+                                state.KeqingEmployerFell(foe.id, "總舵失守"); // v1129 S2ECON
                             state.StartConsolidation(); // v1129 S: 安撫 the new stronghold before the next 攻山
                             state.ApplyEffects(new[] { new GameEffect { key = "relation", @ref = foe.id, value = -25 } });
                             state.Apply(new Yield { reputation = GameState.CampaignWinReputation, silver = 35, food = 25 });
@@ -344,7 +346,7 @@ namespace Wuxia
                 return;
             }
             // No staged party: select people already at this node.
-            ui.ChooseMapAssignment(state, $"舉派攻山・{node.Label}（不限人數）", LaunchMartialAssault, AssaultRanks(foe));
+            ui.ChooseMapAssignment(state, $"舉派攻山・{node.Label}（不限人數）", LaunchMartialAssault, AssaultRanks(foe, node));
         }
 
         /// <summary>v1129 #5: Special restoration story when the player reclaims the ancestral Xiaoshan mountain gate.</summary>
@@ -392,6 +394,7 @@ namespace Wuxia
             void Close()
             {
                 campaignOpen = false;
+                AudioManager.Music(map != null && map.IsOpen ? "jianghu_map" : "courtyard");
                 controls.enabled = map == null || !map.IsOpen;
             }
             var layer = ui.Canvas;

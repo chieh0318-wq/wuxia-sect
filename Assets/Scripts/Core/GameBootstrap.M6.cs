@@ -111,13 +111,16 @@ namespace Wuxia
 
         private void OfferSecretRealm(string discovery)
         {
-            ui.ShowModal("發現江湖秘境", new[] { discovery, "要立即深入探尋嗎？（不另耗行動力）" }, new (string, Action)[]
+            var realm = SecretRealms.Pick(state);
+            string info = $"發現秘境：{realm.name}（{realm.Heading}）";
+            string power = RealmRanks(realm.boss) ?? "此處以機關考驗為主，無強敵鎮守。";
+            ui.ShowModal("發現江湖秘境", new[] { discovery, info, power, "要立即深入探尋嗎？（不另耗行動力）" }, new (string, Action)[]
             {
                 ("改日再探", () => ui.CloseModal()),
                 ("立即深入", () =>
                 {
                     ui.CloseModal(force: true);
-                    EnterSecretRealm("意外發現");
+                    EnterSecretRealm("意外發現", realm);
                 })
             });
         }

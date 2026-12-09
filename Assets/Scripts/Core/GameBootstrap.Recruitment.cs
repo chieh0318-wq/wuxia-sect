@@ -239,22 +239,38 @@ namespace Wuxia
 
         private void BefriendPoachTarget(StoryCharacter target, MapFaction faction, int giftSilver)
         {
-            if (state.ActionPoints < 1 || state.Silver < 10) return;
+            if (capturing) { ExecuteBefriend(target, faction, giftSilver, GameState.HeroId); return; }
+            ui.ChooseAssignment(state, $"私下結交・{target.name}", "diplomacy", 1,
+                party => ExecuteBefriend(target, faction, giftSilver, party[0]),
+                () => OpenPoachDetail(target, faction, giftSilver, PoachChancePct(target, faction)));
+        }
+
+        private void ExecuteBefriend(StoryCharacter target, MapFaction faction, int giftSilver, string envoyId)
+        {
+            if (AssignmentSystem.Block(state, envoyId) != null || state.ActionPoints < 1 || state.Silver < 10) return;
             var before = ActionSnapshot();
             if (!state.TrySpendAp(1, "befriend")) return;
             state.Pay(new Cost { silver = 10 });
-            int cha = AssignmentSystem.Attribute(state, GameState.HeroId, "cha");
-            int gain = Mathf.Clamp(16 + (cha - 10) / 2, 14, 26);
+            AssignmentSystem.Commit(state, new[] { envoyId }, "diplomacy", recordWork: false);
+            AssignmentSystem.Credit(state, envoyId, 1);
+            state.RecordTalentActivity(envoyId, "diplomacy");
+            state.PracticeWork(envoyId, "diplomacy");
+
+            int cha = AssignmentSystem.Attribute(state, envoyId, "cha");
+            var pred = AssignmentSystem.Predict(state, "diplomacy", envoyId);
+            int baseGain = 14;
+            int chaBonus = Mathf.Clamp((cha - 10) / 2, -2, 8);
+            int qualBonus = Mathf.Clamp(Mathf.RoundToInt((pred.Quality - 1f) * 14f), 0, 10);
+            int gain = Mathf.Clamp(baseGain + chaBonus + qualBonus, 12, 32);
             state.ApplyEffects(new[] { new GameEffect { key = "charRelation", @ref = target.id, value = gain } });
-            state.RecordTalentActivity(GameState.HeroId, "diplomacy");
             int nowAff = state.CharacterRelation(target.id);
             int nowChance = PoachChancePct(target, faction);
             ui.Refresh(state);
             ShowActionResult("私下結交", before,
-                $"以茶會友、暗中往來，與{target.name}私交好感 +{gain}（現 {nowAff}），正式挖角成功率提升至約 {nowChance}%（未損及{faction.Label}關係）。",
+                $"{state.SparName(envoyId)}與{target.name}以茶會友，私交好感 +{gain}（基礎 {baseGain}・魅力 {chaBonus:+0;-0;0}・交際能力 +{qualBonus}），現為 {nowAff}，正式挖角成功率約 {nowChance}%。",
                 () => OpenPoachDetail(target, faction, giftSilver, nowChance),
                 speakerId: target.id,
-                spokenLine: $"掌門這番切磋指點令人受益匪淺。江湖路遠，日後有空不妨再敘。");
+                spokenLine: "今日一席話令人受益匪淺。江湖路遠，日後有空不妨再敘。");
         }
 
         private void ConfirmPoach(StoryCharacter target, MapFaction faction, int giftSilver, int chancePct)
@@ -311,6 +327,7 @@ namespace Wuxia
                     look = CharacterFactory.ForRecruit(string.IsNullOrEmpty(target.gender) ? "男" : target.gender, "入門弟子")
                 };
                 state.Disciples.Add(recruit);
+                state.EnsureAllSkillLevels();
                 AssignmentSystem.StartAsNovice(state, recruit.id);
                 world.SpawnDisciple(recruit);
                 state.ApplyEffects(new[] { new GameEffect { key = "relation", @ref = faction.id, value = -25 } });
@@ -386,6 +403,7 @@ namespace Wuxia
                 if (unseen.Length > 0)
                 {
                     var special = JsonUtility.FromJson<Candidate>(JsonUtility.ToJson(Pick(unseen)));
+                    if (string.IsNullOrWhiteSpace(special.title)) special.title = GameState.AutoTitle(special);
                     special.lines = RankSystem.Seed(special.lines, special.rank, special.cap, "B");
                     special.attrs = AttributeSystem.Normalize(special.attrs);
                     var personality = Recruitment.personalities?.FirstOrDefault(entry => entry.name == special.personality);
@@ -437,20 +455,79 @@ namespace Wuxia
                 .Select(art => art.id).ToArray();
             string name = (Pick(Recruitment.surnames) ?? Pick(new[] { "杜", "何", "葛", "林", "沈" })) +
                 (Pick(female ? Recruitment.givenFemale : Recruitment.givenMale) ?? Pick(new[] { "青", "春山", "雲生", "照雨", "小滿" }));
-            return new Candidate
+            var candidate = new Candidate
             {
                 id = "recruit_" + Guid.NewGuid().ToString("N"),
                 name = name,
-                gender = gender, age = Random.Range(12, 31), title = "入門弟子",
+                gender = gender, age = Random.Range(12, 31),
                 origin = origin?.name ?? "山下鄉里", blurb = (Pick(origin?.blurbs) ?? "聞訊來到山門，願在宗門習藝。").Replace("{name}", name),
                 personality = personality?.name ?? "沉著", trait = personality?.name ?? "沉著",
                 loyalty = Mathf.Clamp(50 + (personality?.loyalty ?? 0) + state.Story.loyaltyBonus + state.Legitimacy + 2 * (AssignmentSystem.Eloquence(state, recruiter) - 15), 0, 100),
-                attrs = Enumerable.Range(0, AttributeSystem.Count).Select(_ =>
-                    Mathf.Clamp(Random.Range(6, 14) + 2 * method.quality, AttributeSystem.Min, AttributeSystem.Max)).ToArray(),
+                attrs = RollRecruitAttributes(rank, lines, method.quality),
                 aptitude = new Aptitude { bone = Random.Range(1, 11), insight = Random.Range(1, 11) },
-                lines = lines, talents = talents, signatureSkills = signature, silverCost = Mathf.Max(0, state.Data.Start.recruitCost + method.quality),
-                look = CharacterFactory.ForRecruit(gender, "入門弟子")
+                lines = lines, talents = talents, signatureSkills = signature, silverCost = Mathf.Max(0, state.Data.Start.recruitCost + method.quality)
             };
+            candidate.title = GameState.AutoTitle(candidate);
+            candidate.look = CharacterFactory.ForRecruit(gender, candidate.title);
+            return candidate;
+        }
+
+        private static int[] RollRecruitAttributes(string rank, SkillLine[] lines, int methodQuality)
+        {
+            int targetSum = rank switch
+            {
+                "S" or "SS" or "SSS" => 88,
+                "A+" => 85,
+                "A" => 82,
+                "B" => 77,
+                "C" => 72,
+                _ => 67
+            } + Mathf.Clamp(methodQuality * 2, -2, 2) + Random.Range(-2, 3);
+
+            var attrs = Enumerable.Repeat(9, AttributeSystem.Count).ToArray();
+            var best = lines?.Where(l => l != null)
+                .OrderByDescending(l => RankSystem.Index(l.rank))
+                .ThenByDescending(l => RankSystem.Index(l.cap))
+                .FirstOrDefault()?.id;
+
+            // Choose primary + secondary standout attributes matching best skill line or a natural archetype.
+            int primary = best switch
+            {
+                "sword" or "blade" or "polearm" or "forging" => 0, // 武力
+                "qinggong" or "hidden" => 1,                      // 身法
+                "fist" or "farming" => 2,                         // 根骨
+                "neigong" or "music" => 3,                        // 內力
+                "medicine" or "alchemy" or "construction" => 4,   // 悟性
+                "commerce" or "teaching" => 5,                    // 魅力
+                _ => Random.Range(0, AttributeSystem.Count)
+            };
+            if (Random.value < 0.25f) primary = 6; // 幸運福星型弟子
+            int secondary = Random.Range(0, AttributeSystem.Count);
+            if (secondary == primary) secondary = (primary + Random.Range(1, AttributeSystem.Count)) % AttributeSystem.Count;
+
+            attrs[primary] += Random.Range(4, 6);
+            attrs[secondary] += Random.Range(2, 4);
+            // Dip 1-2 off-stats so the character feels specialized rather than flat.
+            for (int d = 0; d < 2; d++)
+            {
+                int weak = Random.Range(0, AttributeSystem.Count);
+                if (weak != primary && weak != secondary && attrs[weak] > 7)
+                    attrs[weak] -= Random.Range(1, 3);
+            }
+
+            int guard = 0;
+            while (attrs.Sum() < targetSum && guard++ < 100)
+            {
+                int idx = Random.value < 0.45f ? (Random.value < 0.6f ? primary : secondary) : Random.Range(0, AttributeSystem.Count);
+                if (attrs[idx] < 17) attrs[idx]++;
+            }
+            while (attrs.Sum() > targetSum && guard++ < 200)
+            {
+                int idx = Random.Range(0, AttributeSystem.Count);
+                if (idx != primary && attrs[idx] > 6) attrs[idx]--;
+                else if (attrs[idx] > 7) attrs[idx]--;
+            }
+            return attrs;
         }
 
         private static T Pick<T>(T[] values) where T : class =>
@@ -523,9 +600,11 @@ namespace Wuxia
                 return;
             state.Pay(cost, silver);
             state.Apply(recruitmentAction.effect);
-            candidate.title ??= "記名弟子";
+            if (string.IsNullOrWhiteSpace(candidate.title) || candidate.title is "入門弟子" or "記名弟子")
+                candidate.title = GameState.AutoTitle(candidate);
             candidate.trait ??= candidate.personality;
             state.Disciples.Add(candidate);
+            state.EnsureAllSkillLevels();
             AssignmentSystem.StartAsNovice(state, candidate.id);
             world.SpawnDisciple(candidate);
             AudioManager.Play("recruit");

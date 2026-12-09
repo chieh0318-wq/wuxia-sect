@@ -94,8 +94,149 @@ namespace Wuxia
                     lines.Add(fullSet
                         ? $"門派武學：{reason}，{faction.Label}所藏{string.Concat(issued)}秘笈盡數收入庫房（可指派掌門或弟子修習）。"
                         : $"鎮派絕學：{reason}，以{string.Concat(issued)}秘笈相授，已收入庫房（可指派掌門或弟子修習；奪下其根據地可得其餘武學）。");
+                if (fullSet)
+                    lines.AddRange(LootAiCapturedManuals(Realm(faction.id)));
             }
             return lines;
+        }
+
+        internal List<string> LootAiCapturedManuals(FactionRealm realm, string onlyNodeId = null)
+        {
+            var lines = new List<string>();
+            if (realm?.capturedManuals == null || realm.capturedManuals.Length == 0) return lines;
+
+            var lootIds = new List<string>();
+            if (onlyNodeId == null)
+            {
+                lootIds.AddRange(realm.capturedManuals.Distinct());
+            }
+            else if (realm.claimedTreasures != null)
+            {
+                var matchingSites = RealmContent.Data.treasures
+                    .Where(s => s != null && s.node == onlyNodeId && realm.claimedTreasures.Contains(s.id)).ToArray();
+                foreach (var s in matchingSites)
+                {
+                    string artId = s.rewards?.FirstOrDefault(e => e?.key == "art" && !string.IsNullOrEmpty(e.@ref))?.@ref;
+                    if (!string.IsNullOrEmpty(artId) && realm.capturedManuals.Contains(artId))
+                        lootIds.Add(artId);
+                }
+            }
+            if (lootIds.Count == 0) return lines;
+
+            var lootSet = new HashSet<string>(lootIds);
+            realm.capturedManuals = realm.capturedManuals.Where(id => !lootSet.Contains(id)).ToArray();
+            if (realm.claimedTreasures != null)
+            {
+                var keepSites = new List<string>();
+                foreach (var sid in realm.claimedTreasures)
+                {
+                    var site = RealmContent.Treasure(sid);
+                    string siteArt = site?.rewards?.FirstOrDefault(e => e?.key == "art")?.@ref;
+                    if (site != null && ((onlyNodeId != null && site.node == onlyNodeId) || (!string.IsNullOrEmpty(siteArt) && lootSet.Contains(siteArt))))
+                    {
+                        SetValue(ref Story.flags, TreasureFlag(site.id), 1, false);
+                        SetValue(ref Story.flags, TreasureScoutFlag(site.id), 1, false);
+                    }
+                    else keepSites.Add(sid);
+                }
+                realm.claimedTreasures = keepSites.ToArray();
+            }
+
+            foreach (string artId in lootIds.Distinct())
+            {
+                var art = MartialArts.Find(artId);
+                if (art == null) continue;
+                string msg;
+                if (!SectObtainedManual(artId))
+                {
+                    StoreRealmManual(artId);
+                    msg = $"繳獲秘笈：自{NameOf(realm.id)}藏經庫奪得《{art.name}》（{art.tier} 階）秘笈，已收入庫房！";
+                }
+                else
+                    msg = FactionDuplicateXp(art);
+                lines.Add(msg);
+                pendingArtNotices.Add(msg);
+            }
+            return lines;
+        }
+
+        internal string ManualExchangeBlock(MapFaction faction)
+        {
+            if (faction == null) return "對象不存在。";
+            if (!IsFactionKnown(faction.id)) return "尚未打探此勢力。";
+            if (AiTradeableManuals(faction.id).Length == 0) return "對方目前無本門尚未收藏之秘笈可交換。";
+            if (Attitude(faction) < 40 && !HasTie(faction.id, Diplomacy.Alliance | Diplomacy.Pact | Diplomacy.Vassal))
+                return "須態度達友好（40）以上或結為同盟，方可商議秘笈交換。";
+            if (ActionPoints < 1) return "秘笈交換需要 1 點行動力。";
+            return null;
+        }
+
+        internal int ManualExchangeSilver(MartialArt targetArt, MapFaction faction, bool withTradeManual)
+        {
+            int baseCost = targetArt?.tier switch
+            {
+                "SS" => 120,
+                "S" => 80,
+                _ => 40
+            };
+            if (!withTradeManual) baseCost *= 3;
+            if (faction != null && HasTie(faction.id, Diplomacy.Alliance))
+                baseCost = (int)Math.Round(baseCost * 0.7);
+            return Math.Max(20, baseCost);
+        }
+
+        internal MartialArt[] PlayerExchangeableManualsFor(MartialArt targetArt)
+        {
+            if (targetArt == null) return Array.Empty<MartialArt>();
+            int minTier = Math.Max(0, RankSystem.Index(targetArt.tier) - 1);
+            return MartialArts.All
+                .Where(a => a != null && a.id != targetArt.id && SectObtainedManual(a.id) && RankSystem.Index(a.tier) >= minTier)
+                .OrderBy(a => Math.Abs(RankSystem.Index(a.tier) - RankSystem.Index(targetArt.tier)))
+                .ToArray();
+        }
+
+        internal string ExchangeAiManual(MapFaction faction, string targetArtId, string offerArtId = null)
+        {
+            if (ManualExchangeBlock(faction) is string blocked) return blocked;
+            var realm = Realm(faction.id);
+            var targetArt = MartialArts.Find(targetArtId);
+            if (realm?.capturedManuals == null || targetArt == null || !realm.capturedManuals.Contains(targetArtId))
+                return "對方庫中已無此秘笈。";
+            bool withManual = !string.IsNullOrEmpty(offerArtId);
+            if (!withManual && Attitude(faction) < 65 && !HasTie(faction.id, Diplomacy.Alliance))
+                return "無對應秘笈互抄時，須態度達 65 以上或結為同盟方可以厚禮拓印。";
+            int cost = ManualExchangeSilver(targetArt, faction, withManual);
+            if (Silver < cost) return $"銀兩不足（需 {cost} 兩）。";
+            if (!TrySpendAp(1, "manual_exchange:" + targetArtId)) return "行動力不足。";
+            Pay(new Cost { silver = cost });
+
+            realm.capturedManuals = realm.capturedManuals.Where(id => id != targetArtId).ToArray();
+            if (realm.claimedTreasures != null)
+            {
+                var keep = new List<string>();
+                foreach (var sid in realm.claimedTreasures)
+                {
+                    var site = RealmContent.Treasure(sid);
+                    string siteArt = site?.rewards?.FirstOrDefault(e => e?.key == "art")?.@ref;
+                    if (site != null && siteArt == targetArtId)
+                    {
+                        SetValue(ref Story.flags, TreasureFlag(site.id), 1, false);
+                        SetValue(ref Story.flags, TreasureScoutFlag(site.id), 1, false);
+                    }
+                    else keep.Add(sid);
+                }
+                realm.claimedTreasures = keep.ToArray();
+            }
+
+            StoreRealmManual(targetArtId);
+            if (withManual)
+            {
+                AiBreakthroughRoster(faction, raiseCap: false, grantArtId: offerArtId);
+                ShiftAttitude(faction, 6);
+                string offerName = MartialArts.Find(offerArtId)?.name ?? offerArtId;
+                return $"與{faction.Label}友誼切磋，以《{offerName}》抄本並潤筆銀 {cost} 兩換得《{targetArt.name}》（{targetArt.tier} 階）秘笈，已收入庫房！（態度 +6）";
+            }
+            return $"以厚禮銀 {cost} 兩懇請{faction.Label}許以拓印，順利取得《{targetArt.name}》（{targetArt.tier} 階）秘笈，已收入庫房！";
         }
 
         /// <summary>Player-facing unlock rule / status for a faction's arts (map and recruitment panels); null if none apply.</summary>
@@ -114,7 +255,12 @@ namespace Wuxia
         internal string FactionUltimateNews()
         {
             var lines = GrantFactionUltimates();
-            return lines.Count == 0 ? "" : "\n" + string.Join("\n", lines);
+            if (pendingArtNotices.Count > 0)
+            {
+                lines.AddRange(pendingArtNotices);
+                pendingArtNotices.Clear();
+            }
+            return lines.Count == 0 ? "" : "\n" + string.Join("\n", lines.Distinct());
         }
 
         /// <summary>

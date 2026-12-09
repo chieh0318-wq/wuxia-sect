@@ -86,11 +86,19 @@ namespace Wuxia
         }
         public string RelationWith(int shift) => RelationLabel(StanceWith(shift));
         private static string RelationLabel(string value) => value == "friendly" ? "友好" : value == "hostile" ? "敵對" : "中立";
-        /// <summary>v1129 S2ECON: 朝廷 = the five 中樞 offices plus the five 節度使 (all <c>special</c>). 黑山鐵騎 (military,
-        /// not special) and the four 外邦 (foreign) are ordinary 諸勢力 now — they no longer count as 朝廷.</summary>
-        public bool Court => LegacyCourt ? special || type is "court" or "military" or "foreign" : special || type == "court";
-        /// <summary>Editor A/B only (EconCheckV1129S2 WUXIA_S2ECON_LEGACY=1): the pre-S2ECON 15-member 朝廷.</summary>
+        public bool IsMinorPower => type is "court" or "military" or "foreign";
+        public bool Court => special || IsMinorPower;
+        // Retained for EconCheckV1129S2.
         internal static bool LegacyCourt;
+        public string AiStyleLabel => IsMinorPower ? "天下諸勢力" : aiPrimary switch
+        {
+            "warlord" => "窮兵黷武",
+            "expansion" => "開疆擴土",
+            "defense" => "守土自保",
+            "trade" => "重商逐利",
+            "prestige" => "清修揚名",
+            _ => "隨勢而動"
+        };
         /// <summary>草莽勢力: bandit / outlaw holds, weakly garrisoned and open to 率眾攻討.</summary>
         public bool Outlaw => type == "bandit" || type == "outlaw";
         public string TypeName => type switch
@@ -178,8 +186,10 @@ namespace Wuxia
         public IEnumerable<MapNode> Holdings(MapFaction faction) =>
             Nodes.Values.Where(node => faction.Controls(node.id));
 
-        public IEnumerable<MapFaction> Controllers(MapNode node) => Factions.Where(faction => faction.Controls(node.id))
+        public IEnumerable<MapFaction> Controllers(MapNode node) => Factions.Where(f => !f.IsMinorPower && f.Controls(node.id))
             .OrderByDescending(faction => faction.seat == node.id).ThenByDescending(faction => faction.disciples);
+
+        public IEnumerable<MapFaction> MinorPowersAt(MapNode node) => Factions.Where(f => f.IsMinorPower && f.seat == node.id);
 
         public IReadOnlyList<MapRoad> Connections(MapNode node) => connected[node.id];
 

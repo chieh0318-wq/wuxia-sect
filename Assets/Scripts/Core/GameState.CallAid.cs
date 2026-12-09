@@ -295,18 +295,21 @@ namespace Wuxia
                 .ToArray();
 
         /// <summary>v1129 S2C: one place that fills a 攻山 request's rosters (game and balance sim share it).</summary>
-        internal void FillAssaultRoster(BattleRequest req, MapFaction foe, IEnumerable<WarHelper> invited)
+        internal void FillAssaultRoster(BattleRequest req, MapFaction foe, IEnumerable<WarHelper> invited, bool isSeatBattle = true)
         {
             req.gateFaction = foe;
             req.gateMorale = GateMoraleFor(foe);
-            if (!GatePersonAvailable(foe.id, foe.leader))
+            string curLeader = FactionLeaderName(foe);
+            if (isSeatBattle && !GatePersonAvailable(foe.id, curLeader))
             {
                 req.enemyLeadName = foe.Label + "代掌門";
                 req.enemyLeadPortrait = "npc_am02";
             }
             req.minionNames = new[] { foe.Label + "守門弟子", foe.Label + "巡山門人", foe.Label + "護院" };
             req.keqingFoes = KeqingFoes(foe);
-            req.defenderNotables = DefenderNotables(foe).Where(n => GatePersonAvailable(foe.id, n.name)).ToArray();
+            var notables = DefenderNotables(foe)
+                .Where(n => GatePersonAvailable(foe.id, n.name) && n.name != curLeader && n.name != req.enemyLeadName);
+            req.defenderNotables = (isSeatBattle ? notables : notables.Take(1)).ToArray();
             req.foeGuests = DefenderLeagueHelpers(foe);
             req.allyGuests = LeagueAssaultHelpers(foe).Concat(invited ?? Array.Empty<WarHelper>()).ToArray();
         }

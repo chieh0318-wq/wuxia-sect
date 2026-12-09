@@ -29,7 +29,7 @@ namespace Wuxia
                 detail += "　基礎：" + numbers;
             string skill = AssignmentSystem.Relevance(action.id).Skill;
             if (skill != null && !RankSystem.IsCombat(skill))
-                detail += $"　{EffectText.LineName(skill)}經驗 +{BalanceV1126c.LifeSkill.xpPerTask}";
+                detail += $"　{EffectText.LineName(skill)}經驗 +{GameState.LifeXpForSkill(skill)}";
             return detail;
         }
 
@@ -117,8 +117,11 @@ namespace Wuxia
                 {
                     bool martial = RankSystem.IsCombat(line.id);
                     float progress = martial ? line.progress : state.WorkPractice(id, line.id)?.xp ?? 0;
-                    int max = martial ? GameState.MartialProgressMax : GameState.LifeProgressMax;
-                    readings[(id, EffectText.LineName(line.id))] = $"{line.rank}／{line.cap}　{progress:0.#}／{max}";
+                    int max = martial ? GameState.MartialProgressMaxFor(line) : GameState.LifeProgressMaxFor(line);
+                    bool atCap = !GameState.CanAdvance(line) && RankSystem.Index(line.rank) < RankSystem.Count - 1;
+                    readings[(id, EffectText.LineName(line.id))] = atCap
+                        ? $"{line.rank}／{line.cap}　蘊蓄 {progress:0.#}"
+                        : $"{line.rank}／{line.cap}　{progress:0.#}／{max}";
                 }
             }
             return readings;
@@ -177,16 +180,29 @@ namespace Wuxia
 
         private void OpenStudyOrders(string member, Action back)
         {
-            var arts = state.TrainingManuals(member).ToArray();
+            var arts = state.TrainingManuals(member)
+                .OrderByDescending(a => RankSystem.Index(a.tier))
+                .ThenBy(a => a.name)
+                .ToArray();
+            var studying = state.CurrentStudy(member, out _);
+            var memberLines = state.MemberLines(member);
+            var skillLevels = state.MemberSkillLevels(member);
             ui.ShowCreation("指派修習", new[] { state.StudyLabel(member),
-                arts.Length == 0 ? "尚無已習得的功法，可先修習基礎武學。" : "修滿目前上限後，門人將自選下一門武學。" },
+                arts.Length == 0 ? "尚無已習得的功法，可先修習基礎武學。" : "點選要優先精進的武學；撞到目前上限時仍可修習，心得將持續蘊蓄待突破後厚積薄發。" },
                 new[] { ("恢復自選", (Action)(() => Select(null))), ("返回", back) }, null);
             foreach (var art in arts)
             {
-                var line = state.MemberLines(member).FirstOrDefault(entry => entry.id == art.category);
-                Action run = GameState.CanAdvance(line) ? () => Select(art.id) : null;
-                ui.CreationChoice(art.name, GameState.MartialLineProgress(line), null, run, icon: UiKit.SkillIcon(art.category),
-                    hoverTip: () => ui.MartialArtTip(art, state.MemberLines(member), state, member));
+                var line = memberLines.FirstOrDefault(entry => entry.id == art.category);
+                bool canTrain = state.CanTrainArt(member, art);
+                bool active = studying?.id == art.id;
+                string shortLv = GameState.MartialArtShortLevel(art, memberLines, skillLevels);
+                string detailLv = GameState.MartialArtDetailLevel(art, memberLines, skillLevels);
+                string capHint = !GameState.CanAdvance(line) && canTrain ? "（續練蘊蓄，破境即發）" : "";
+                string title = $"{GameState.MartialArtTierBadge(art)}{art.name}　{shortLv}{(active ? "　【修習中】" : "")}";
+                string sub = $"{GameState.MartialLineProgress(line)}{capHint}{(string.IsNullOrEmpty(detailLv) ? "" : "　｜　" + detailLv)}";
+                Action run = canTrain ? () => Select(art.id) : null;
+                ui.CreationChoice(title, sub, null, run, icon: UiKit.SkillIcon(art.category),
+                    hoverTip: () => ui.MartialArtTip(art, memberLines, state, member));
             }
             void Select(string id)
             {

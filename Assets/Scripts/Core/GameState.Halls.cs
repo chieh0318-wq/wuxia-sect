@@ -162,25 +162,32 @@ namespace Wuxia
                 case "seclusion":
                 {
                     float amount = (2.5f + (level - 1)) * quality * TurnScale; // v1129 X: hall commands run every 旬
+                    float pts = amount * BalanceV1126c.Martial.drillProgress;
                     if (target == HeroId || string.IsNullOrEmpty(target))
                     {
-                        var line = RankSystem.Major(Protagonist.lines, Protagonist.major);
-                        StudyLine("martial", amount);
-                        return $"{Protagonist.name}閉關苦修，{EffectText.LineName(line?.id)}進度 +{amount * StudyMultiplier(line?.id ?? ""):0.0}" +
-                            (line == null ? "" : $"（{line.rank}／{line.cap}）");
+                        var line = CurrentStudyLine(HeroId) ?? RankSystem.Major(Protagonist.lines, Protagonist.major);
+                        float heroPts = pts * StudyMultiplier(line?.id ?? "");
+                        PracticeMartialLine(HeroId, line, heroPts);
+                        string sk = line != null ? AdvanceHeroSkillLevel(line.id, heroPts) : "";
+                        return $"{Protagonist.name}閉關苦修，{EffectText.LineName(line?.id)}進度 +{heroPts:0.#}" +
+                            (line == null ? "" : $"（{line.rank}／{line.cap}）") + (string.IsNullOrEmpty(sk) ? "" : "　" + sk);
                     }
                     var member = Disciples.FirstOrDefault(d => d.id == target);
-                    var best = RankSystem.BestCombat(member?.lines);
-                    TrainLine(best, amount);
+                    var best = CurrentStudyLine(target) ?? RankSystem.BestCombat(member?.lines);
+                    PracticeMartialLine(target, best, pts);
+                    string dSk = best != null ? AdvanceDiscipleSkillLevel(target, best.id, pts) : "";
                     return member == null ? "無人閉關。" :
-                        $"{member.name}閉關苦修，{EffectText.LineName(best?.id)}進度 +{amount:0.0}" + (best == null ? "" : $"（{best.rank}／{best.cap}）");
+                        $"{member.name}閉關苦修，{EffectText.LineName(best?.id)}進度 +{pts:0.#}" +
+                        (best == null ? "" : $"（{best.rank}／{best.cap}）") + (string.IsNullOrEmpty(dSk) ? "" : "　" + dSk);
                 }
                 case "forge":
                 {
                     float roll = UnityEngine.Random.value;
                     int grade = roll < forgeOdds[3] ? 3 : roll < forgeOdds[3] + forgeOdds[2] ? 2 : 1;
-                    string slot = Array.IndexOf(GearSlots, target) >= 0 ? target : GearSlots[0];
-                    return "鑄造堂爐火通紅，打成一件" + EquipFreshGear(MakeGear(slot, grade));
+                    string[] parts = (target ?? "").Split(':');
+                    string slot = Array.IndexOf(GearSlots, parts[0]) >= 0 ? parts[0] : GearSlots[0];
+                    string kind = parts.Length > 1 ? parts[1] : (slot == "武器" ? "random" : null);
+                    return "鑄造堂爐火通紅，打成一件" + StoreFreshGear(MakeGear(slot, grade, weaponKind: kind));
                 }
                 case "alchemy":
                 {
@@ -214,12 +221,15 @@ namespace Wuxia
                 }
                 case "lecture":
                     float lecture = 1.2f * quality * TurnScale * (HasProductionManual(worker, "ss_chuanxin") ? 1.15f : 1f); // v1129 X: hall commands run every 旬
+                    float lecturePts = lecture * BalanceV1126c.Martial.drillProgress;
                     foreach (var member in Disciples)
                     {
-                        TrainLine(RankSystem.BestCombat(member.lines), lecture);
+                        var best = CurrentStudyLine(member.id) ?? RankSystem.BestCombat(member.lines);
+                        PracticeMartialLine(member.id, best, lecturePts);
+                        if (best != null) AdvanceDiscipleSkillLevel(member.id, best.id, lecturePts);
                         member.loyalty = Mathf.Clamp(member.loyalty + 2, 0, 100);
                     }
-                    return $"{SparName(worker)}開壇傳功，全門弟子武學進度 +{lecture:0.0}、忠誠 +2。";
+                    return $"{SparName(worker)}開壇傳功，全門弟子武學進度 +{lecturePts:0.#}、忠誠 +2。";
             }
             return $"{function.name}完成。";
         }

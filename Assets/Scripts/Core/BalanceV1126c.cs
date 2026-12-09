@@ -13,7 +13,10 @@ namespace Wuxia
     public static class BalanceV1126c
     {
         [Serializable] public sealed class LifeSkillData
-        { public int xpPerTask = 12; public int xpPerLevel = 100; public int capGainPerTasks = 10; public int capMaxAboveStart = 2; }
+        {
+            public int xpPerTask = 15; public int xpPerLevel = 100; public int capGainPerTasks = 10; public int capMaxAboveStart = 2;
+            public int[] tierProgressMax = { 50, 75, 115, 180, 280, 450, 720, 1150, 1150 };
+        }
 
         /// <summary>
         /// Martial progress. progressMax points per tier; one 督促操練 (experience ≈ 1) adds drillProgress × tierGainPct[tier]%.
@@ -91,6 +94,14 @@ namespace Wuxia
         public static ReputationData Reputation => Data.reputation;
         public static SectData Sect => Data.sect;
         public static ActionOverride[] Actions => Data.actions;
+
+        /// <summary>v1150: XP needed to advance a life skill from <paramref name="tier"/> to the next tier (E=50 … SS=720).</summary>
+        public static int LifeProgressMaxFor(int tier)
+        {
+            int[] table = LifeSkill.tierProgressMax;
+            if (table == null || table.Length == 0) return Math.Max(1, LifeSkill.xpPerLevel);
+            return Math.Max(1, table[Math.Clamp(tier, 0, table.Length - 1)]);
+        }
 
         /// <summary>martial.tierGainPct for a tier index (E = 0 … SSS = 8); 100 when the table is short.</summary>
         public static int TierGainPct(int tier)

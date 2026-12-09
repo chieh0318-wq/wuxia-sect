@@ -81,6 +81,7 @@ namespace Wuxia
         private readonly List<BattleCombatant> order = new();
         private readonly List<BattleEvent> events = new();
         private readonly int intentSeed;
+        private readonly int initialEnemyCount, initialPartyCount;
         private int cursor;
         private readonly GateMorale gate;
         private readonly bool playerDefendsGate;
@@ -101,6 +102,7 @@ namespace Wuxia
         public int Round { get; private set; }
         public int PartyReserveCount => partyReserve.Count;
         public int EnemyReserveCount => enemyReserve.Count;
+        public int AliveEnemyCount => enemies.Count(u => u.Alive);
         public BattleCombatant Actor => Finished ? null : order[cursor];
         public bool Won => !enemies.Any(u => u.Alive) && enemyReserve.Count == 0;
         public bool Finished => Won || (!party.Any(u => u.Alive) && partyReserve.Count == 0);
@@ -112,9 +114,11 @@ namespace Wuxia
         {
             this.party = party;
             this.enemies = enemies;
+            initialPartyCount = this.party.Count;
+            initialEnemyCount = this.enemies.Count;
             var defender = party.FirstOrDefault(unit => unit.gateMorale != GateMorale.None);
             playerDefendsGate = defender != null;
-            gate = defender?.gateMorale ?? enemies.FirstOrDefault()?.gateMorale ?? GateMorale.None;
+            gate = defender?.gateMorale ?? enemies.FirstOrDefault(unit => unit.gateMorale != GateMorale.None)?.gateMorale ?? GateMorale.None;
             if (gate != GateMorale.None) DefenderMorale = OpeningMorale(gate);
             while (this.party.Count > MaxActivePerSide)
             {
@@ -139,8 +143,19 @@ namespace Wuxia
         /// The move behind a command id. v1124 C14: the acting fighter's own martial arts replace the generic
         /// 「skill」/「ultimate」 slots (e.g. 回雪劍 for 許雁), so labels, costs and effects follow each character.
         /// </summary>
+        private static readonly BattleSkill CoverMove = new()
+        {
+            id = "cover", label = "援護代擋", qi = 0, power = 0, allyTarget = true, all = false
+        };
+        private static readonly BattleSkill PartyGuardMove = new()
+        {
+            id = "party_guard", label = "金剛護陣", qi = 18, power = 0, allyTarget = true, all = true, status = "defend"
+        };
+
         public BattleSkill Skill(string id)
         {
+            if (id == "cover") return CoverMove;
+            if (id == "party_guard") return PartyGuardMove;
             var actor = Finished || cursor >= order.Count ? null : order[cursor];
             if (actor?.moves != null && actor.moves.TryGetValue(id, out var own) && catalog.Skills.TryGetValue(own, out var move))
                 return move;
@@ -155,6 +170,12 @@ namespace Wuxia
 
         public IEnumerable<BattleCombatant> RemainingTurns =>
             order.Skip(cursor).Where(unit => unit.Alive);
+
+        internal int EffectiveSpeed(BattleCombatant unit) =>
+            unit == null ? 0 : unit.speed + Effects(unit).Sum(s => s.speed);
+
+        internal IEnumerable<BattleCombatant> NextRoundOrder =>
+            party.Concat(enemies).Where(u => u.Alive).OrderByDescending(EffectiveSpeed).ThenByDescending(u => u.isPlayer);
 
         public (BattleSkill move, BattleCombatant target, string unavailable) PreviewIntent(BattleCombatant unit)
         {
@@ -198,6 +219,18 @@ namespace Wuxia
             if (actor.personalArts && ((id is "skill" or "ultimate") ||
                 (id.StartsWith("mv_", StringComparison.Ordinal) && !actor.knownMoves.Contains(id)))) return "未習得";
             var move = Skill(id);
+            if (id == "cover")
+            {
+                if (party.Count(u => u.Alive) <= 1) return "僅單人出戰無須援護";
+                if (target == null || target == actor || !target.Alive || !party.Contains(target)) return "請點擊場上一名隊友作為護衛對象";
+                return "";
+            }
+            if (id == "party_guard")
+            {
+                if (party.Count(u => u.Alive) <= 1) return "僅單人出戰無須護陣";
+                if (!actor.hasPartyGuard) return "須根骨 14／防禦天賦或拳槍內功 B 階";
+                return TurnQi(actor) < move.qi ? "內力不足" : "";
+            }
             if (!move.TargetsAllies && move.power > 0 && (target?.Alive != true || !enemies.Contains(target))) return "沒有目標";
             if ((move.qi > 0 || actor.knownMoves.Contains(id)) && Effects(actor).Any(status => status.seal)) return "已被封招";
             if (TurnQi(actor) < move.qi) return "內力不足";
@@ -225,6 +258,15 @@ namespace Wuxia
             if (Finished || (NeedsCommand && (command == null || Reason(command, target) != ""))) return events;
 
             var actor = Actor;
+            if (actor.guardTurns > 0)
+            {
+                actor.guardTurns--;
+                if (actor.guardTurns <= 0)
+                {
+                    actor.guardingTarget = null;
+                    actor.guardingAll = false;
+                }
+            }
             var expiring = actor.statuses.Keys.ToArray();
             int damage = TurnDamage(actor);
             if (damage > 0)
@@ -379,14 +421,59 @@ namespace Wuxia
                     .FirstOrDefault(move => move.qi <= qi && move.power > 0 && !move.telegraph)?.id ?? moveId;
             }
             var alive = party.Where(u => u.Alive).ToArray();
+            var shuffled = alive.OrderBy(_ => decision.Next()).ToArray();
+            var wounded = shuffled.Where(u => u.hp * 100 < u.maxHp * 55).OrderBy(u => (double)u.hp / u.maxHp).FirstOrDefault();
             double preference = decision.NextDouble();
-            var victim = preference < .5 ? alive.OrderBy(u => (double)u.hp / u.maxHp).First()
-                : preference < .8 ? alive.OrderByDescending(u => u.attack).First()
-                : alive[decision.Next(alive.Length)];
+            BattleCombatant victim;
+            if (wounded != null && preference < 0.35)
+                victim = wounded;
+            else if (preference < 0.60)
+                victim = shuffled[0];
+            else if (preference < 0.80)
+                victim = shuffled.OrderByDescending(u => u.attack).First();
+            else
+                victim = shuffled.OrderBy(u => u.outerDefense + u.innerDefense).First();
             return (Skill(moveId), victim);
         }
 
         // Uses current combatants and the non-critical roll endpoints without consuming RNG.
+        internal IEnumerable<BattleCombatant> AllPlayerUnits => party.Concat(partyReserve);
+        internal static int ElementCounter(string moveElement, string targetElement) => Counter(moveElement, targetElement);
+        internal bool HasEvade(BattleCombatant unit) => unit != null && Effects(unit).Any(s => s.evade);
+
+        internal static (float powerMult, float hitBonus, string label) WeaponAffinity(BattleCombatant actor, BattleSkill move)
+        {
+            if (actor == null || move == null || move.power <= 0 || move.allyTarget || string.IsNullOrEmpty(actor.weaponKind))
+                return (1f, 0f, null);
+            string cat = move.category;
+            if (string.IsNullOrEmpty(cat)) return (1f, 0f, null);
+            if (cat == actor.weaponKind)
+                return (1.15f, 0.05f, $"稱手契合（{GearItem.WeaponKindLabel(cat)}威力 +15%・命中 +5%）");
+            if (cat == "qinggong")
+                return (1.08f, 0f, "隨手御器（輕功威力 +8%）");
+            if (cat == "neigong")
+                return (1.08f, 0f, "真氣貫兵（內功威力 +8%）");
+            return (1f, 0f, null);
+        }
+
+        internal string PreviewAffinity(string moveId) =>
+            Actor == null || moveId == "item" ? null : WeaponAffinity(Actor, Skill(moveId)).label;
+
+        internal (float hitChance, float critChance, int counter, bool guaranteedEvade) PreviewOdds(string moveId, BattleCombatant target)
+        {
+            var actor = Actor;
+            if (actor == null) return (1f, 0f, 0, false);
+            var move = Skill(moveId);
+            int counter = Counter(move.element, target?.element);
+            float counterHitBonus = counter > 0 ? 0.10f : 0f;
+            var aff = WeaponAffinity(actor, move);
+            bool evading = HasEvade(target);
+            float miss = evading ? 1f : move.telegraph ? 0f
+                : Math.Clamp((target?.dodge ?? 0f) - actor.hit - actor.talentHit - counterHitBonus - aff.hitBonus, 0f, 0.75f);
+            float crit = Math.Clamp(actor.crit + actor.talentCrit, 0f, 1f);
+            return (1f - miss, crit, counter, evading);
+        }
+
         internal (int minDamage, int maxDamage, int healing, int healPerTarget) PreviewMove(string id, BattleCombatant target)
         {
             var actor = Actor;
@@ -409,6 +496,7 @@ namespace Wuxia
             int baseAttack = inner && actor.internalAttack > 0 ? actor.internalAttack : actor.attack;
             if (move.id == "attack") baseAttack += actor.talentBasicAttack;
             float attack = Effects(actor).Aggregate((float)baseAttack, (value, effect) => value * effect.attack);
+            var aff = WeaponAffinity(actor, move);
             var targets = move.all ? (actor.isPlayer ? enemies : party).Where(unit => unit.Alive) : new[] { target };
             int min = 0, max = 0;
             foreach (var victim in targets)
@@ -419,7 +507,7 @@ namespace Wuxia
                 double multiplier = counter > 0 ? 1.25 : counter < 0 ? .8 : 1;
                 float reduction = Effects(victim).Aggregate(1f, (value, effect) => value * effect.incoming);
                 reduction *= 1 - victim.talentReduction;
-                double damage = move.power * attack * attack / (attack + defense) * multiplier * reduction;
+                double damage = move.power * aff.powerMult * attack * attack / (attack + defense) * multiplier * reduction;
                 min += Math.Max(1, (int)Math.Round(damage * .95));
                 max += Math.Max(1, (int)Math.Round(damage * 1.05));
             }
@@ -429,6 +517,27 @@ namespace Wuxia
         private void Use(BattleCombatant actor, BattleSkill move, BattleCombatant target)
         {
             actor.qi = Math.Clamp(actor.qi - move.qi + move.restoreQi, 0, actor.maxQi);
+            if (move.id == "cover")
+            {
+                actor.guardingTarget = target;
+                actor.guardingAll = false;
+                actor.guardTurns = 1;
+                actor.guardReduction = actor.hasPartyGuard ? 0.45f : 0.35f;
+                Emit($"{actor.name} 踏步上前，本回合援護 {target.name}（減傷 {actor.guardReduction:P0}）！",
+                    actor, target, "援護就位", cue: "page", skill: move, recovery: true);
+                return;
+            }
+            if (move.id == "party_guard")
+            {
+                actor.guardingTarget = null;
+                actor.guardingAll = true;
+                actor.guardTurns = 2;
+                actor.guardReduction = 0.45f;
+                Apply(actor, "defend");
+                Emit($"{actor.name} 施展【金剛護陣】，護衛全體隊友 2 回合！",
+                    actor, actor, "金剛護陣", cue: "page", skill: move, recovery: true);
+                return;
+            }
             if (move.TargetsAllies || move.power == 0)
             {
                 var ownSide = (actor.isPlayer ? party : enemies).Where(u => u.Alive).ToArray();
@@ -469,11 +578,27 @@ namespace Wuxia
             int baseAttack = inner && actor.internalAttack > 0 ? actor.internalAttack : actor.attack;
             if (move.id == "attack") baseAttack += actor.talentBasicAttack;
             float attack = Effects(actor).Aggregate((float)baseAttack, (value, effect) => value * effect.attack);
-            foreach (var victim in targets)
+            var aff = WeaponAffinity(actor, move);
+            foreach (var rawVictim in targets)
             {
+                var victim = rawVictim;
                 if (!victim.Alive) continue;
+                float coverMult = 1f;
+                if (!move.all)
+                {
+                    var side = victim.isPlayer ? party : enemies;
+                    var protector = side.FirstOrDefault(g => g != victim && g.Alive && g.guardTurns > 0 && (g.guardingAll || g.guardingTarget == victim));
+                    if (protector != null)
+                    {
+                        Emit($"◆ {protector.name} 挺身援護，替 {victim.name} 擋下此擊！", protector, protector, "【援護代擋】", cue: "page", recovery: true);
+                        coverMult = 1f - protector.guardReduction;
+                        victim = protector;
+                    }
+                }
+                int counter = Counter(move.element, victim.element);
+                float counterHitBonus = counter > 0 ? 0.10f : 0f;
                 var evasion = Effects(victim).FirstOrDefault(status => status.evade);
-                if (evasion != null || (!move.telegraph && random.NextDouble() < Math.Clamp(victim.dodge - actor.hit - actor.talentHit, 0, .95f)))
+                if (evasion != null || (!move.telegraph && random.NextDouble() < Math.Clamp(victim.dodge - actor.hit - actor.talentHit - counterHitBonus - aff.hitBonus, 0, .75f)))
                 {
                     if (evasion != null) victim.statuses.Remove(evasion.id);
                     Emit($"{victim.name} 閃過了{actor.name}的{move.label}！", actor, victim, "閃避！");
@@ -482,14 +607,13 @@ namespace Wuxia
 
                 float defense = Effects(victim).Aggregate((float)(inner ? victim.innerDefense : victim.outerDefense),
                     (value, effect) => value * effect.defense);
-                int counter = Counter(move.element, victim.element);
                 double multiplier = counter > 0 ? 1.25 : counter < 0 ? .8 : 1;
-                float reduction = Effects(victim).Aggregate(1f, (value, effect) => value * effect.incoming);
+                float reduction = Effects(victim).Aggregate(1f, (value, effect) => value * effect.incoming) * coverMult;
                 double roll = random.NextDouble();
                 bool critical = roll >= 1 - Math.Clamp(actor.crit + actor.talentCrit, 0, 1);
                 reduction *= 1 - victim.talentReduction;
-                int amount = Math.Max(1, (int)Math.Round(move.power * attack * attack / (attack + defense) *
-                    multiplier * reduction * (.95 + roll * .1) * (critical ? 1.5 : 1)));
+                int amount = Math.Max(1, (int)Math.Round(move.power * aff.powerMult * attack * attack / (attack + defense) *
+                    multiplier * reduction * (.95 + roll * .1) * (critical ? (1.5 + actor.talentCritDmg) : 1)));
                 victim.hp = Math.Max(0, victim.hp - amount);
                 string element = counter > 0 ? " 剋制！" : counter < 0 ? " 被剋" : "";
                 string damageType = critical ? "暴擊" : "傷害";
@@ -543,12 +667,17 @@ namespace Wuxia
                 Emit($"◆ {next.name}倉促補位，與陣中尚未呼應（內力減半）。", next, next, "倉促補位", recovery: true);
                 return;
             }
+            if (!next.guest && next.gateRank == 2)
+            {
+                Emit($"★ 主將親臨！{next.name} 提兵壓陣上場（尚餘候補 {reserve.Count} 人）！", next, next, "主將壓陣！", recovery: true);
+                return;
+            }
             Emit($"◆ 援軍補位！{next.name} 躍入戰陣接戰（尚餘候補 {reserve.Count} 人）！", next, next, "援軍上陣！", recovery: true);
         }
 
         private void OnGateDefenderFell(BattleCombatant fallen, bool killed)
         {
-            int loss = fallen.gateRank switch { 2 => killed ? 55 : 40, 1 => killed ? 30 : 20, _ => 5 };
+            int loss = fallen.gateRank switch { 2 => killed ? 50 : 35, 1 => killed ? 22 : 15, _ => 5 };
             int morale = Math.Max(0, DefenderMorale.Value - loss);
             DefenderMorale = morale;
             leaderFell |= fallen.gateRank == 2;
@@ -562,13 +691,17 @@ namespace Wuxia
             };
             if (morale > threshold) return;
 
+            var defenders = playerDefendsGate ? party : enemies;
+            var reserves = playerDefendsGate ? partyReserve : enemyReserve;
+            int remaining = defenders.Count(u => u.Alive) + reserves.Count;
+            int initial = playerDefendsGate ? initialPartyCount : initialEnemyCount;
+            if (!leaderFell && remaining * 3 > initial) return;
+
             bool surrender = gate == GateMorale.Merchant && leaderFell;
             bool rout = leaderFell && gate != GateMorale.Renowned && morale == 0;
             bool CanLeave(BattleCombatant unit) => (rout && (surrender || unit.gateRank < 2))
                 || (unit.gateRank == 0 && (gate != GateMorale.Renowned || unit.hp * 3 <= unit.maxHp));
 
-            var defenders = playerDefendsGate ? party : enemies;
-            var reserves = playerDefendsGate ? partyReserve : enemyReserve;
             var waiting = reserves.ToArray();
             reserves.Clear();
             foreach (var unit in waiting.Where(unit => !CanLeave(unit))) reserves.Enqueue(unit);

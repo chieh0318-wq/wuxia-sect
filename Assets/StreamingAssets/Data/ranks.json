@@ -1,14 +1,14 @@
 {
   "tiers": [
-    { "id": "E", "name": "粗通皮毛", "color": "#6a6a66", "statMul": 0.8 },
-    { "id": "D", "name": "略有小成", "color": "#7a7568", "statMul": 0.9 },
-    { "id": "C", "name": "初窺門徑", "color": "#7c776d", "statMul": 1.0 },
-    { "id": "B", "name": "登堂入室", "color": "#9a6b3f", "statMul": 1.25 },
-    { "id": "A", "name": "爐火純青", "color": "#4f8a6a", "statMul": 1.6 },
-    { "id": "A+", "name": "出類拔萃", "color": "#2f8a8a", "statMul": 1.85 },
-    { "id": "S", "name": "一代名家", "color": "#c0442f", "statMul": 2.2 },
-    { "id": "SS", "name": "威震一方", "color": "#d26a2a", "statMul": 2.8 },
-    { "id": "SSS", "name": "登峰造極", "color": "#d9b45a", "statMul": 3.4 }
+    { "id": "E", "name": "粗通皮毛", "color": "#6a6a66", "statMul": 0.65 },
+    { "id": "D", "name": "略有小成", "color": "#7a7568", "statMul": 0.80 },
+    { "id": "C", "name": "初窺門徑", "color": "#7c776d", "statMul": 1.00 },
+    { "id": "B", "name": "登堂入室", "color": "#9a6b3f", "statMul": 1.35 },
+    { "id": "A", "name": "爐火純青", "color": "#4f8a6a", "statMul": 1.85 },
+    { "id": "A+", "name": "出類拔萃", "color": "#2f8a8a", "statMul": 2.20 },
+    { "id": "S", "name": "一代名家", "color": "#c0442f", "statMul": 2.70 },
+    { "id": "SS", "name": "威震一方", "color": "#d26a2a", "statMul": 3.55 },
+    { "id": "SSS", "name": "登峰造極", "color": "#d9b45a", "statMul": 4.60 }
   ],
   "martialFormula": "武學總階 = 最高的戰鬥技能線階位（神兵 effectiveRankDelta 加在有效階位上，不改變上限）；次高戰鬥線達 A／A+／S／SS 時額外提供雙修融通攻擊與內功威力 +4%／+6%／+9%／+12%。",
   "breakthroughs": [

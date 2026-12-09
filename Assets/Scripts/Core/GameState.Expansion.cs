@@ -8,11 +8,10 @@ namespace Wuxia
         internal static readonly (string name, int reputation, int disciples, int buildings, int silver, int materials, int councilLevel, int land)[] Scales =
         {
             ("草創", 0, 0, 0, 0, 0, 1, 30),
-            // v1126c PA3 / v1129: council level & materials required. The last field (land) is legacy only — since v1129 L
-            // courtyard land = 4 cells × unlocked lots (LandAtScale: 36/52/68/84) and this number is not used.
-            ("小有規模", 22, 10, 8, 24, 12, 2, 44),
-            ("一方大派", 50, 13, 11, 48, 24, 3, 60),
-            ("名門正宗", 85, 17, 15, 80, 40, 3, 78)
+            // v1149: rebalanced sect expansion thresholds so early turns focus on building disciples & reputation.
+            ("小有規模", 60, 18, 10, 80, 35, 2, 44),
+            ("一方大派", 140, 24, 14, 180, 75, 3, 60),
+            ("名門正宗", 260, 32, 18, 320, 130, 3, 78)
         };
 
         internal int SectScale => Mathf.Clamp(Story.sectScale, 0, Scales.Length - 1);
@@ -30,10 +29,13 @@ namespace Wuxia
             var next = Scales[SectScale + 1];
             if (BuildingLevel("council") < next.councilLevel)
                 return $"須先將【議事堂】升至 {next.councilLevel} 級（目前 {BuildingLevel("council")} 級）";
-            if (Reputation < next.reputation || Disciples.Count < next.disciples ||
-                Buildings.Count(building => building != null) < next.buildings)
-                return "聲望、弟子或建築尚未達標";
-            if (Silver < next.silver) return "銀兩不足";
+            int built = Buildings.Count(building => building != null);
+            var missing = new System.Collections.Generic.List<string>();
+            if (Reputation < next.reputation) missing.Add($"聲望 {Reputation}／{next.reputation}");
+            if (Disciples.Count < next.disciples) missing.Add($"弟子 {Disciples.Count}／{next.disciples}");
+            if (built < next.buildings) missing.Add($"建築 {built}／{next.buildings}");
+            if (missing.Count > 0) return $"尚缺：{string.Join("、", missing)}";
+            if (Silver < next.silver) return $"銀兩不足（須 {next.silver}）";
             if (Materials < next.materials) return $"材料不足（須 {next.materials}）";
             return ActionPoints < 1 ? "行動力不足" : null;
         }

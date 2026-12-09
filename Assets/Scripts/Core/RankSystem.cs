@@ -39,7 +39,8 @@ namespace Wuxia
         private static readonly string[] Tiers = { "E", "D", "C", "B", "A", "A+", "S", "SS", "SSS" };
         private static readonly string[] FallbackColors =
             { "#6a6a66", "#7a7568", "#7c776d", "#a37649", "#548461", "#4a918a", "#aa4234", "#db894e", "#e7bd64" };
-        private static readonly float[] Multipliers = { .8f, .9f, 1, 1.25f, 1.6f, 1.85f, 2.2f, 2.8f, 3.4f };
+        private static readonly float[] Multipliers = { .65f, .80f, 1f, 1.35f, 1.85f, 2.20f, 2.70f, 3.55f, 4.60f };
+        private static readonly float[] HpMultipliers = { .75f, .88f, 1f, 1.28f, 1.68f, 1.95f, 2.35f, 3.00f, 3.80f };
         /// <summary>Primary sect art (劍) base tiers before any creation pick; every other line starts one tier lower.</summary>
         internal const string PrimaryRank = "C", PrimaryCap = "B", BaseRank = "D", BaseCap = "C";
         internal static string Top => Tiers[Tiers.Length - 1];
@@ -81,6 +82,8 @@ namespace Wuxia
             float value = Catalog.tiers?.FirstOrDefault(entry => entry.id == tier)?.statMul ?? 0;
             return value > 0 ? value : Multipliers[Index(tier)];
         }
+
+        public static float HpMultiplier(string tier) => HpMultipliers[Index(tier)];
 
         internal static SkillLine[] ProtagonistSeed()
         {
@@ -165,6 +168,21 @@ namespace Wuxia
             return 0f;
         }
 
+        internal static int FlushProgress(SkillLine line)
+        {
+            if (line == null) return 0;
+            int gained = 0;
+            while (Index(line.rank) < Index(line.cap))
+            {
+                int need = BalanceV1126c.ProgressMaxFor(Index(line.rank));
+                if (line.progress < need) break;
+                line.progress -= need;
+                line.rank = At(Index(line.rank) + 1);
+                gained++;
+            }
+            return gained;
+        }
+
         internal static void Shift(SkillLine line, int delta, bool cap)
         {
             if (line == null)
@@ -172,6 +190,8 @@ namespace Wuxia
             if (cap)
                 line.cap = At(Index(line.cap) + delta);
             line.rank = At(Math.Min(Index(line.cap), Index(line.rank) + (cap ? 0 : delta)));
+            if (cap && delta > 0)
+                FlushProgress(line);
         }
 
         /// <summary>
@@ -186,6 +206,38 @@ namespace Wuxia
             int rank = Mathf.Clamp(Index(line.rank) + rankDelta, 0, Tiers.Length - 1);
             line.cap = At(Math.Max(cap, rank));
             line.rank = At(rank);
+            if (capDelta > 0)
+                FlushProgress(line);
+        }
+
+        /// <summary>v1151: steep life-skill cap curve (can reach SSS via practice alone, steep at high tiers).</summary>
+        internal static int LifeCapProgressMaxFor(int capTier) => capTier switch
+        {
+            0 => 40,   // E -> D
+            1 => 65,   // D -> C
+            2 => 100,  // C -> B
+            3 => 170,  // B -> A
+            4 => 300,  // A -> A+
+            5 => 550,  // A+ -> S
+            6 => 1000, // S -> SS
+            _ => 1800  // SS -> SSS
+        };
+
+        internal static float AddLifeCapProgress(SkillLine line, float amount)
+        {
+            if (line == null || amount <= 0f) return 0f;
+            int maxCap = Tiers.Length - 1;
+            float left = amount;
+            while (left > 0f && Index(line.cap) < maxCap)
+            {
+                int needMax = LifeCapProgressMaxFor(Index(line.cap));
+                float need = needMax - line.capProgress;
+                if (left < need) { line.capProgress += left; return 0f; }
+                left -= need;
+                line.capProgress = 0f;
+                line.cap = At(Index(line.cap) + 1);
+            }
+            return left;
         }
 
         /// <summary>v1129: progressive potential XP needed to raise a line's cap by 1 tier (harder at higher tiers).</summary>
@@ -227,15 +279,18 @@ namespace Wuxia
         {
             if (line == null || amount <= 0f) return 0f;
             float left = amount;
+            bool rose = false;
             while (left > 0f && Index(line.cap) < maxCap)
             {
                 int needMax = CapProgressMaxFor(Index(line.cap));
                 float need = needMax - line.capProgress;
-                if (left < need) { line.capProgress += left; return 0f; }
+                if (left < need) { line.capProgress += left; left = 0f; break; }
                 left -= need;
                 line.capProgress = 0f;
                 line.cap = At(Index(line.cap) + 1);
+                rose = true;
             }
+            if (rose) FlushProgress(line);
             return left;
         }
 

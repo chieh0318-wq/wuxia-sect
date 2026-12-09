@@ -35,6 +35,7 @@ namespace Wuxia
                 map.BattleRequested += StartMapAssaultBattle;
                 map.TreasureRequested += EnterTreasure; // v1124 C16
                 map.MasterChallengeRequested += StartMasterChallenge; // v1126b 決定 3
+                map.EnterStrongholdRequested += nodeId => { map?.Close(); SwitchToStronghold(nodeId); };
             }
             state.ChoosePatronEnvoy = (title, faction, send) => ui.ChoosePatronEnvoy(state, title, faction, send);
             map.Open(state);

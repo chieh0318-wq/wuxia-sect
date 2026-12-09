@@ -29,6 +29,7 @@ namespace Wuxia.EditorTools
         [MenuItem("Wuxia/Build Windows (Builds/Win)")]
         public static void BuildWindows()
         {
+            AudioManager.ValidateMusic();
             EnsureMainScene();
             var outputDirectory = Environment.GetEnvironmentVariable("WUXIA_BUILD_DIR");
             if (string.IsNullOrWhiteSpace(outputDirectory))

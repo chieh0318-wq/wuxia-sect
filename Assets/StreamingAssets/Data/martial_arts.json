@@ -2098,6 +2098,48 @@
       "attributeBonus": 1
     },
     {
+      "id": "songfeng_yin",
+      "name": "松風引",
+      "category": "music",
+      "tier": "C",
+      "source": "creation",
+      "how": "創角開局自選",
+      "slot": "skill",
+      "desc": "指拂琴弦，如松間風過；聲息相和，清氣自生。",
+      "holders": [],
+      "move": "mv_pingsha_luoyan",
+      "attribute": "qi",
+      "attributeBonus": 1
+    },
+    {
+      "id": "hanshui_dipu",
+      "name": "寒水笛譜",
+      "category": "music",
+      "tier": "B",
+      "source": "creation",
+      "how": "創角開局自選",
+      "slot": "skill",
+      "desc": "笛聲沿寒潭迴轉，一息綿長，水靜而氣行。",
+      "holders": [],
+      "move": "mv_pingsha_luoyan",
+      "attribute": "qi",
+      "attributeBonus": 1
+    },
+    {
+      "id": "yueluo_xiaojue",
+      "name": "月落簫訣",
+      "category": "music",
+      "tier": "A",
+      "source": "creation",
+      "how": "創角開局自選",
+      "slot": "ultimate",
+      "desc": "簫聲沉入山影，餘音未歇，一縷真氣已循周天。",
+      "holders": [],
+      "move": "mv_xiaoxiang_shuiyun",
+      "attribute": "qi",
+      "attributeBonus": 2
+    },
+    {
       "id": "pingsha_luoyan",
       "name": "平沙落雁",
       "category": "music",

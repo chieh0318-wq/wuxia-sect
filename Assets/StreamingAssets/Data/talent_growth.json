@@ -1,272 +1,784 @@
 {
-  "discipleMaxTalents": 5,
-  "commonLearn": [
-    {
-      "talentId": "trade_skill",
-      "skillId": "commerce", "minRank": "B",
-      "activity": "commerce", "minCount": 5,
-      "hint": "經商達 B 階，且經商／招賢歷練滿 5 次",
-      "quote": "銀貨往來久了，市井門道與人心冷暖自能一眼看穿。"
-    },
-    {
-      "talentId": "handy_builder",
-      "skillId": "construction", "minRank": "B",
-      "activity": "construction", "minCount": 3,
-      "hint": "營造達 B 階，且督造歷練滿 3 次",
-      "quote": "幾番親手起屋架樑，榫卯尺度已在掌中了然於胸。"
-    },
-    {
-      "talentId": "inspect_iron",
-      "skillId": "forging", "minRank": "C",
-      "activity": "forging", "minCount": 3,
-      "hint": "鍛造達 C 階，且鍛造歷練滿 3 次",
-      "quote": "看過千百回爐火青紅，如今單憑敲擊聲便能辨出鐵料良莠。"
-    },
-    {
-      "talentId": "pure_forge",
-      "skillId": "forging", "minRank": "B",
-      "activity": "forging", "minCount": 6,
-      "hint": "鍛造達 B 階，且鍛造歷練滿 6 次",
-      "quote": "百煉方成鋼，這回淬火之候終是拿捏得恰到好處。"
-    },
-    {
-      "talentId": "read_harvest",
-      "skillId": "farming", "minRank": "B",
-      "activity": "farming", "minCount": 5,
-      "hint": "耕作達 B 階，且農務歷練滿 5 次",
-      "quote": "觀雲色、捻土氣，來年收成豐歉已在心頭有數。"
-    },
-    {
-      "talentId": "patient_teacher",
-      "skillId": "teaching", "minRank": "B",
-      "activity": "teaching", "minCount": 5,
-      "hint": "教導達 B 階，且傳授／演武歷練滿 5 次",
-      "quote": "因材施教、點破迷津，看著同門長進自己也多了一層領悟。"
-    },
-    {
-      "talentId": "sure_promise",
-      "attrKey": "cha", "minAttr": 13,
-      "activity": "diplomacy", "minCount": 4,
-      "hint": "魅力達 13，且外交／說項歷練滿 4 次",
-      "quote": "江湖走動講究一諾千金，言出必行方能教各方折服。"
-    },
-    {
-      "talentId": "iron_shirt",
-      "attrKey": "con", "minAttr": 13,
-      "activity": "combat", "minCount": 6,
-      "hint": "根骨達 13，且修練／實戰歷練滿 6 次",
-      "quote": "日復一日抗擊打磨，筋骨皮膜漸如鐵石般堅韌。"
-    },
-    {
-      "talentId": "stone_body",
-      "attrKey": "con", "minAttr": 14,
-      "activity": "combat", "minCount": 8,
-      "hint": "根骨達 14，且修練／實戰歷練滿 8 次",
-      "quote": "站樁如松、氣血渾厚，尋常拳腳已難撼動分毫。"
-    },
-    {
-      "talentId": "broad_qi",
-      "skillId": "neigong", "minRank": "B",
-      "activity": "combat", "minCount": 6,
-      "hint": "內功達 B 階，且修練／實戰歷練滿 6 次",
-      "quote": "丹田吐納日久，真氣綿長如深淵流水、生生不息。"
-    },
-    {
-      "talentId": "swift_feet",
-      "skillId": "qinggong", "minRank": "C",
-      "activity": "travel", "minCount": 4,
-      "hint": "輕功達 C 階，且探險／外派歷練滿 4 次",
-      "quote": "山道奔走慣了，起落騰挪間自然快人半步。"
-    },
-    {
-      "talentId": "wind_speed",
-      "skillId": "qinggong", "minRank": "B",
-      "activity": "travel", "minCount": 7,
-      "hint": "輕功達 B 階，且探險／外派歷練滿 7 次",
-      "quote": "身形起落如風掠林梢，未等對手抬手我已搶占先機。"
-    },
-    {
-      "talentId": "keen_eye",
-      "skillId": "any_combat", "minRank": "B",
-      "activity": "combat", "minCount": 6,
-      "hint": "任一戰鬥武學達 B 階，且修練／實戰滿 6 次",
-      "quote": "對敵拆招多了，對手肩肘微動便知其破綻所在。"
-    },
-    {
-      "talentId": "side_step",
-      "attrKey": "agi", "minAttr": 14,
-      "activity": "combat", "minCount": 6,
-      "hint": "身法達 14，且修練／實戰歷練滿 6 次",
-      "quote": "臨陣不慌，側身半寸便能卸去來鋒。"
-    },
-    {
-      "talentId": "needle_gap",
-      "skillId": "any_combat", "minRank": "A",
-      "activity": "combat", "minCount": 9,
-      "hint": "任一戰鬥武學達 A 階，且修練／實戰滿 9 次",
-      "quote": "於電光石火間直取要害，一招見血方為上乘。"
-    },
-    {
-      "talentId": "brute_force",
-      "attrKey": "str", "minAttr": 13,
-      "activity": "combat", "minCount": 5,
-      "hint": "武力達 13，且修練／實戰歷練滿 5 次",
-      "quote": "揮兵舉石久成習慣，臂力沉重更勝往昔。"
-    },
-    {
-      "talentId": "heavy_force",
-      "attrKey": "str", "minAttr": 15,
-      "activity": "combat", "minCount": 9,
-      "hint": "武力達 15，且修練／實戰歷練滿 9 次",
-      "quote": "氣貫雙臂、勢大力沉，每一擊皆有開碑裂石之威。"
-    },
-    {
-      "talentId": "weighted_strike",
-      "skillId": "any_combat", "minRank": "B",
-      "activity": "combat", "minCount": 5,
-      "hint": "任一戰鬥武學達 B 階，且修練／實戰滿 5 次",
-      "quote": "沉肩墜肘、發力於腰，尋常平招亦能打出重手。"
-    }
-  ],
-  "rareInsight": [
-    {
-      "talentId": "diamond_body",
-      "minWit": 13, "minLuk": 12, "minCombatRank": "A+",
-      "chancePct": 10,
-      "quote": "生死一線間橫練氣機貫通，筋骨宛若金剛不壞！"
-    },
-    {
-      "talentId": "travel_light",
-      "minWit": 12, "minLuk": 13, "minCombatRank": "B",
-      "chancePct": 12,
-      "quote": "翻山越嶺如履平地，行旅之間竟悟出縮地成寸的步韻！"
-    },
-    {"talentId": "tianzong", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
-    {"talentId": "wangzuo", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
-    {"talentId": "p_sword", "minCombatRank": "SS", "minWit": 12, "minLuk": 11, "chancePct": 12},
-    {"talentId": "p_blade", "minCombatRank": "SS", "minWit": 12, "minLuk": 11, "chancePct": 12},
-    {"talentId": "p_fist", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
-    {"talentId": "p_polearm", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
-    {"talentId": "p_hidden", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
-    {"talentId": "p_breath", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
-    {"talentId": "p_music", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
-    {"talentId": "p_step", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
-    {"talentId": "p_hermit", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
-    {"talentId": "p_teacher", "minCombatRank": "S", "minWit": 12, "minLuk": 11, "chancePct": 12},
-    {"talentId": "p_wanderer", "minCombatRank": "SS", "minWit": 12, "minLuk": 11, "chancePct": 12}
-  ],
-  "upgrades": [
-    {
-      "fromId": "inspect_iron", "toId": "pure_forge",
-      "skillId": "forging", "minRank": "B", "activity": "forging", "minCount": 5,
-      "hint": "鍛造達 B 階、鍛造歷練滿 5 次",
-      "quote": "由相鐵辨材步入爐火純青，鍛造火候已臻化境！"
-    },
-    {
-      "fromId": "swift_feet", "toId": "wind_speed",
-      "skillId": "qinggong", "minRank": "B", "activity": "travel", "minCount": 6,
-      "hint": "輕功達 B 階、探險／外派歷練滿 6 次",
-      "quote": "足下生風，昔日捷足之勢已化作迅捷如風！"
-    },
-    {
-      "fromId": "brute_force", "toId": "heavy_force", "heroSkillId": "any_combat", "heroMinRank": "B",
-      "attrKey": "str", "minAttr": 15, "activity": "combat", "minCount": 8,
-      "hint": "武力達 15、修練／實戰滿 8 次",
-      "quote": "蠻力歸於勁道，化作勢大力沉的真正剛猛！"
-    },
-    {
-      "fromId": "iron_shirt", "toId": "diamond_body",
-      "attrKey": "con", "minAttr": 16, "skillId": "any_combat", "minRank": "A+", "activity": "combat", "minCount": 12,
-      "hint": "根骨達 16、任一武學達 A+、實戰修練滿 12 次",
-      "quote": "鐵布衫底子歷經千錘百鍊，終成金剛不壞之軀！"
-    },
-    {
-      "fromId": "jianxin", "toId": "jianchi",
-      "skillId": "sword", "minRank": "A", "activity": "combat", "minCount": 10,
-      "hint": "劍法達 A 階、修練／實戰滿 10 次",
-      "quote": "劍心初萌化作人劍合一，至此方知何謂劍癡！"
-    },
-    {
-      "fromId": "daoke", "toId": "daohun",
-      "skillId": "blade", "minRank": "A", "activity": "combat", "minCount": 10,
-      "hint": "刀法達 A 階、修練／實戰滿 10 次",
-      "quote": "橫刀在手殺氣自生，刀意凝鍊已成刀魂！"
-    },
-    {
-      "fromId": "quanjiao", "toId": "tiezhang",
-      "skillId": "fist", "minRank": "A", "activity": "combat", "minCount": 10,
-      "hint": "拳掌達 A 階、修練／實戰滿 10 次",
-      "quote": "拳風剛烈、掌力沉雄，雙掌已煉成鐵掌之威！"
-    },
-    {
-      "fromId": "qiangbang", "toId": "bawang",
-      "skillId": "polearm", "minRank": "A", "activity": "combat", "minCount": 10,
-      "hint": "槍棍達 A 階、修練／實戰滿 10 次",
-      "quote": "大槍如龍破陣無雙，丈八之勇響徹江湖！"
-    },
-    {
-      "fromId": "lieyan", "toId": "feizhen",
-      "skillId": "hidden", "minRank": "A", "activity": "combat", "minCount": 10,
-      "hint": "暗器達 A 階、修練／實戰滿 10 次",
-      "quote": "百步穿楊、指尖飛針，暗器手法已登神手之境！"
-    },
-    {
-      "fromId": "qingling", "toId": "lingxu",
-      "skillId": "qinggong", "minRank": "A", "activity": "travel", "minCount": 8,
-      "hint": "輕功達 A 階、探險／外派歷練滿 8 次",
-      "quote": "踏雪無痕、御風凌虛，身法已超脫凡俗！"
-    },
-    {
-      "fromId": "tuna", "toId": "lingtai",
-      "skillId": "neigong", "minRank": "A", "activity": "combat", "minCount": 10,
-      "hint": "內功達 A 階、修練／實戰滿 10 次",
-      "quote": "周天圓融、萬念俱寂，丹田終臻靈台清明之境！"
-    },
-    {
-      "fromId": "zhiyin", "toId": "xianwai",
-      "skillId": "music", "minRank": "A", "activity": "combat", "minCount": 10,
-      "hint": "音律達 A 階、修練／實戰滿 10 次",
-      "quote": "絃歇音猶在，方知一曲盡處別有深意！"
-    },
-    {"fromId": "jianchi", "toId": "p_sword", "skillId": "sword", "minRank": "SS", "hint": "劍法 SS"},
-    {"fromId": "daohun", "toId": "p_blade", "skillId": "blade", "minRank": "SS", "hint": "刀法 SS"},
-    {"fromId": "tiezhang", "toId": "p_fist", "skillId": "fist", "minRank": "S", "hint": "拳掌 S"},
-    {"fromId": "bawang", "toId": "p_polearm", "skillId": "polearm", "minRank": "S", "hint": "槍棍 S"},
-    {"fromId": "feizhen", "toId": "p_hidden", "skillId": "hidden", "minRank": "S", "hint": "暗器 S"},
-    {"fromId": "lingtai", "toId": "p_breath", "skillId": "neigong", "minRank": "S", "hint": "內功 S"},
-    {"fromId": "xianwai", "toId": "p_music", "skillId": "music", "minRank": "S", "hint": "音律 S"},
-    {"fromId": "lingxu", "toId": "p_step", "skillId": "qinggong", "minRank": "S", "hint": "輕功 S"}
-  ],
-  "cleanseNegative": [
-    {
-      "flawId": "jiushang",
-      "attrKey": "con", "minAttr": 13, "activity": "combat", "minCount": 24,
-      "hint": "根骨達 13 且調養／修練滿 24 次",
-      "quote": "長年調息養傷、強健筋骨，昔日舊傷暗疾終得痊癒！"
-    },
-    {
-      "flawId": "dunwu",
-      "skillId": "any_combat", "minRank": "A+",
-      "hint": "任一戰鬥武學修至 A+ 階（創角最高 A，須入門後苦練）",
-      "quote": "勤能補拙、水滴石穿，多年苦練終破駑鈍之障！"
-    },
-    {
-      "flawId": "kouzhuo",
-      "attrKey": "cha", "minAttr": 13, "activity": "diplomacy", "minCount": 8,
-      "hint": "魅力達 13 且外交／說項歷練滿 8 次",
-      "quote": "歷經諸多江湖折衝，如今言談舉止已從容有度！"
-    },
-    {
-      "flawId": "choujia",
-      "minReputation": 45,
-      "hint": "門派聲望達 45（或化解太行宿怨）",
-      "quote": "山門聲威日隆、恩怨漸清，昔日仇家已不敢再輕易犯境！"
-    },
-    {
-      "flawId": "jiatu",
-      "minSilver": 250,
-      "hint": "門派銀兩累積達 250",
-      "quote": "庫藏豐盈、生計無虞，早年家徒四壁的窘境已成過往！"
-    }
-  ]
+    "discipleMaxTalents":  5,
+    "commonLearn":  [
+                        {
+                            "talentId":  "trade_skill",
+                            "skillId":  "commerce",
+                            "minRank":  "B",
+                            "activity":  "commerce",
+                            "minCount":  5,
+                            "hint":  "經商達 B 階，且經商／招賢歷練滿 5 次",
+                            "quote":  "銀貨往來久了，市井門道與人心冷暖自能一眼看穿。"
+                        },
+                        {
+                            "talentId":  "handy_builder",
+                            "skillId":  "construction",
+                            "minRank":  "B",
+                            "activity":  "construction",
+                            "minCount":  3,
+                            "hint":  "營造達 B 階，且督造歷練滿 3 次",
+                            "quote":  "幾番親手起屋架樑，榫卯尺度已在掌中了然於胸。"
+                        },
+                        {
+                            "talentId":  "inspect_iron",
+                            "skillId":  "forging",
+                            "minRank":  "C",
+                            "activity":  "forging",
+                            "minCount":  3,
+                            "hint":  "鍛造達 C 階，且鍛造歷練滿 3 次",
+                            "quote":  "看過千百回爐火青紅，如今單憑敲擊聲便能辨出鐵料良莠。"
+                        },
+                        {
+                            "talentId":  "pure_forge",
+                            "skillId":  "forging",
+                            "minRank":  "B",
+                            "activity":  "forging",
+                            "minCount":  6,
+                            "hint":  "鍛造達 B 階，且鍛造歷練滿 6 次",
+                            "quote":  "百煉方成鋼，這回淬火之候終是拿捏得恰到好處。"
+                        },
+                        {
+                            "talentId":  "read_harvest",
+                            "skillId":  "farming",
+                            "minRank":  "B",
+                            "activity":  "farming",
+                            "minCount":  5,
+                            "hint":  "耕作達 B 階，且農務歷練滿 5 次",
+                            "quote":  "觀雲色、捻土氣，來年收成豐歉已在心頭有數。"
+                        },
+                        {
+                            "talentId":  "patient_teacher",
+                            "skillId":  "teaching",
+                            "minRank":  "B",
+                            "activity":  "teaching",
+                            "minCount":  5,
+                            "hint":  "教導達 B 階，且傳授／演武歷練滿 5 次",
+                            "quote":  "因材施教、點破迷津，看著同門長進自己也多了一層領悟。"
+                        },
+                        {
+                            "talentId":  "sure_promise",
+                            "attrKey":  "cha",
+                            "minAttr":  13,
+                            "activity":  "diplomacy",
+                            "minCount":  4,
+                            "hint":  "魅力達 13，且外交／說項歷練滿 4 次",
+                            "quote":  "江湖走動講究一諾千金，言出必行方能教各方折服。"
+                        },
+                        {
+                            "talentId":  "iron_shirt",
+                            "attrKey":  "con",
+                            "minAttr":  13,
+                            "activity":  "combat",
+                            "minCount":  6,
+                            "hint":  "根骨達 13，且修練／實戰歷練滿 6 次",
+                            "quote":  "日復一日抗擊打磨，筋骨皮膜漸如鐵石般堅韌。"
+                        },
+                        {
+                            "talentId":  "stone_body",
+                            "attrKey":  "con",
+                            "minAttr":  14,
+                            "activity":  "combat",
+                            "minCount":  8,
+                            "hint":  "根骨達 14，且修練／實戰歷練滿 8 次",
+                            "quote":  "站樁如松、氣血渾厚，尋常拳腳已難撼動分毫。"
+                        },
+                        {
+                            "talentId":  "broad_qi",
+                            "skillId":  "neigong",
+                            "minRank":  "B",
+                            "activity":  "combat",
+                            "minCount":  6,
+                            "hint":  "內功達 B 階，且修練／實戰歷練滿 6 次",
+                            "quote":  "丹田吐納日久，真氣綿長如深淵流水、生生不息。"
+                        },
+                        {
+                            "talentId":  "swift_feet",
+                            "skillId":  "qinggong",
+                            "minRank":  "C",
+                            "activity":  "travel",
+                            "minCount":  4,
+                            "hint":  "輕功達 C 階，且探險／外派歷練滿 4 次",
+                            "quote":  "山道奔走慣了，起落騰挪間自然快人半步。"
+                        },
+                        {
+                            "talentId":  "wind_speed",
+                            "skillId":  "qinggong",
+                            "minRank":  "B",
+                            "activity":  "travel",
+                            "minCount":  7,
+                            "hint":  "輕功達 B 階，且探險／外派歷練滿 7 次",
+                            "quote":  "身形起落如風掠林梢，未等對手抬手我已搶占先機。"
+                        },
+                        {
+                            "talentId":  "keen_eye",
+                            "skillId":  "any_combat",
+                            "minRank":  "B",
+                            "activity":  "combat",
+                            "minCount":  6,
+                            "hint":  "任一戰鬥武學達 B 階，且修練／實戰滿 6 次",
+                            "quote":  "對敵拆招多了，對手肩肘微動便知其破綻所在。"
+                        },
+                        {
+                            "talentId":  "side_step",
+                            "attrKey":  "agi",
+                            "minAttr":  14,
+                            "activity":  "combat",
+                            "minCount":  6,
+                            "hint":  "身法達 14，且修練／實戰歷練滿 6 次",
+                            "quote":  "臨陣不慌，側身半寸便能卸去來鋒。"
+                        },
+                        {
+                            "talentId":  "needle_gap",
+                            "skillId":  "any_combat",
+                            "minRank":  "A",
+                            "activity":  "combat",
+                            "minCount":  9,
+                            "hint":  "任一戰鬥武學達 A 階，且修練／實戰滿 9 次",
+                            "quote":  "於電光石火間直取要害，一招見血方為上乘。"
+                        },
+                        {
+                            "talentId":  "brute_force",
+                            "attrKey":  "str",
+                            "minAttr":  13,
+                            "activity":  "combat",
+                            "minCount":  5,
+                            "hint":  "武力達 13，且修練／實戰歷練滿 5 次",
+                            "quote":  "揮兵舉石久成習慣，臂力沉重更勝往昔。"
+                        },
+                        {
+                            "talentId":  "heavy_force",
+                            "attrKey":  "str",
+                            "minAttr":  15,
+                            "activity":  "combat",
+                            "minCount":  9,
+                            "hint":  "武力達 15，且修練／實戰歷練滿 9 次",
+                            "quote":  "氣貫雙臂、勢大力沉，每一擊皆有開碑裂石之威。"
+                        },
+                        {
+                            "talentId":  "weighted_strike",
+                            "skillId":  "any_combat",
+                            "minRank":  "B",
+                            "activity":  "combat",
+                            "minCount":  5,
+                            "hint":  "任一戰鬥武學達 B 階，且修練／實戰滿 5 次",
+                            "quote":  "沉肩墜肘、發力於腰，尋常平招亦能打出重手。"
+                        }
+                    ],
+    "rareInsight":  [
+                        {
+                            "talentId":  "diamond_body",
+                            "minCombatRank":  "B",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  55,
+                            "quote":  "生死一線間橫練氣機貫通，筋骨宛若金剛不壞！"
+                        },
+                        {
+                            "talentId":  "travel_light",
+                            "minCombatRank":  "C",
+                            "minWit":  10,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "翻山越嶺如履平地，行旅之間竟悟出縮地成寸的步韻！"
+                        },
+                        {
+                            "talentId":  "baidu_buqin",
+                            "minCombatRank":  "C",
+                            "minWit":  10,
+                            "minLuk":  10,
+                            "chancePct":  65,
+                            "quote":  "藥石洗髓、寒暑不侵，周身氣血已成百毒難近之軀！"
+                        },
+                        {
+                            "talentId":  "juejing_fengsheng",
+                            "minCombatRank":  "C",
+                            "minWit":  10,
+                            "minLuk":  10,
+                            "chancePct":  65,
+                            "quote":  "死裡逃生的一瞬，反手出招竟比平時更快三分！"
+                        },
+                        {
+                            "talentId":  "gubei_yinxin",
+                            "minCombatRank":  "C",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  65,
+                            "quote":  "枯坐古碑前觀摩刻痕半日，胸中豁然貫通！"
+                        },
+                        {
+                            "talentId":  "yunyou_sifang",
+                            "minCombatRank":  "C",
+                            "minWit":  10,
+                            "minLuk":  10,
+                            "chancePct":  65,
+                            "quote":  "踏遍關山渡口，江湖人情與腳程皆已練就一身本事！"
+                        },
+                        {
+                            "talentId":  "jianchi",
+                            "minCombatRank":  "B",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "見天地萬象皆可為劍，心中劍意已入癡境！"
+                        },
+                        {
+                            "talentId":  "daohun",
+                            "minCombatRank":  "B",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "刀風未至而氣勢先奪人，刀魂已然成形！"
+                        },
+                        {
+                            "talentId":  "tiezhang",
+                            "minCombatRank":  "B",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "掌風沉雄如鐵鑄，一擊之下金石皆裂！"
+                        },
+                        {
+                            "talentId":  "bawang",
+                            "minCombatRank":  "B",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "長兵揮舞如龍破陣，勇冠三軍之勢已成！"
+                        },
+                        {
+                            "talentId":  "feizhen",
+                            "minCombatRank":  "B",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "指尖勁氣微吐，飛針破空已有百步穿楊之準！"
+                        },
+                        {
+                            "talentId":  "lingxu",
+                            "minCombatRank":  "B",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "足不沾塵、御風而行，身法已漸脫凡俗！"
+                        },
+                        {
+                            "talentId":  "lingtai",
+                            "minCombatRank":  "B",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "萬念俱寂、靈台朗照，周天運轉渾然無礙！"
+                        },
+                        {
+                            "talentId":  "xianwai",
+                            "minCombatRank":  "B",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "絃外有餘音，音律與真氣交融已臻妙境！"
+                        },
+                        {
+                            "talentId":  "yixin",
+                            "minCombatRank":  "C",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "見傷患疾苦而心生悲憫，懸壺手法更添一分精微。"
+                        },
+                        {
+                            "talentId":  "yaowang",
+                            "minCombatRank":  "C",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "辨百草性味、控丹爐火候，已得藥王遺脈三分真傳！"
+                        },
+                        {
+                            "talentId":  "taozhu",
+                            "minCombatRank":  "C",
+                            "minWit":  10,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "貨殖之道貴在順勢而為，市井脈絡已瞭然於心。"
+                        },
+                        {
+                            "talentId":  "chuandao",
+                            "minCombatRank":  "C",
+                            "minWit":  10,
+                            "minLuk":  10,
+                            "chancePct":  60,
+                            "quote":  "授徒解惑間反覆印證所學，教導之才大進！"
+                        },
+                        {
+                            "talentId":  "fuxing",
+                            "minCombatRank":  "C",
+                            "minWit":  10,
+                            "minLuk":  11,
+                            "chancePct":  60,
+                            "quote":  "逢凶化吉、機緣自來，彷彿冥冥中自有福星相隨。"
+                        },
+                        {
+                            "talentId":  "wuxing",
+                            "minCombatRank":  "B",
+                            "minWit":  12,
+                            "minLuk":  10,
+                            "chancePct":  55,
+                            "quote":  "觸類旁通、舉一反三，腦海清明更勝往昔！"
+                        },
+                        {
+                            "talentId":  "tianxuan",
+                            "minCombatRank":  "B",
+                            "minWit":  10,
+                            "minLuk":  12,
+                            "chancePct":  55,
+                            "quote":  "冥冥之中屢得天時相助，每逢險局皆能化險為夷！"
+                        },
+                        {
+                            "talentId":  "qigu",
+                            "minCombatRank":  "B",
+                            "minWit":  10,
+                            "minLuk":  10,
+                            "chancePct":  55,
+                            "quote":  "筋骨經脈漸開，體魄竟顯出異於常人的奇骨之相！"
+                        },
+                        {
+                            "talentId":  "zhuanjing",
+                            "minCombatRank":  "B",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  55,
+                            "quote":  "棄繁就簡、專注一門，拳腳兵刃威力頓增！"
+                        },
+                        {
+                            "talentId":  "wuxiang_xinfa",
+                            "minCombatRank":  "A",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "不拘一招一式，無相心法運轉之際，萬法皆為我用！"
+                        },
+                        {
+                            "talentId":  "tianji_suance",
+                            "minCombatRank":  "A",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "運籌帷幄、洞燭機先，山門內外大小事務皆盡入算中！"
+                        },
+                        {
+                            "talentId":  "tianzong",
+                            "minCombatRank":  "S",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "天縱奇才之氣終究破繭而出，武道瓶頸豁然洞開！"
+                        },
+                        {
+                            "talentId":  "wangzuo",
+                            "minCombatRank":  "S",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "既有經緯之才又得江湖歷練，終成一方王佐之器！"
+                        },
+                        {
+                            "talentId":  "p_sword",
+                            "minCombatRank":  "SS",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "寒光一閃照大雪，劍道已臻絕巔！"
+                        },
+                        {
+                            "talentId":  "p_blade",
+                            "minCombatRank":  "SS",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "橫刀斷雨、鋒芒所向無堅不摧！"
+                        },
+                        {
+                            "talentId":  "p_fist",
+                            "minCombatRank":  "S",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "空山聽雷動，雙掌之中自有開山裂石之威！"
+                        },
+                        {
+                            "talentId":  "p_polearm",
+                            "minCombatRank":  "S",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "雁門孤槍鎮北疆，大槍一抖萬夫莫敵！"
+                        },
+                        {
+                            "talentId":  "p_hidden",
+                            "minCombatRank":  "S",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "寒燈落星影，暗器出手已是例無虛發！"
+                        },
+                        {
+                            "talentId":  "p_breath",
+                            "minCombatRank":  "S",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "玄關抱月、丹田圓融，真氣生生不息！"
+                        },
+                        {
+                            "talentId":  "p_music",
+                            "minCombatRank":  "S",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "廣陵遺韻驚風雲，一曲既出攝人心魄！"
+                        },
+                        {
+                            "talentId":  "p_step",
+                            "minCombatRank":  "S",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "踏霧渡江如履平地，身法已入出神之境！"
+                        },
+                        {
+                            "talentId":  "p_hermit",
+                            "minCombatRank":  "S",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "石室藏春養浩然，不動如山而內蘊千鈞！"
+                        },
+                        {
+                            "talentId":  "p_teacher",
+                            "minCombatRank":  "S",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "薪火入松長青不熄，門下弟子皆受其澤！"
+                        },
+                        {
+                            "talentId":  "p_wanderer",
+                            "minCombatRank":  "SS",
+                            "minWit":  11,
+                            "minLuk":  10,
+                            "chancePct":  75,
+                            "quote":  "孤舟問渡天地寬，萬里江湖朝發夕至！"
+                        }
+                    ],
+    "upgrades":  [
+                     {
+                         "fromId":  "inspect_iron",
+                         "toId":  "pure_forge",
+                         "skillId":  "forging",
+                         "minRank":  "B",
+                         "activity":  "forging",
+                         "minCount":  5,
+                         "hint":  "鍛造達 B 階、鍛造歷練滿 5 次",
+                         "quote":  "由相鐵辨材步入爐火純青，鍛造火候已臻化境！"
+                     },
+                     {
+                         "fromId":  "swift_feet",
+                         "toId":  "wind_speed",
+                         "skillId":  "qinggong",
+                         "minRank":  "B",
+                         "activity":  "travel",
+                         "minCount":  6,
+                         "hint":  "輕功達 B 階、探險／外派歷練滿 6 次",
+                         "quote":  "足下生風，昔日捷足之勢已化作迅捷如風！"
+                     },
+                     {
+                         "fromId":  "brute_force",
+                         "toId":  "heavy_force",
+                         "heroSkillId":  "any_combat",
+                         "heroMinRank":  "B",
+                         "attrKey":  "str",
+                         "minAttr":  15,
+                         "activity":  "combat",
+                         "minCount":  8,
+                         "hint":  "武力達 15、修練／實戰滿 8 次",
+                         "quote":  "蠻力歸於勁道，化作勢大力沉的真正剛猛！"
+                     },
+                     {
+                         "fromId":  "iron_shirt",
+                         "toId":  "diamond_body",
+                         "attrKey":  "con",
+                         "minAttr":  16,
+                         "skillId":  "any_combat",
+                         "minRank":  "A+",
+                         "activity":  "combat",
+                         "minCount":  12,
+                         "hint":  "根骨達 16、任一武學達 A+、實戰修練滿 12 次",
+                         "quote":  "鐵布衫底子歷經千錘百鍊，終成金剛不壞之軀！"
+                     },
+                     {
+                         "fromId":  "jianxin",
+                         "toId":  "jianchi",
+                         "skillId":  "sword",
+                         "minRank":  "A",
+                         "activity":  "combat",
+                         "minCount":  10,
+                         "hint":  "劍法達 A 階、修練／實戰滿 10 次",
+                         "quote":  "劍心初萌化作人劍合一，至此方知何謂劍癡！"
+                     },
+                     {
+                         "fromId":  "daoke",
+                         "toId":  "daohun",
+                         "skillId":  "blade",
+                         "minRank":  "A",
+                         "activity":  "combat",
+                         "minCount":  10,
+                         "hint":  "刀法達 A 階、修練／實戰滿 10 次",
+                         "quote":  "橫刀在手殺氣自生，刀意凝鍊已成刀魂！"
+                     },
+                     {
+                         "fromId":  "quanjiao",
+                         "toId":  "tiezhang",
+                         "skillId":  "fist",
+                         "minRank":  "A",
+                         "activity":  "combat",
+                         "minCount":  10,
+                         "hint":  "拳掌達 A 階、修練／實戰滿 10 次",
+                         "quote":  "拳風剛烈、掌力沉雄，雙掌已煉成鐵掌之威！"
+                     },
+                     {
+                         "fromId":  "qiangbang",
+                         "toId":  "bawang",
+                         "skillId":  "polearm",
+                         "minRank":  "A",
+                         "activity":  "combat",
+                         "minCount":  10,
+                         "hint":  "槍棍達 A 階、修練／實戰滿 10 次",
+                         "quote":  "大槍如龍破陣無雙，丈八之勇響徹江湖！"
+                     },
+                     {
+                         "fromId":  "lieyan",
+                         "toId":  "feizhen",
+                         "skillId":  "hidden",
+                         "minRank":  "A",
+                         "activity":  "combat",
+                         "minCount":  10,
+                         "hint":  "暗器達 A 階、修練／實戰滿 10 次",
+                         "quote":  "百步穿楊、指尖飛針，暗器手法已登神手之境！"
+                     },
+                     {
+                         "fromId":  "qingling",
+                         "toId":  "lingxu",
+                         "skillId":  "qinggong",
+                         "minRank":  "A",
+                         "activity":  "travel",
+                         "minCount":  8,
+                         "hint":  "輕功達 A 階、探險／外派歷練滿 8 次",
+                         "quote":  "踏雪無痕、御風凌虛，身法已超脫凡俗！"
+                     },
+                     {
+                         "fromId":  "tuna",
+                         "toId":  "lingtai",
+                         "skillId":  "neigong",
+                         "minRank":  "A",
+                         "activity":  "combat",
+                         "minCount":  10,
+                         "hint":  "內功達 A 階、修練／實戰滿 10 次",
+                         "quote":  "周天圓融、萬念俱寂，丹田終臻靈台清明之境！"
+                     },
+                     {
+                         "fromId":  "zhiyin",
+                         "toId":  "xianwai",
+                         "skillId":  "music",
+                         "minRank":  "A",
+                         "activity":  "combat",
+                         "minCount":  10,
+                         "hint":  "音律達 A 階、修練／實戰滿 10 次",
+                         "quote":  "絃歇音猶在，方知一曲盡處別有深意！"
+                     },
+                     {
+                         "fromId":  "jianchi",
+                         "toId":  "p_sword",
+                         "skillId":  "sword",
+                         "minRank":  "SS",
+                         "hint":  "劍法 SS"
+                     },
+                     {
+                         "fromId":  "daohun",
+                         "toId":  "p_blade",
+                         "skillId":  "blade",
+                         "minRank":  "SS",
+                         "hint":  "刀法 SS"
+                     },
+                     {
+                         "fromId":  "tiezhang",
+                         "toId":  "p_fist",
+                         "skillId":  "fist",
+                         "minRank":  "S",
+                         "hint":  "拳掌 S"
+                     },
+                     {
+                         "fromId":  "bawang",
+                         "toId":  "p_polearm",
+                         "skillId":  "polearm",
+                         "minRank":  "S",
+                         "hint":  "槍棍 S"
+                     },
+                     {
+                         "fromId":  "feizhen",
+                         "toId":  "p_hidden",
+                         "skillId":  "hidden",
+                         "minRank":  "S",
+                         "hint":  "暗器 S"
+                     },
+                     {
+                         "fromId":  "lingtai",
+                         "toId":  "p_breath",
+                         "skillId":  "neigong",
+                         "minRank":  "S",
+                         "hint":  "內功 S"
+                     },
+                     {
+                         "fromId":  "xianwai",
+                         "toId":  "p_music",
+                         "skillId":  "music",
+                         "minRank":  "S",
+                         "hint":  "音律 S"
+                     },
+                     {
+                         "fromId":  "lingxu",
+                         "toId":  "p_step",
+                         "skillId":  "qinggong",
+                         "minRank":  "S",
+                         "hint":  "輕功 S"
+                     },
+                     {
+                         "fromId":  "jiachuan_yi",
+                         "toId":  "yixin",
+                         "skillId":  "medicine",
+                         "minRank":  "B",
+                         "activity":  "medicine",
+                         "minCount":  5,
+                         "hint":  "醫術達 B 階、醫藥歷練滿 5 次",
+                         "quote":  "妙手仁心並濟，昔日家傳醫術已化作醫者仁心！"
+                     },
+                     {
+                         "fromId":  "shangcai",
+                         "toId":  "taozhu",
+                         "skillId":  "commerce",
+                         "minRank":  "B",
+                         "activity":  "commerce",
+                         "minCount":  5,
+                         "hint":  "經商達 B 階、經商歷練滿 5 次",
+                         "quote":  "貨殖生息皆合天時，商賈之才終成陶朱遺風！"
+                     },
+                     {
+                         "fromId":  "haoshi",
+                         "toId":  "chuandao",
+                         "skillId":  "teaching",
+                         "minRank":  "B",
+                         "activity":  "teaching",
+                         "minCount":  5,
+                         "hint":  "教導達 B 階、傳授歷練滿 5 次",
+                         "quote":  "因材施教點破迷津，好為人師已昇華為傳道之才！"
+                     },
+                     {
+                         "fromId":  "chuandao",
+                         "toId":  "p_teacher",
+                         "skillId":  "teaching",
+                         "minRank":  "S",
+                         "activity":  "teaching",
+                         "minCount":  10,
+                         "hint":  "教導達 S 階、傳授歷練滿 10 次",
+                         "quote":  "薪火相傳不熄，宗門桃李皆沐春風！"
+                     },
+                     {
+                         "fromId":  "diamond_body",
+                         "toId":  "p_hermit",
+                         "skillId":  "any_combat",
+                         "minRank":  "S",
+                         "activity":  "combat",
+                         "minCount":  14,
+                         "hint":  "任一武學達 S 階、實戰修練滿 14 次",
+                         "quote":  "金剛不壞外禦其侮，更進一層便成石室藏春之境！"
+                     },
+                     {
+                         "fromId":  "travel_light",
+                         "toId":  "p_wanderer",
+                         "skillId":  "qinggong",
+                         "minRank":  "S",
+                         "activity":  "travel",
+                         "minCount":  12,
+                         "hint":  "輕功達 S 階、探險／外派滿 12 次",
+                         "quote":  "過澗無塵終化孤舟問渡，千里山河不過咫尺！"
+                     },
+                     {
+                         "fromId":  "fuyuan",
+                         "toId":  "tianxuan",
+                         "skillId":  "any_combat",
+                         "minRank":  "B",
+                         "activity":  "travel",
+                         "minCount":  6,
+                         "hint":  "任一武學達 B 階、探險／外派滿 6 次",
+                         "quote":  "福緣積厚成勢，冥冥中竟如天選之人！"
+                     },
+                     {
+                         "fromId":  "bowen",
+                         "toId":  "wuxing",
+                         "skillId":  "any_combat",
+                         "minRank":  "B",
+                         "activity":  "combat",
+                         "minCount":  8,
+                         "hint":  "任一武學達 B 階、修練滿 8 次",
+                         "quote":  "博聞強記融會貫通，終成悟性超群之資！"
+                     },
+                     {
+                         "fromId":  "tongpi",
+                         "toId":  "qigu",
+                         "skillId":  "any_combat",
+                         "minRank":  "B",
+                         "activity":  "combat",
+                         "minCount":  8,
+                         "hint":  "任一武學達 B 階、修練滿 8 次",
+                         "quote":  "銅皮鐵骨再進一步，筋骨竟化作奇骨天成！"
+                     }
+                 ],
+    "cleanseNegative":  [
+                            {
+                                "flawId":  "jiushang",
+                                "attrKey":  "con",
+                                "minAttr":  13,
+                                "activity":  "combat",
+                                "minCount":  24,
+                                "hint":  "根骨達 13 且調養／修練滿 24 次",
+                                "quote":  "長年調息養傷、強健筋骨，昔日舊傷暗疾終得痊癒！"
+                            },
+                            {
+                                "flawId":  "dunwu",
+                                "skillId":  "any_combat",
+                                "minRank":  "A+",
+                                "hint":  "任一戰鬥武學修至 A+ 階（創角最高 A，須入門後苦練）",
+                                "quote":  "勤能補拙、水滴石穿，多年苦練終破駑鈍之障！"
+                            },
+                            {
+                                "flawId":  "kouzhuo",
+                                "attrKey":  "cha",
+                                "minAttr":  13,
+                                "activity":  "diplomacy",
+                                "minCount":  8,
+                                "hint":  "魅力達 13 且外交／說項歷練滿 8 次",
+                                "quote":  "歷經諸多江湖折衝，如今言談舉止已從容有度！"
+                            },
+                            {
+                                "flawId":  "choujia",
+                                "minReputation":  45,
+                                "hint":  "門派聲望達 45（或化解太行宿怨）",
+                                "quote":  "山門聲威日隆、恩怨漸清，昔日仇家已不敢再輕易犯境！"
+                            },
+                            {
+                                "flawId":  "jiatu",
+                                "minSilver":  250,
+                                "hint":  "門派銀兩累積達 250",
+                                "quote":  "庫藏豐盈、生計無虞，早年家徒四壁的窘境已成過往！"
+                            }
+                        ]
 }

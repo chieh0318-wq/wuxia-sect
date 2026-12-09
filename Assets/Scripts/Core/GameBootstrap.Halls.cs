@@ -10,19 +10,31 @@ namespace Wuxia
     {
         private string hallMessage;
 
-        private void OpenHalls()
+        private string focusedHall;
+
+        private void PlaceFoundedHalls()
+        {
+            var halls = HallCatalog.Data.halls;
+            for (int i = 0; i < halls.Length; i++)
+                if (state.HallLevel(halls[i].id) > 0) world?.PlaceFoundedHall(halls[i].id, halls[i].name, i);
+        }
+
+        private void OpenHalls() => OpenHallScene(null);
+
+        private void OpenHallScene(string id)
         {
             if (state == null) return;
             LeaveCourtyardForScene();
             ui.CloseModal(force: true);
             hallMessage = null;
+            focusedHall = id;
             ui.Scene.Begin("山門堂口", $"{state.SectLabel}　{state.DateWithDay}", "sect_halls");
             ShowHalls();
         }
 
         private void ShowHalls()
         {
-            var cards = HallCatalog.Data.halls.Select(hall =>
+            var cards = HallCatalog.Data.halls.Where(hall => focusedHall == null || hall.id == focusedHall).Select(hall =>
             {
                 int level = state.HallLevel(hall.id);
                 var card = new HallCard
@@ -57,7 +69,9 @@ namespace Wuxia
                         if (quote.silver < price.silver) price = quote;
                     }
                     string cost = $"銀 {price.silver}" + (price.food > 0 ? $"・糧 {price.food}" : "") + $"・行動力 {hall.ap}";
-                    card.build = (level > 0 ? $"擴建為 {level + 1} 級" : $"興建{hall.name}", block == null ? cost : $"{cost}　{block}",
+                    string diff = level > 0 ? HallUpgradeDiff(hall, level) : "";
+                    string tip = (block == null ? cost : $"{cost}　{block}") + (string.IsNullOrEmpty(diff) ? "" : $"\n{diff}");
+                    card.build = (level > 0 ? $"擴建為 {level + 1} 級" : $"興建{hall.name}", tip,
                         block == null ? () => BuildHall(hall) : null);
                 }
                 return card;
@@ -68,6 +82,20 @@ namespace Wuxia
             ui.ShowHalls(cards, header, hallMessage, () => CloseScene(hallMessage));
         }
 
+        private static string HallUpgradeDiff(HallData hall, int level)
+        {
+            int next = level + 1;
+            return hall.id switch
+            {
+                "training_hall" => $"升級變化：每月主修 +{0.4f * level:0.#}→+{0.4f * next:0.#}・閉關 +{2.5f + level:0.#}→+{2.5f + next:0.#}",
+                "forge_hall" => $"升級變化：每月銀 +{4 * level}→+{4 * next}・打造精品／神兵機率提升（{level}級→{next}級）",
+                "pharmacy_hall" => $"升級變化：每月療傷 +{level}→+{next}" + (next == 2 ? "・開爐解鎖九轉回元丹×1" : ""),
+                "guest_hall" => $"升級變化：每月銀 +{3 * level}→+{3 * next}・聲望 +{level}→+{next}",
+                "scripture_tower" => $"升級變化：每月全體弟子進度 +{0.5f * level:0.#}→+{0.5f * next:0.#}",
+                _ => $"升級變化：堂口等級 {level} 級 → {next} 級"
+            };
+        }
+
         private void BuildHall(HallData hall) =>
             ui.ChooseAssignment(state, hall.name, "build", 1, party => BuildHall(hall, party[0]), ShowHalls,
                 preview: id => $"銀 {state.SupervisedHallCost(hall, id).silver}", apCost: hall.ap,
@@ -76,6 +104,7 @@ namespace Wuxia
         private void BuildHall(HallData hall, string worker)
         {
             hallMessage = state.BuildHall(hall, worker);
+            PlaceFoundedHalls();
             AudioManager.Play(state.HallLevel(hall.id) > 0 ? "complete" : "page");
             ui.Refresh(state);
             ShowHalls();
@@ -89,11 +118,35 @@ namespace Wuxia
                     ui.ChooseAssignment(state, function.name, function.id, 1, party => RunHall(hall, function, party[0]), ShowHalls);
                     return;
                 case "slot":
-                    ui.ShowHallTargets(function.name, function.desc, HallCatalog.Data.slots.Select(slot =>
+                    void OpenSlotPicker()
                     {
-                        var worn = state.Equipped(slot);
-                        return (slot, slot, worn == null ? "目前未裝備" : $"現有：【{worn.grade}】{worn.name}", UiKit.Icon(UiKit.SlotIcon(slot)));
-                    }).ToList(), slot => RunHall(hall, function, slot), ShowHalls);
+                        ui.ShowHallTargets(function.name, function.desc, HallCatalog.Data.slots.Select(slot =>
+                        {
+                            var worn = state.Equipped(slot);
+                            string sub = slot == "武器"
+                                ? (worn == null ? "目前未裝備・點選後可挑選兵器種類" : $"現有：【{worn.grade}】{worn.name}・點選挑選兵器")
+                                : (worn == null ? "目前未裝備" : $"現有：【{worn.grade}】{worn.name}");
+                            return (slot, slot, sub, UiKit.Icon(UiKit.SlotIcon(slot)));
+                        }).ToList(), slot =>
+                        {
+                            if (slot != "武器") { RunHall(hall, function, slot); return; }
+                            var kindTargets = new List<(string id, string label, string sub, Texture2D image)>
+                            {
+                                ("武器:random", "隨機兵器", "不限種類，由鑄造匠師依爐火機緣鍛打", UiKit.Icon("item_sword"))
+                            };
+                            foreach (string wk in GameState.WeaponKinds)
+                            {
+                                string lbl = GearItem.WeaponKindLabel(wk);
+                                kindTargets.Add(($"武器:{wk}", $"{lbl}兵器",
+                                    $"稱手契合：{lbl}招式威力 +15%・命中 +5%（基礎屬性通用）",
+                                    UiKit.Icon(wk == "music" ? "item_guqin" : wk == "blade" ? "item_blade" : wk == "sword" ? "item_sword" : "skill_" + wk)));
+                            }
+                            ui.ShowHallTargets("選擇兵器種類",
+                                "打造對應武學稱手兵器（基礎屬性全門通用，對應武學額外 +15% 威力）",
+                                kindTargets, picked => RunHall(hall, function, picked), OpenSlotPicker);
+                        }, ShowHalls);
+                    }
+                    OpenSlotPicker();
                     return;
                 default:
                     RunHall(hall, function, null);

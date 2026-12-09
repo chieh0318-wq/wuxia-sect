@@ -412,7 +412,7 @@ namespace Wuxia
                 else selected.Add(option);
                 redraw();
             } : null, option.rarity ?? "common", picked, option.cost, tags: Details(option),
-                icon: UiKit.TalentIcon(option), hoverTip: martialArt == null ? null :
+                icon: skillLines != null && !string.IsNullOrEmpty(option.category) ? UiKit.SkillIcon(option.category) : UiKit.TalentIcon(option), hoverTip: martialArt == null ? null :
                     () => ui.MartialArtTip(martialArt, skillLines, creation: true));
         }
 
@@ -986,6 +986,7 @@ namespace Wuxia
             state.RegisterHomeTerritory();
             state.GrantHomeResources();
             state.WelcomeAdviser(true);
+            state.EnsureAllSkillLevels();
             state.RefillAp();
             done(state);
         }

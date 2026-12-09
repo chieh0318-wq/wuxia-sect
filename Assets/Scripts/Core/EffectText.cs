@@ -29,8 +29,9 @@ namespace Wuxia
             {
                 "injury" when effect.value > 0 => state.ExpeditionInjuryPreview(Mathf.RoundToInt(effect.value), worker, members),
                 "art" => state.ManualEffectPreview(effect.@ref, worker, members), // v1129 T48/T49
-                "cap" => string.Join("、", state.OutingCapRewards(
-                    Mathf.RoundToInt(effect.value) * GameState.OutingCapXp, worker, members, preview: true)),
+                "cap" => members.Length > 1
+                    ? $"全隊主修上限經驗 +{Mathf.RoundToInt(effect.value) * GameState.OutingCapXp / members.Length}"
+                    : $"主修上限經驗 +{Mathf.RoundToInt(effect.value) * GameState.OutingCapXp}",
                 "progress" or "rank" or "lineRank" => DescribeExpeditionStudy(effect, state, members),
                 _ when effect != null && AttributeSystem.Index(effect.key) >= 0 =>
                     $"{Describe(effect, state)}（{state.SparName(worker)}領隊必得" +
@@ -43,8 +44,7 @@ namespace Wuxia
         {
             bool progress = effect.key == "progress";
             float share = (progress ? effect.value : Mathf.RoundToInt(effect.value) * GameState.OutingRankXp) / members.Length;
-            return string.Join("、", members.Select(id => state.GrantRealmStudy(state.CurrentStudy(id, out _),
-                share, id, applyStudyMultiplier: progress || members.Length > 1, preview: true)));
+            return members.Length > 1 ? $"全隊修習武學經驗 +{share:0.##}" : $"修習武學經驗 +{share:0.##}";
         }
 
         /// <summary>One effect as 「名稱 ±數值」, or "" for hidden bookkeeping such as story flags.</summary>

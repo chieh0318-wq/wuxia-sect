@@ -59,6 +59,10 @@ namespace Wuxia
         }
 
         private string directoryFocus;
+        private int directorySortIndex = 3; // Default sort by 戰力 descending (or 0 for default order)
+        private bool directorySortDesc = true;
+        private static readonly string[] DirectorySortLabels =
+            { "人物", "身分", "武學", "戰力", "武", "身", "骨", "內", "悟", "魅", "運", "忠／好", "專長生活", "狀態" };
 
         private void ShowCharacterDirectory()
         {
@@ -92,7 +96,7 @@ namespace Wuxia
                 return new StoryCharacter
                 {
                     id = seed.id, name = current.name, gender = current.gender, age = current.age,
-                    title = current.title, faction = state.Data.Start.sectName,
+                    title = GameState.DisplayTitle(state, current), faction = state.Data.Start.sectName,
                     portrait = PortraitService.FindPortrait(seed.id) != null ? seed.id : current.portrait ?? seed.id,
                     rank = current.rank ?? (current.lines?.Length > 0 ? RankSystem.Martial(current.lines) : null),
                     cap = current.cap ?? (current.lines?.Length > 0 ? RankSystem.Martial(current.lines, true) : null), lines = current.lines,
@@ -104,9 +108,9 @@ namespace Wuxia
                 .Concat(sectRosterMode ? Enumerable.Empty<StoryCharacter>() :
                     factions.Where(f => state.IsFactionKnown(f.id)).SelectMany(FactionGuardCards))
                 .GroupBy(person => person.id).Select(group => group.First());
-            // v1125 #18: no separate 青梅 tab — the childhood friend belongs to 師門 / 本門.
+            // v1148 #2: separate controllable sect members from retired elders (master/uncle_schemer).
             bool sectOnly = sectRosterMode;
-            string[] filters = sectOnly ? new[] { "本門全員", "師長與軍師", "同門弟子", "門派階級樹" }
+            string[] filters = sectOnly ? new[] { "本門在編", "同門弟子", "隱居師長", "門派階級樹" }
                 : new[] { "全部", "師門", "敵對", "朝廷", "各派掌門", "新秀", "各派階級樹" };
             int treeTab = filters.Length - 1;
             if (filter == treeTab)
@@ -114,7 +118,7 @@ namespace Wuxia
                 ShowHierarchyTreeView(filters, filter, sectOnly, characters.ToArray(), factions.ToArray());
                 return;
             }
-            var visible = characters.Where(person =>
+            var filtered = characters.Where(person =>
             {
                 var faction = FactionOf(person, factions);
                 bool leader = faction != null && faction.PortraitId == person.id;
@@ -123,8 +127,9 @@ namespace Wuxia
                 if (sectOnly)
                     return OwnPerson(person) && filter switch
                     {
-                        1 => person.id is "master" or "uncle_schemer" || person.id == HeroCharacterId || person.id == state.FriendId,
-                        2 => state.Disciples.Any(member => member.id == person.id),
+                        0 => person.id == HeroCharacterId || state.Disciples.Any(member => member.id == person.id),
+                        1 => state.Disciples.Any(member => member.id == person.id),
+                        2 => person.id == "master" || (person.id == "uncle_schemer" && !state.Disciples.Any(member => member.id == "uncle_schemer")),
                         _ => true
                     };
                 return filter switch
@@ -136,19 +141,143 @@ namespace Wuxia
                     5 => person.id?.StartsWith("prodigy_", StringComparison.Ordinal) == true,
                     _ => true
                 };
-            }).Select((person, order) => (person, order)).OrderBy(pair => SectOrder(pair.person, pair.order))
+            }).Select((person, order) => (person, order));
+            var visible = (directorySortIndex == 0 && directorySortDesc
+                ? filtered.OrderBy(pair => SectOrder(pair.person, pair.order))
+                : directorySortDesc
+                    ? filtered.OrderByDescending(pair => DirectorySortKey(pair.person, directorySortIndex)).ThenBy(pair => SectOrder(pair.person, pair.order))
+                    : filtered.OrderBy(pair => DirectorySortKey(pair.person, directorySortIndex)).ThenBy(pair => SectOrder(pair.person, pair.order)))
                 .Select(pair => pair.person).ToArray();
             int focus = Math.Max(0, Array.FindIndex(visible, person => person.id == focusId));
             directoryFocus = visible.Length > 0 ? visible[focus].id : null;
             int[] kinds = visible.Select(person => PersonKind(person, FactionOf(person, factions))).ToArray();
             string[] factionNames = visible.Select(person => person.id == state.FriendId ? GuestLabel :
                 FactionOf(person, factions)?.Label ?? person.faction).ToArray();
-            // v1126 #18: every own person's card (hero and friend included) carries the best martial and life lines.
             string[] lifeSkills = visible.Select(person => CombatSummary(DirectorySkillLines(person), int.MaxValue) + "\n生活　" + LifeSkillSummary(DirectorySkillLines(person), int.MaxValue)).ToArray();
+            var dossier = visible.Length == 0 ? null : BuildDossier(visible[focus], factions, filter);
+            var tableRows = visible.Select((person, idx) => BuildRosterRow(person, kinds[idx], factionNames[idx], sectOnly)).ToArray();
             ui.ShowDirectory(filters, filter, next => ShowCharacterDirectory(next, directoryFocus), visible, kinds, factionNames,
                 visible.Length == 0 ? -1 : focus, index => ShowCharacterDirectory(filter, visible[index].id),
-                visible.Length == 0 ? null : BuildDossier(visible[focus], factions, filter), sectOnly ? "本門" : "江湖人物",
-                lifeSkills, () => sectRosterMode = false, rosterState: sectOnly ? state : null);
+                dossier, sectOnly ? "本門" : "江湖人物",
+                lifeSkills, () => sectRosterMode = false, rosterState: sectOnly ? state : null,
+                sortLabels: DirectorySortLabels, sortIndex: directorySortIndex, sortDesc: directorySortDesc,
+                onSort: nextSort =>
+                {
+                    if (directorySortIndex == nextSort) directorySortDesc = !directorySortDesc;
+                    else { directorySortIndex = nextSort; directorySortDesc = true; }
+                    ShowCharacterDirectory(filter, directoryFocus);
+                },
+                tableRows: tableRows,
+                openDossier: dossier == null ? null : (Action)(() => OpenDirectoryDossier(filter, visible, factions, focus)));
+        }
+
+        private void OpenDirectoryDossier(int filter, StoryCharacter[] visible, IEnumerable<MapFaction> factions, int index)
+        {
+            if (visible == null || visible.Length == 0 || index < 0 || index >= visible.Length) return;
+            var person = visible[index];
+            var dossier = BuildDossier(person, factions, filter);
+            (string, Action)? prev = visible.Length > 1
+                ? (visible[(index - 1 + visible.Length) % visible.Length].name,
+                    (Action)(() => OpenDirectoryDossier(filter, visible, factions, (index - 1 + visible.Length) % visible.Length)))
+                : null;
+            (string, Action)? next = visible.Length > 1
+                ? (visible[(index + 1) % visible.Length].name,
+                    (Action)(() => OpenDirectoryDossier(filter, visible, factions, (index + 1) % visible.Length)))
+                : null;
+            string counter = visible.Length > 1 ? $"{index + 1}／{visible.Length}" : null;
+            ui.ShowDossierModal(dossier, () => ShowCharacterDirectory(filter, person.id), prev, next, counter);
+        }
+
+        private RosterTableRow BuildRosterRow(StoryCharacter person, int kind, string factionName, bool sectOnly)
+        {
+            var lines = DirectorySkillLines(person) ?? Array.Empty<SkillLine>();
+            var attrs = DirectoryAttrs(person);
+            var disciple = state.Disciples.FirstOrDefault(d => d.id == person.id);
+            bool hero = person.id == HeroCharacterId;
+            string roleText = sectOnly
+                ? (string.IsNullOrEmpty(person.title) ? person.role ?? "本門弟子" : person.title)
+                : (string.IsNullOrEmpty(factionName) ? "江湖散人" : factionName);
+            int bestCombat = Math.Max(lines.Where(l => l != null && RankSystem.IsCombat(l.id))
+                .Select(l => RankSystem.Index(l.rank)).DefaultIfEmpty(-1).Max(), RankSystem.Order(person.rank));
+            string martialRank = bestCombat >= 0 ? RankSystem.At(bestCombat) : (person.rank ?? "？");
+            string loyaltyText = hero ? "掌門"
+                : disciple != null ? $"忠 {disciple.loyalty}"
+                : $"好 {state.CharacterRelation(person.id):+0;-0;0}";
+            var topLife = lines.Where(l => l != null && !RankSystem.IsCombat(l.id) && RankSystem.Index(l.rank) >= 0)
+                .OrderByDescending(l => RankSystem.Index(l.rank)).Take(2)
+                .Select(l => $"{EffectText.LineName(l.id)}{l.rank}").ToArray();
+            string lifeSummary = topLife.Length > 0 ? string.Join(" ", topLife) : "—";
+            bool acted = (hero || disciple != null) && AssignmentSystem.Remaining(state, person.id) == 0;
+            string statusText = hero || disciple != null
+                ? (acted ? $"{state.LocationStatus(person.id)}・已行動" : state.LocationStatus(person.id))
+                : (person.title ?? "江湖人士");
+            var tIds = state.TalentsOf(hero ? GameState.HeroId : person.id);
+            string talentNames = tIds.Length == 0 ? "無"
+                : string.Join("", tIds.Take(6).Select(id => $"【{TalentTips.Name(id)}】")) +
+                  (tIds.Length > 6 ? $" 等 {tIds.Length} 項（移入看詳情）" : "");
+            string studyText = hero || disciple != null ? state.StudyLabel(person.id, compact: false) : CombatSummary(lines, 3);
+            string bottomSummary = $"{studyText}\n天賦：{talentNames}";
+
+            return new RosterTableRow
+            {
+                person = person,
+                kind = kind,
+                roleText = roleText,
+                martialRank = martialRank,
+                power = DirectoryPower(person),
+                attrs = attrs,
+                loyaltyText = loyaltyText,
+                lifeSummary = lifeSummary,
+                statusText = statusText,
+                acted = acted,
+                bottomSummary = bottomSummary
+            };
+        }
+
+        private int[] DirectoryAttrs(StoryCharacter person)
+        {
+            if (person.id == HeroCharacterId) return state.HeroAttributes;
+            var disciple = state.Disciples.FirstOrDefault(d => d.id == person.id);
+            if (disciple != null) return state.DiscipleAttributes(disciple);
+            return person.attrs != null ? AttributeSystem.Normalize(person.attrs) : EstimateAttributes(person);
+        }
+
+        private int DirectoryPower(StoryCharacter person)
+        {
+            var stats = AttributeSystem.Derive(DirectoryAttrs(person), DirectorySkillLines(person));
+            return Math.Max(stats.Attack, stats.QiPower) + stats.OuterDefense + stats.InnerDefense + stats.Speed * 2 + stats.MaxHp / 5;
+        }
+
+        private int DirectorySortKey(StoryCharacter person, int mode)
+        {
+            var lines = DirectorySkillLines(person) ?? Array.Empty<SkillLine>();
+            switch (mode)
+            {
+                case 0:
+                    return SectOrder(person, 0);
+                case 1:
+                    return -(int)((person.title ?? person.faction ?? "").FirstOrDefault());
+                case 2:
+                    return Math.Max(lines.Where(l => l != null && RankSystem.IsCombat(l.id))
+                        .Select(l => RankSystem.Index(l.rank)).DefaultIfEmpty(-1).Max(), RankSystem.Order(person.rank));
+                case 3:
+                    return DirectoryPower(person);
+                case 11:
+                    if (person.id == HeroCharacterId) return 100;
+                    var disciple = state.Disciples.FirstOrDefault(d => d.id == person.id);
+                    return disciple != null ? disciple.loyalty : state.CharacterRelation(person.id);
+                case 12:
+                    return lines.Where(l => l != null && !RankSystem.IsCombat(l.id))
+                        .Select(l => RankSystem.Index(l.rank)).DefaultIfEmpty(-1).Max();
+                case 13:
+                    bool isMember = person.id == HeroCharacterId || state.Disciples.Any(d => d.id == person.id);
+                    if (!isMember) return 0;
+                    return AssignmentSystem.Remaining(state, person.id);
+                default:
+                    int attrIdx = mode - 4;
+                    var attrs = DirectoryAttrs(person);
+                    return attrIdx >= 0 && attrIdx < attrs.Length ? attrs[attrIdx] : 0;
+            }
         }
 
         private int hierarchySectIndex;
@@ -198,7 +327,9 @@ namespace Wuxia
                 Action inspect = canManageRank
                     ? () => ShowHierarchyRankActions(person, Back)
                     : () => ShowCharacterDetail(person, Back);
-                tier.members.Add((person.id, person.name, person.title, person.portrait ?? person.id, person.gender,
+                var member = state.Disciples.FirstOrDefault(d => d.id == person.id);
+                string roleLabel = member != null ? GameState.DisplayTitle(state, member) : person.title;
+                tier.members.Add((person.id, person.name, roleLabel, person.portrait ?? person.id, person.gender,
                     person.rank ?? "", inspect));
             }
 
@@ -389,7 +520,7 @@ namespace Wuxia
             var actions = new List<(string, Action)>();
             if (hero)
             {
-                actions.Add(("「主角頁」›", () => { ui.CloseModal(force: true); ShowProtagonist(); }));
+                actions.Add(("「主角管理・換裝修練」›", () => { ui.CloseModal(force: true); ShowProtagonist(); }));
             }
             else if (sect || person.id == state.FriendId)
             {
@@ -398,9 +529,12 @@ namespace Wuxia
                 bool friend = person.id == state.FriendId;
                 Action talk = away != null ? null : disciple != null ? () => { ui.CloseModal(force: true); Speak(disciple); }
                     : friend ? () => { ui.CloseModal(force: true); TalkWithFriend(person); } : (Action)(() => ShowCharacterDetail(person, back));
-                actions.Add((away != null ? $"「門中問敘」{away}" : "「門中問敘（交談）」", talk));
-                actions.Add((away != null ? $"「指點武學」{away}" : "「指點武學」",
-                    away == null && disciple != null ? () => { ui.CloseModal(force: true); ShowDisciple(disciple); } : null));
+                if (disciple != null)
+                {
+                    actions.Add((away != null ? $"「人物管理」{away}" : "「人物管理・換裝修練」›",
+                        away == null ? () => { ui.CloseModal(force: true); ShowDisciple(disciple); } : null));
+                }
+                actions.Add((away != null ? $"「門中問敘」{away}" : "「門中問敘」", talk));
             }
             else
             {
@@ -419,10 +553,11 @@ namespace Wuxia
                 talents = TalentSummary(state.TalentsOf(hero ? GameState.HeroId : person.id)),
                 talentIds = state.TalentsOf(hero ? GameState.HeroId : person.id),
                 lines = DirectorySkillLines(person),
-                skillLevels = hero ? state.Protagonist.skillLevels : null,
+                skillLevels = hero ? state.Protagonist.skillLevels : disciple?.skillLevels,
                 artIds = artIds, artState = hero || disciple != null ? state : null,
-                relation = relation, attrs = person.attrs ?? disciple?.attrs ?? EstimateAttributes(person),
-                estimated = person.attrs == null && disciple?.attrs == null, arts = arts, biography = biography,
+                relation = relation,
+                attrs = hero ? state.HeroAttributes : disciple != null ? state.DiscipleAttributes(disciple) : (person.attrs ?? EstimateAttributes(person)),
+                estimated = !hero && disciple == null && person.attrs == null, arts = arts, biography = biography,
                 study = hero || disciple != null ? state.StudyLabel(person.id) : null,
                 bond = bond, actions = actions.ToArray()
             };

@@ -22,6 +22,29 @@ namespace Wuxia
     {
         public string id, name, intro, gearSlot, line, mythicName;
         public int tier;
+        public RealmData WithDepth()
+        {
+            if (tier == 0) return this;
+            var expanded = (RealmData)MemberwiseClone();
+            var passages = new List<RealmStage>();
+            foreach (var (text, obstacle, attr, alternative, other) in new[]
+            {
+                ("碎石封住前路，只剩一條窄縫通往深處。", "移石闢路", "str", "側身穿隙", "agi"),
+                ("一道暗流橫過石徑，對岸依稀可見舊路標。", "推算水勢", "wit", "涉水穩渡", "con"),
+                ("岔道裡迴聲重疊，石壁上留著斷續的刻痕。", "辨認刻痕", "wit", "凝神聽風", "qi"),
+                ("一段棧道早已崩塌，只餘垂索在風裏搖晃。", "攀索蕩過", "agi", "牽索架橋", "str"),
+                ("前方霧氣漸濃，腳下隱約傳來機括聲。", "閉息探路", "qi", "循石縫破陣", "wit")
+            })
+            {
+                passages.Add(new RealmStage { text = text, choices = new[] {
+                    new RealmChoice { label = obstacle, attr = attr, text = obstacle, success = "你看準時機，帶隊安然通過。", failure = "隊伍雖闖過險處，卻有人受了傷。" },
+                    new RealmChoice { label = alternative, attr = other, text = alternative, success = "一行人穩住陣腳，找到了去路。", failure = "途中出了岔子，好不容易才脫險。" } } });
+            }
+            int added = tier == 1 ? 2 : 5;
+            expanded.stages = stages.Take(1).Concat(passages.Take(added)).Concat(stages.Skip(1)).ToArray();
+            if (bossStage >= 1) expanded.bossStage += added;
+            return expanded;
+        }
         public string Heading => (tier == 0 ? "低階" : tier == 1 ? "中階" : "高階") + "江湖秘境";
         public RealmStage[] stages;
         /// <summary>v1124 C15: realms.json scene id (background) and the floor whose guardian can be fought for real.</summary>
@@ -30,16 +53,186 @@ namespace Wuxia
         public RealmBattle boss;
     }
 
+    internal enum RealmSpecialKind { Cache, Spring, Stele, Merchant, SecretChamber, Ambush, RelicNote }
+
+    internal sealed class RealmSpecialNode
+    {
+        public int stage;
+        public RealmSpecialKind kind;
+        public bool resolved;
+    }
+
+    internal readonly struct RealmRouteNode
+    {
+        public readonly int Index;
+        public readonly string Icon;
+        public readonly string Label;
+        public readonly bool Completed;
+        public readonly bool Current;
+        public readonly bool IsBoss;
+        public readonly bool IsMystery;
+
+        public RealmRouteNode(int index, string icon, string label, bool completed, bool current, bool isBoss, bool isMystery)
+        {
+            Index = index;
+            Icon = icon;
+            Label = label;
+            Completed = completed;
+            Current = current;
+            IsBoss = isBoss;
+            IsMystery = isMystery;
+        }
+    }
+
     /// <summary>An in-progress delve: floor index, successful checks and the running log.</summary>
     internal sealed class RealmRun
     {
         public RealmData realm;
         public int stage, score;
+        public int lastStageShown = -1;
+        public int restsLeft;
+        public bool cacheClaimed;
+        public float guideBonus;
+        public readonly Dictionary<int, RealmSpecialNode> specials = new();
+        public readonly Dictionary<string, (int hp, int qi)> partyVitals = new();
+        public int CacheStage => realm.stages.Length / 2 == realm.bossStage
+            ? (realm.bossStage + 1) % realm.stages.Length : realm.stages.Length / 2;
+
+        public void InitExpeditionState(GameState state, string[] members)
+        {
+            restsLeft = realm.tier == 0 ? 1 : realm.tier == 1 ? 2 : 3;
+            lastStageShown = -1;
+            partyVitals.Clear();
+            foreach (string id in members ?? Array.Empty<string>())
+            {
+                if (string.IsNullOrEmpty(id)) continue;
+                var st = state.SparStats(id);
+                partyVitals[id] = (Mathf.Max(1, st.MaxHp), Mathf.Max(0, st.MaxQi));
+            }
+        }
+
+        public List<RealmRouteNode> RouteNodes()
+        {
+            var list = new List<RealmRouteNode>();
+            int len = realm?.stages?.Length ?? 0;
+            for (int i = 0; i < len; i++)
+            {
+                bool isBoss = i == realm.bossStage && realm.boss != null;
+                bool hasSp = specials.TryGetValue(i, out var sp);
+                bool hiddenSpecial = hasSp && i > stage && !sp.resolved;
+                string icon = isBoss ? "act_attack"
+                    : hiddenSpecial ? "attr_luk"
+                    : hasSp ? SecretRealms.SpecialMeta(sp.kind).icon
+                    : "realm_explore";
+                string label = isBoss ? "守衛"
+                    : hiddenSpecial ? "?"
+                    : hasSp ? SecretRealms.SpecialShortName(sp.kind)
+                    : $"第{i + 1}層";
+                list.Add(new RealmRouteNode(i, icon, label, i < stage, i == stage, isBoss, hiddenSpecial));
+            }
+            return list;
+        }
+
+        public void RollSpecials(int? seed = null)
+        {
+            specials.Clear();
+            int len = realm?.stages?.Length ?? 0;
+            if (len <= 0) return;
+
+            var eligible = new List<int>();
+            for (int i = 0; i < len; i++)
+            {
+                if (realm.boss != null && i == realm.bossStage) continue;
+                eligible.Add(i);
+            }
+            if (eligible.Count == 0) return;
+
+            int targetCount = Mathf.Min(eligible.Count, realm.tier == 0 ? 1 : realm.tier == 1 ? 2 : 3);
+            var nonZero = eligible.Where(i => i > 0).ToList();
+            var floorPool = nonZero.Count >= targetCount ? nonZero : eligible;
+
+            var kindPool = realm.tier == 0
+                ? new List<RealmSpecialKind>
+                {
+                    RealmSpecialKind.Cache, RealmSpecialKind.Spring, RealmSpecialKind.Stele,
+                    RealmSpecialKind.Merchant, RealmSpecialKind.SecretChamber, RealmSpecialKind.RelicNote
+                }
+                : new List<RealmSpecialKind>
+                {
+                    RealmSpecialKind.Cache, RealmSpecialKind.Spring, RealmSpecialKind.Stele,
+                    RealmSpecialKind.Merchant, RealmSpecialKind.SecretChamber, RealmSpecialKind.Ambush,
+                    RealmSpecialKind.RelicNote
+                };
+
+            var rng = new System.Random(seed ?? UnityEngine.Random.Range(0, int.MaxValue));
+            for (int i = floorPool.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (floorPool[i], floorPool[j]) = (floorPool[j], floorPool[i]);
+            }
+            for (int i = kindPool.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (kindPool[i], kindPool[j]) = (kindPool[j], kindPool[i]);
+            }
+
+            var pickedFloors = floorPool.Take(targetCount).OrderBy(x => x).ToList();
+            for (int k = 0; k < pickedFloors.Count; k++)
+            {
+                int f = pickedFloors[k];
+                specials[f] = new RealmSpecialNode { stage = f, kind = kindPool[k % kindPool.Count] };
+            }
+        }
+
+        public string Route()
+        {
+            var nodes = new List<string>();
+            for (int i = 0; i < realm.stages.Length; i++)
+            {
+                bool isBoss = i == realm.bossStage && realm.boss != null;
+                specials.TryGetValue(i, out var sp);
+                bool hiddenSpecial = sp != null && i > stage && !sp.resolved;
+                string name = isBoss ? "守衛" : hiddenSpecial ? "?" : sp != null ? SecretRealms.SpecialShortName(sp.kind) : (i + 1).ToString();
+                if (i == stage)
+                    nodes.Add(sp != null && sp.resolved ? $"【✓{name}】" : $"【{name}】");
+                else if (i < stage)
+                    nodes.Add($"✓{name}");
+                else
+                    nodes.Add(name);
+            }
+            return string.Join("─", nodes);
+        }
         public readonly List<string> log = new();
     }
 
     internal static class SecretRealms
     {
+        internal static string SpecialShortName(RealmSpecialKind kind) => kind switch
+        {
+            RealmSpecialKind.Cache => "遺藏",
+            RealmSpecialKind.Spring => "靈泉",
+            RealmSpecialKind.Stele => "殘碑",
+            RealmSpecialKind.Merchant => "奇商",
+            RealmSpecialKind.SecretChamber => "密室",
+            RealmSpecialKind.Ambush => "伏兵",
+            RealmSpecialKind.RelicNote => "遺卷",
+            _ => "奇遇"
+        };
+
+        internal static (string title, string prompt, string icon) SpecialMeta(RealmSpecialKind kind) => kind switch
+        {
+            RealmSpecialKind.Cache => ("探查石龕遺藏", "石壁後藏著前人留下的暗格與盤纏，可穩取銀兩或冒險深探。", "hud_silver"),
+            RealmSpecialKind.Spring => ("山腹靈泉", "石縫間湧出清冽靈泉，泉畔生長數株藥草，可療傷調息或採藥。", "skill_medicine"),
+            RealmSpecialKind.Stele => ("殘碑悟道", "苔痕斑駁的古碑上刻著劍痕心法，可凝神參悟或拓印帶回。", "skill_teaching"),
+            RealmSpecialKind.Merchant => ("秘境奇商", "遇見一名在此採藥尋寶的江湖奇人，似願交易捷徑圖與傷藥。", "skill_commerce"),
+            RealmSpecialKind.SecretChamber => ("古陣密室", "側壁露出一道塵封石門，內有機關捷徑直通更深層。", "attr_agi"),
+            RealmSpecialKind.Ambush => ("巡洞伏兵", "暗處傳來兵刃摩擦聲，幾名守洞武人正潛伏窺伺，可迎戰奪寶或繞行。", "act_attack"),
+            RealmSpecialKind.RelicNote => ("前人遺卷", "石榻旁遺留著前輩俠客的遺骨、書信與舊行囊。", "hud_rep"),
+            _ => ("秘境奇遇", "前方似乎藏著不尋常的線索。", "act_item")
+        };
+
+        internal static string FloorTitle(RealmRun run) => $"第 {run.stage + 1}／{run.realm.stages.Length} 層";
+
         internal static readonly string[] StageTitles =
         {
             "第一層（初探秘境）", "第二層（機關／護法考驗）", "第三層（秘境深處・首領與秘寶）"
@@ -214,7 +407,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "longmen_tune", mythicName = "龍門水調珮", tier = 2, name = "《龍門水調窟》", gearSlot = "飾品", line = "music", scene = "realm_dragon_cave", bossStage = 1,
+                id = "longmen_tune", mythicName = "九霄環佩琴", tier = 2, name = "《龍門水調窟》", gearSlot = "武器", line = "music", scene = "realm_dragon_cave", bossStage = 1,
                 boss = new RealmBattle { lead = "石窟琴客", rank = "A", line = "music", portrait = "npc_am02", count = 1, difficulty = 1.1f, boss = true },
                 intro = "伊闕石壁後有一處水窟，風過石孔便有琴聲，昔年曾有人循聲入窟習曲。",
                 stages = new[]
@@ -305,7 +498,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "clay_kiln", name = "《黃土陶窯》", tier = 0, gearSlot = "護腕", line = "fist",
+                id = "clay_kiln", name = "《黃土陶窯》", tier = 0, gearSlot = "武器", line = "fist",
                 scene = "realm_village_edge", bossStage = 2,
                 boss = new RealmBattle { lead = "守窯拳師", rank = "D", line = "fist", portrait = "npc_am01", count = 1, difficulty = .80f, boss = true },
                 intro = "你聞著柴煙找到一口舊陶窯。有人見過窯工把一對護腕藏進陶甕。",
@@ -527,7 +720,7 @@ namespace Wuxia
             },
             new()
             {
-                id = "lantern_reef", name = "《燈影暗礁》", tier = 1, gearSlot = "飾品", line = "hidden",
+                id = "lantern_reef", name = "《燈影暗礁》", tier = 1, gearSlot = "武器", line = "hidden",
                 scene = "realm_cliff_carving", bossStage = 2,
                 boss = new RealmBattle { lead = "照礁鏢客", rank = "B", line = "hidden", portrait = "npc_am02", count = 1, difficulty = .95f, boss = true },
                 intro = "你沿海邊石磴去尋一盞舊航燈，潮退時，燈下露出一排暗礁。",
@@ -675,24 +868,21 @@ namespace Wuxia
             return (actor, highest);
         }
 
-        /// <summary>Check odds: higher attribute and a stronger best martial line help; deeper floors are harder.</summary>
+        /// <summary>Check odds: 5% per attribute point (20 points = 100%, 0% fail), plus any realm guide bonus.</summary>
         internal static float Chance(GameState state, RealmChoice choice, int stage, string worker = GameState.HeroId, int tier = 1,
-            IEnumerable<string> party = null)
+            IEnumerable<string> party = null, float extraBonus = 0f)
         {
-            var (actor, value) = CheckActor(state, choice.attr, worker, party);
-            var lines = actor == GameState.HeroId ? state.Protagonist.lines : state.Disciples.Find(member => member.id == actor)?.lines;
-            int martial = RankSystem.Index(RankSystem.Martial(lines ?? Array.Empty<SkillLine>()));
-            return Mathf.Clamp(.48f + AttributeSystem.CheckBonus(value) + martial * .02f - stage * .06f +
-                state.Story.insightChance + (1 - tier) * .06f, .1f, .95f);
+            var (_, value) = CheckActor(state, choice.attr, worker, party);
+            return Mathf.Clamp(value * 0.05f + extraBonus, 0.05f, 1.0f);
         }
 
         /// <summary>Resolves a floor: success adds to the score, failure costs a wound.</summary>
         internal static bool Resolve(GameState state, RealmRun run, RealmChoice choice, string worker = GameState.HeroId,
             IEnumerable<string> party = null, float? checkRoll = null, float? injuryRoll = null)
         {
-            bool success = (checkRoll ?? UnityEngine.Random.value) < Chance(state, choice, run.stage, worker, run.realm.tier, party);
+            bool success = (checkRoll ?? UnityEngine.Random.value) < Chance(state, choice, run.stage, worker, run.realm.tier, party, run.guideBonus);
             if (success) run.score++;
-            run.log.Add($"{StageTitles[run.stage]}　{choice.label}（{AttrName(choice.attr)}）{(success ? "成功" : "失手")}：" +
+            run.log.Add($"{FloorTitle(run)}　{choice.label}（{AttrName(choice.attr)}）{(success ? "成功" : "失手")}：" +
                 state.ExpeditionText(success ? choice.success : choice.failure, worker) +
                 (success ? "" : "　" + state.RollExpeditionFloorInjuries(worker, party, injuryRoll)));
             run.stage++;
@@ -704,7 +894,8 @@ namespace Wuxia
             float? gearRoll = null, float? upgradeRoll = null, IEnumerable<string> party = null)
         {
             var lines = new List<string>();
-            int score = run.score;
+            int depth = Math.Max(1, run.realm.stages.Length);
+            int score = Mathf.Clamp(3 * run.score / depth, 0, 3);
             int tier = run.realm.tier;
             int grade = tier switch
             {
@@ -727,9 +918,11 @@ namespace Wuxia
             bool upgraded = grade < tierMax && upgradeChance > 0f &&
                 (upgradeRoll ?? UnityEngine.Random.value) < upgradeChance;
             if (upgraded) grade++;
-            var gear = GameState.MakeGear(run.realm.gearSlot, grade, name: grade == 3 ? run.realm.mythicName : null);
-            lines.Add("秘寶：" + state.EquipFreshGear(gear, worker));
-            float rewardScale = (tier + 1) / 3f;
+            string wk = run.realm.gearSlot == "武器"
+                ? (Array.IndexOf(GameState.WeaponKinds, run.realm.line) >= 0 ? run.realm.line : "random") : null;
+            var gear = GameState.MakeGear(run.realm.gearSlot, grade, name: grade == 3 ? run.realm.mythicName : null, weaponKind: wk);
+            lines.Add("秘寶：" + state.StoreFreshGear(gear));
+            float rewardScale = (tier + 1) / 3f * depth / 3f;
             int silver = Mathf.RoundToInt((15 + 15 * score) * rewardScale * rewardFactor);
             int reputation = Mathf.RoundToInt((2 + 2 * score) * rewardScale * rewardFactor);
             state.ApplyEffects(new[]
@@ -739,7 +932,8 @@ namespace Wuxia
             lines.Add($"銀兩 +{silver}、聲望 +{reputation}");
             var manuals = members.Select(id => state.CurrentStudy(id, out _)).ToArray();
             int capXp = Mathf.RoundToInt((score == 3 ? 60 : score == 2 ? 30 : 0) * tier * rewardFactor);
-            float studyShare = (score == 3 ? 1f : .5f) * (tier + 1) * rewardFactor / members.Length;
+            float studyTotal = (score >= 3 ? 68f : score == 2 ? 46f : 28f) * (1f + tier * 0.65f) * rewardFactor;
+            float studyShare = studyTotal / members.Length;
             if (capXp > 0) lines.AddRange(state.OutingCapRewards(capXp, worker, members));
             for (int i = 0; i < members.Length; i++)
                 lines.Add(state.GrantRealmStudy(manuals[i], studyShare, members[i], applyStudyMultiplier: members.Length > 1));
@@ -747,6 +941,23 @@ namespace Wuxia
                 lines.Add($"幸運加成：裝備升階判定成功（隊伍平均幸運 {luck:0.#}，約 {upgradeChance:P0}）。");
             if (rewardFactor != 1f)
                 lines.Add($"幸運加成：獎勵 ×{rewardFactor:0.00}（隊伍平均幸運 {luck:0.#}）。");
+            if (score >= 2)
+            {
+                string[] pool = tier == 0
+                    ? new[] { "shuishang_piao", "liuhe_qiang", "meihua_zhen", "hangu_ziqi", "quyuanli", "luban_chi", "chuandeng", "bailian", "huanhun_dan" }
+                    : tier == 1
+                        ? new[] { "tiyun_zong", "zhoutian_banyun", "dengxia_lunbing", "s_gongliang", "s_dazong", "s_yinquan", "s_huimai" }
+                        : score == 3
+                            ? new[] { "ss_jindan", "ss_tiangong", "ss_chuanxin", "ss_lianjin", "ss_shanhai", "ss_jiurang" }
+                            : Array.Empty<string>();
+                float dropChance = tier == 0 ? 0.30f : tier == 1 ? 0.35f : 0.40f;
+                var avail = pool.Where(id => !state.SectObtainedManual(id)).ToArray();
+                if (avail.Length > 0 && UnityEngine.Random.value < dropChance)
+                {
+                    string picked = avail[UnityEngine.Random.Range(0, avail.Length)];
+                    lines.Add("秘笈：" + state.StoreRealmManual(picked));
+                }
+            }
             state.Story.realmsCleared++;
             return lines;
         }

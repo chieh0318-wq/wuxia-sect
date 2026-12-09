@@ -111,7 +111,7 @@ namespace Wuxia
         internal static string RandomSectName() =>
             SuggestedSectNames[UnityEngine.Random.Range(0, SuggestedSectNames.Length)];
 
-        internal int BuildingLevel(string id) => Buildings != null && Buildings.Any(building => building?.id == id)
+        internal int BuildingLevel(string id) => Buildings != null && Buildings.Where((building, slot) => building?.id == id && !IsUnderConstruction(slot)).Any()
             ? (Story.buildingLevels.FirstOrDefault(entry => entry.id == id)?.value ?? 1) : 0;
 
         internal static bool IsUpgradeableBuilding(string id) => id is "council" or "quarters" or "library" or "infirmary"

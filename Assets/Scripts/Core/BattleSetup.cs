@@ -17,7 +17,7 @@ namespace Wuxia
         public bool isPlayer;
         public int level, hp, maxHp, qi, maxQi, attack, speed;
         public float dodge, hit, crit = AttributeSystem.BaseCrit;
-        public float talentHit, talentCrit, talentReduction;
+        public float talentHit, talentCrit, talentCritDmg, talentReduction;
         public int talentBasicAttack, qiRegen, internalAttack;
         /// <summary>v1126e #1: 外防 takes outer strikes, 內防 takes inner-power strikes (BattleCatalog.IsInner).</summary>
         public int outerDefense, innerDefense, phase = 1, intentRound;
@@ -36,12 +36,18 @@ namespace Wuxia
         public Dictionary<string, string> moves = new();
         public string[] knownMoves = Array.Empty<string>();
         public bool personalArts, isInstrument;
+        public string weaponKind;
         /// <summary>v1129 S2C: a fighter lent by another sect (助陣) — hits at GameState.GuestCohesion, half 內力 when switched in.</summary>
         public bool guest;
         public GateMorale gateMorale;
         public int gateRank;
         public GatePrisoner gateIdentity;
         public readonly Dictionary<string, int> statuses = new();
+        public BattleCombatant guardingTarget;
+        public bool guardingAll;
+        public int guardTurns;
+        public float guardReduction;
+        public bool hasPartyGuard;
         public bool Alive => hp > 0;
     }
 
@@ -98,7 +104,9 @@ namespace Wuxia
         public WarHelper[] allyGuests, foeGuests;
         public bool IsSparring => sparParty is { Length: > 0 } && sparOpponents is { Length: > 0 };
         public bool IsBoss => encounter == BattleEncounter.Boss;
-        public string MusicCue => IsBoss ? "boss" : "battle";
+        public bool realmBattle;
+        public Dictionary<string, (int hp, int qi)> persistentVitals;
+        public string MusicCue => realmBattle ? "realm_battle" : gateFaction != null || defendingGate || ground == BattleGround.Fortification ? "siege" : "battle";
 
         public static BattleRequest MapAssault(string factionName, string leaderName, string leaderPortrait,
             float guard) => new()
@@ -144,6 +152,24 @@ namespace Wuxia
 
             var enemies = EnemyRoster(state, req, catalog);
             AddGuests(state, players, enemies, req, catalog);
+            if (req.gateFaction != null && !req.defendingGate && enemies.Count > BattleModel.MaxActivePerSide)
+            {
+                enemies = enemies
+                    .OrderBy(u => u.gateRank == 2 ? 3 : u.gateRank == 1 ? 2 : (u.guest || (u.memberId?.StartsWith("keqing:") == true)) ? 1 : 0)
+                    .ToList();
+            }
+            if (req.persistentVitals != null)
+            {
+                foreach (var unit in players)
+                {
+                    if (unit != null && !string.IsNullOrEmpty(unit.memberId) &&
+                        req.persistentVitals.TryGetValue(unit.memberId, out var saved))
+                    {
+                        unit.hp = Mathf.Clamp(saved.hp, 1, unit.maxHp);
+                        unit.qi = Mathf.Clamp(saved.qi, 0, unit.maxQi);
+                    }
+                }
+            }
             return (players, enemies);
         }
 
@@ -186,11 +212,34 @@ namespace Wuxia
                 {
                     unit.gateRank = 2;
                     unit.gateMorale = req.gateMorale;
-                    if (req.gateFaction?.leader == person.name)
+                    if (req.gateFaction != null && (person.name == state.FactionLeaderName(req.gateFaction) ||
+                        req.defenderNotables?.Any(n => n.name == person.name) == true ||
+                        req.gateFaction.notables?.Any(n => n != null && n.name == person.name) == true))
                         unit.gateIdentity = state.GateIdentity(req.gateFaction, person.name, unit.portraitId, unit.gender, unit.rank);
                     unit.standee = string.IsNullOrEmpty(req.enemyLeadStandee) ? null : Resources.Load<Texture2D>(req.enemyLeadStandee);
                     if (req.leadAsStandee || unit.standee != null) unit.spriteId = null;
                     else unit.spriteId = "enemy_boss";
+                    if (req.IsBoss)
+                    {
+                        int rankIdx = RankSystem.Index(unit.rank);
+                        float soloBoost = roster.Length == 1 ? 1.35f : roster.Length == 2 ? 1.15f : 1.0f;
+                        float bossHpMult = 1.45f * soloBoost;
+                        int rankHpFloor = rankIdx switch
+                        {
+                            >= 8 => 1250,
+                            7 => 980,
+                            6 => 780,
+                            5 => 620,
+                            4 => 500,
+                            3 => 360,
+                            2 => 260,
+                            _ => 200
+                        };
+                        int targetHp = Mathf.Max(Mathf.RoundToInt(unit.maxHp * bossHpMult),
+                            Mathf.RoundToInt(rankHpFloor * (roster.Length == 1 ? 1.1f : 0.9f)));
+                        unit.hp = unit.maxHp = targetHp;
+                        unit.qi = unit.maxQi = Mathf.Max(unit.maxQi, 120 + rankIdx * 30);
+                    }
                 }
                 if (slot > 0 && req.gateFaction != null &&
                     (req.defenderNotables?.Any(n => n.name == person.name) == true || person.id.StartsWith("keqing:")))
@@ -287,6 +336,7 @@ namespace Wuxia
                 gender = state.Protagonist.gender,
                 isPlayer = true,
                 isInstrument = instrument,
+                weaponKind = state.Equipped("武器")?.EffectiveWeaponKind ?? (!string.IsNullOrEmpty(state.Protagonist.weapon) ? GearItem.InferWeaponKind(state.Protagonist.weapon) : null),
                 level = 10 + state.Year * 2 + state.TechCount,
                 hp = stats.MaxHp, maxHp = stats.MaxHp,
                 qi = stats.MaxQi, maxQi = stats.MaxQi,
@@ -298,6 +348,7 @@ namespace Wuxia
                 hit = stats.Hit, crit = stats.Crit, qiRegen = stats.QiRegen,
                 internalAttack = InnerAttack(stats.QiPower),
                 personalArts = true,
+                hasPartyGuard = HasPartyGuardTrait(state, GameState.HeroId, state.HeroAttributes, state.Protagonist.lines),
                 knownMoves = allMoves,
                 moves = catalog == null ? null : MartialArts.Moves(state.ProtagonistArts,
                     RankSystem.Major(state.Protagonist.lines, state.Protagonist.major)?.id, catalog.Skills.ContainsKey)
@@ -331,6 +382,7 @@ namespace Wuxia
                 gender = d.gender,
                 isPlayer = ally,
                 isInstrument = inst,
+                weaponKind = state.Equipped("武器", d)?.EffectiveWeaponKind ?? (!string.IsNullOrEmpty(d.weapon) ? GearItem.InferWeaponKind(d.weapon) : null),
                 level = 8 + state.Year,
                 hp = derived.MaxHp, maxHp = derived.MaxHp, qi = derived.MaxQi, maxQi = derived.MaxQi,
                 attack = Mathf.RoundToInt(derived.Attack * loyalty),
@@ -341,9 +393,20 @@ namespace Wuxia
                 hit = derived.Hit, crit = derived.Crit, qiRegen = derived.QiRegen,
                 internalAttack = Mathf.RoundToInt(InnerAttack(derived.QiPower) * loyalty),
                 personalArts = true,
+                hasPartyGuard = HasPartyGuardTrait(state, d.id, state.DiscipleAttributes(d), lines),
                 knownMoves = allMoves,
                 moves = catalog == null ? null : MartialArts.Moves(state.ArtsOf(d), RankSystem.BestCombat(lines)?.id, catalog.Skills.ContainsKey)
             });
+        }
+
+        private static bool HasPartyGuardTrait(GameState state, string id, int[] attrs, SkillLine[] lines)
+        {
+            if (AttributeSystem.Value(attrs, "con") >= 14) return true;
+            if ((lines ?? Array.Empty<SkillLine>()).Any(l => l != null &&
+                l.id is "fist" or "polearm" or "neigong" && RankSystem.Index(l.rank) >= RankSystem.Index("B")))
+                return true;
+            var talents = state?.TalentsOf(id) ?? Array.Empty<string>();
+            return talents.Any(t => t is "diamond_body" or "iron_shirt" or "stone_body" or "p_hermit" or "baidu_buqin");
         }
     }
 }

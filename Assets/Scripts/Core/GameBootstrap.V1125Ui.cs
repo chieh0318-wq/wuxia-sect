@@ -82,7 +82,7 @@ namespace Wuxia
             var seeds = new HashSet<string>(state.Data.Disciples.Select(seed => seed.id));
             return state.Disciples.Where(member => member != null && !seeds.Contains(member.id)).Select(member => new StoryCharacter
             {
-                id = member.id, name = member.name, gender = member.gender, age = member.age, title = member.title,
+                id = member.id, name = member.name, gender = member.gender, age = member.age, title = GameState.DisplayTitle(state, member),
                 faction = state.Data.Start.sectName, portrait = PortraitService.IdOrDefault(member.portrait, member.id),
                 rank = member.rank ?? (member.lines?.Length > 0 ? RankSystem.Martial(member.lines) : null),
                 cap = member.cap ?? (member.lines?.Length > 0 ? RankSystem.Martial(member.lines, true) : null),
@@ -133,7 +133,14 @@ namespace Wuxia
         {
             if (state.IsDispatched(id == HeroCharacterId ? GameState.HeroId : id)) return "（外派未返）";
             if (id == "master") return StoryFlag("master_returned") ? null : "（雲遊未歸）";
-            if (id == "uncle_schemer") return StoryFlag("uncle_returned") ? null : "（閉關後山）";
+            if (id == "uncle_schemer")
+            {
+                if (StoryFlag("uncle_dead")) return "（已故）";
+                if (StoryFlag("uncle_exiled")) return "（已離山）";
+                if (StoryFlag("uncle_joined"))
+                    return state.Disciples.FirstOrDefault(entry => entry.id == id)?.injury > 0 ? "（受傷臥床）" : null;
+                return StoryFlag("uncle_returned") ? null : "（閉關後山）";
+            }
             if (id == state.FriendId) return StoryFlag("friend_arrived") || state.Story.flags == null || FriendHasArrived() ? null : "（尚未上山）";
             var member = state.Disciples.FirstOrDefault(entry => entry.id == id);
             if (member == null) return state.Data.Disciples.Any(seed => seed.id == id) ? "（不在門中）" : null;
@@ -166,13 +173,15 @@ namespace Wuxia
 
         // ── #5 / #9: disciple page actions ──────────────────────────────────────────────────────────────────
 
-        private string DiscipleTitle(DiscipleData disciple) =>
-            state.Story.delegateId == disciple.id ? $"{disciple.title}・總管" : disciple.title;
+        private string DiscipleTitle(DiscipleData disciple)
+        {
+            string baseTitle = GameState.DisplayTitle(state, disciple);
+            return state.Story.delegateId == disciple.id ? $"{baseTitle}・總管" : baseTitle;
+        }
 
         /// <summary>Extra buttons on a disciple's page: talk, assign to a hall, arrange training, back to the ledger.</summary>
         private void DiscipleActions(DiscipleData disciple)
         {
-            AddGearAction(disciple.id);
             string away = AbsenceReason(disciple.id);
             ui.AddModalAction(away == null ? "談話" : "談話" + away, away == null ? () =>
             {
@@ -183,12 +192,17 @@ namespace Wuxia
             ui.AddModalAction(halls.Length == 0 ? "指派堂口（尚無堂口）" : "指派堂口　›",
                 halls.Length == 0 || away != null ? null : () => ShowHallAssignment(disciple, halls), first: true);
             var train = state.Data.Actions.FirstOrDefault(action => action.id == "train");
-            bool mayTrain = train != null && CanUseAp(train) && away == null && state.Story.delegateId != disciple.id;
-            ui.AddModalAction(train == null ? "安排修練" : $"安排修練　行動力 {train.apCost}", mayTrain ? () =>
-            {
-                ui.CloseModal(force: true);
-                ChooseTraining(train, new[] { disciple.id });
-            } : null, first: true);
+            string trainBlock = train == null ? "暫無修練"
+                : away != null ? away.Trim('（', '）')
+                : state.Story.delegateId == disciple.id ? "委任總管中"
+                : !CanUseAp(train) ? "行動力不足"
+                : AssignmentSystem.Block(state, disciple.id, "train", train.apCost);
+            ui.AddModalAction(trainBlock == null ? $"安排修練\n行動力 {train.apCost}" : $"安排修練\n{trainBlock}",
+                trainBlock == null ? () =>
+                {
+                    ui.CloseModal(force: true);
+                    ChooseTraining(train, new[] { disciple.id });
+                } : null, first: true);
             ui.AddModalAction("指派修習", away == null ? () => OpenStudyOrders(disciple.id, () => ShowDisciple(disciple)) : null, first: true);
             if (ledgerOpen)
                 ui.AddModalAction("‹ 返回政務", ShowSect, first: true);
@@ -268,14 +282,16 @@ namespace Wuxia
         private void HeroActions()
         {
             var hero = state.Protagonist;
-            AddGearAction(GameState.HeroId);
             var combat = (hero.lines ?? Array.Empty<SkillLine>()).Where(line => line != null && RankSystem.IsCombat(line.id) &&
                 RankSystem.Index(line.rank) >= 0).ToArray();
             string majorName = EffectText.LineName(RankSystem.Major(hero.lines, hero.major)?.id ?? hero.major);
             ui.AddModalAction($"調整主修\n目前：{majorName}", combat.Length > 1 ? ShowMajorChoice : null, first: true);
             var train = state.Data.Actions.FirstOrDefault(action => action.id == "train");
-            ui.AddModalAction(train == null ? "修練" : train.apCost > 0 ? $"修練\n行動力 {train.apCost}" : "修練",
-                train != null && CanUseAp(train) ? () =>
+            string trainBlock = train == null ? "暫無修練"
+                : !CanUseAp(train) ? "行動力不足"
+                : AssignmentSystem.Block(state, GameState.HeroId, "train", train.apCost);
+            ui.AddModalAction(trainBlock == null ? (train.apCost > 0 ? $"修練\n行動力 {train.apCost}" : "修練") : $"修練\n{trainBlock}",
+                trainBlock == null ? () =>
                 {
                     ui.CloseModal(force: true);
                     ChooseTraining(train, new[] { GameState.HeroId });
@@ -291,42 +307,114 @@ namespace Wuxia
             ui.FitModalButtons(1380);
         }
 
+        private string lastEquippedSlot;
+
+        private string ConsumeFlashSlot()
+        {
+            string s = lastEquippedSlot;
+            lastEquippedSlot = null;
+            return s;
+        }
+
         private void AddGearAction(string memberId)
         {
             int stored = state.Story.armoury?.Count(item => item != null) ?? 0;
-            ui.AddModalAction(stored > 0 ? $"換裝備　›\n裝備庫 {stored} 件" : "換裝備\n裝備庫空",
-                stored > 0 ? () => ShowArmoury(memberId) : null, first: true);
+            ui.AddModalAction(stored > 0 ? $"換裝備　›\n裝備庫 {stored} 件" : "換裝備\n點左側部位槽可卸下",
+                () => ShowArmoury(memberId), first: true);
         }
 
         private void ShowArmoury() => ShowArmoury(GameState.HeroId);
 
-        private void ShowArmoury(string memberId, int page = 0)
+        private void ShowArmoury(string memberId, string slotFilter = null)
         {
             var member = state.Disciples.Find(entry => entry?.id == memberId);
             if (memberId != GameState.HeroId && member == null) return;
-            var stored = (state.Story.armoury ?? Array.Empty<GearItem>()).Where(item => item != null).ToArray();
-            const int pageSize = 6;
-            int lastPage = Mathf.Max(0, stored.Length - 1) / pageSize;
-            page = Mathf.Clamp(page, 0, lastPage);
-            var lines = GameState.GearSlots.Select(slot =>
+            string ownerName = member == null ? state.Protagonist.name : member.name;
+            bool returnOnEquip = !string.IsNullOrEmpty(slotFilter);
+
+            var allStored = (state.Story.armoury ?? Array.Empty<GearItem>())
+                .Where(item => item != null)
+                .OrderByDescending(item => item.Power)
+                .ToArray();
+            var filtered = string.IsNullOrEmpty(slotFilter)
+                ? allStored
+                : allStored.Where(item => item.slot == slotFilter).ToArray();
+
+            var intro = new List<string>();
+            if (!string.IsNullOrEmpty(slotFilter))
             {
-                var worn = state.Equipped(slot, member);
-                return $"{slot}　{(worn == null ? "未裝備" : $"【{worn.grade}】{worn.name}（{worn.Stats}）")}";
-            }).ToList();
-            lines.Insert(0, "目前裝備：");
-            if (lastPage > 0) lines.Add($"裝備庫　第 {page + 1}／{lastPage + 1} 頁");
-            lines.Add(stored.Length == 0 ? "裝備庫空。" : "點下方裝備即換上，換下的收入裝備庫。");
-            var buttons = stored.Skip(page * pageSize).Take(pageSize)
-                .Select(item => ($"【{item.grade}】{item.name}\n{item.slot}・{item.Stats}", (Action)(() =>
+                var worn = state.Equipped(slotFilter, member);
+                intro.Add(worn == null
+                    ? $"【{slotFilter}】目前未裝備。點下方庫存即可換上："
+                    : $"【{slotFilter}】現裝：【{worn.grade}】{worn.name}（{worn.Stats}）");
+            }
+            else
             {
-                Equip(item, memberId);
-                ShowArmoury(memberId, page);
-            }))).ToList();
-            if (page > 0) buttons.Add(("‹ 上一頁", () => ShowArmoury(memberId, page - 1)));
-            if (page < lastPage) buttons.Add(("下一頁 ›", () => ShowArmoury(memberId, page + 1)));
-            buttons.Add(member == null ? ("‹ 返回主角頁", ShowProtagonist) : ("‹ 返回弟子頁", () => ShowDisciple(member)));
-            ui.ShowModal("換裝備", lines, buttons);
-            ui.SizeModal(1300, 680);
+                intro.Add($"為 {ownerName} 換裝（已自動計算能力增減，綠字提升／紅字下降）：");
+            }
+
+            var buttons = new List<(string, Action)>();
+            buttons.Add((string.IsNullOrEmpty(slotFilter) ? "【全部】" : "全部", () => ShowArmoury(memberId, null)));
+            foreach (string s in GameState.GearSlots)
+                buttons.Add((slotFilter == s ? $"【{s}】" : s, () => ShowArmoury(memberId, s)));
+            buttons.Add((member == null ? "‹ 返回主角頁" : "‹ 返回弟子頁", member == null ? ShowProtagonist : () => ShowDisciple(member)));
+
+            ui.ShowCreation($"{ownerName}・換裝備" + (string.IsNullOrEmpty(slotFilter) ? "" : $"（{slotFilter}）"),
+                intro, buttons, null);
+
+            if (!string.IsNullOrEmpty(slotFilter))
+            {
+                var worn = state.Equipped(slotFilter, member);
+                if (worn != null)
+                {
+                    string unequipDiff = GameState.GearDiffRichText(null, worn);
+                    ui.CreationChoice($"卸下【{worn.grade}】{worn.name}（收入裝備庫）",
+                        $"{worn.Stats}\n卸下後能力：{unequipDiff}",
+                        null, () =>
+                        {
+                            if (state.UnequipSlot(slotFilter, memberId, out var removed))
+                            {
+                                AudioManager.Play("page");
+                                ui.Message($"已卸下【{removed.grade}】{removed.name}，收入裝備庫。", GameState.GearIconFor(removed, removed.slot));
+                            }
+                            if (member == null) ShowProtagonist(); else ShowDisciple(member);
+                        }, icon: GameState.GearIconFor(worn, worn.slot));
+                }
+            }
+
+            if (filtered.Length == 0)
+            {
+                ui.CreationChoice("裝備庫暫無可更換的" + (string.IsNullOrEmpty(slotFilter) ? "裝備" : slotFilter),
+                    "可透過「兵器坊」鍛造或探索「江湖秘境」獲得更多裝備。", null, null);
+            }
+            else
+            {
+                foreach (var item in filtered)
+                {
+                    var captured = item;
+                    var current = state.Equipped(captured.slot, member);
+                    string diff = GameState.GearDiffRichText(captured, current);
+                    string slotPrefix = string.IsNullOrEmpty(slotFilter) ? $"[{captured.slot}] " : "";
+                    string curText = current == null ? "目前此部位未裝備" : $"替換【{current.grade}】{current.name}";
+                    ui.CreationChoice($"{slotPrefix}【{captured.grade}】{captured.name}",
+                        $"{captured.Stats}（{curText}）\n對比變化：{diff}",
+                        null, () =>
+                        {
+                            Equip(captured, memberId);
+                            lastEquippedSlot = captured.slot;
+                            AudioManager.Play("coin");
+                            if (returnOnEquip)
+                            {
+                                if (member == null) ShowProtagonist(); else ShowDisciple(member);
+                            }
+                            else
+                            {
+                                ShowArmoury(memberId, slotFilter);
+                            }
+                        }, icon: GameState.GearIconFor(captured, captured.slot));
+                }
+            }
+            ui.SizeModal(1300, 740);
             ui.FitModalButtons(1300);
         }
 
@@ -374,10 +462,43 @@ namespace Wuxia
                 ("‹ 返回主角頁", ShowProtagonist)
             };
             ui.ShowCreation("秘笈與丹藥", lines, buttons, null);
-            foreach (var art in arts)
-                ui.CreationChoice(art.name, $"{EffectText.LineName(art.category)}・{art.tier}", null, null,
-                    icon: UiKit.SkillIcon(art.category),
-                    hoverTip: () => ui.MartialArtTip(art, hero.lines, state, GameState.HeroId));
+            var studying = state.CurrentStudy(GameState.HeroId, out _);
+            foreach (var art in arts.OrderByDescending(a => a.Combat).ThenByDescending(a => RankSystem.Index(a.tier)))
+            {
+                var captured = art;
+                string badge = GameState.MartialArtTierBadge(captured);
+                string shortLv = GameState.MartialArtShortLevel(captured, hero.lines, hero.skillLevels);
+                string detailLv = GameState.MartialArtDetailLevel(captured, hero.lines, hero.skillLevels);
+                string lvSeg = string.IsNullOrEmpty(detailLv) ? "" : $"　｜　{detailLv}";
+                if (captured.Combat)
+                {
+                    bool active = studying?.id == captured.id;
+                    bool canTrain = state.CanTrainArt(GameState.HeroId, captured);
+                    string title = $"{badge}{captured.name}　{shortLv}{(active ? "　【目前修習中】" : "")}";
+                    string sub = $"{EffectText.LineName(captured.category)}・{captured.tier}{lvSeg}　" +
+                        (active ? "（演武操練／閉關時優先精進此藝）" : canTrain ? "（點擊設為優先修習精進）" : "（已臻圓滿）");
+                    Action click = canTrain ? () =>
+                    {
+                        state.AssignStudy(GameState.HeroId, captured.id);
+                        if (!capturing) state.Save();
+                        ui.Message($"已指定優先修習《{captured.name}》，於演武操練或閉關時將持續精進。", UiKit.SkillIcon(captured.category));
+                        ShowManuals();
+                    }
+                    : () => ui.Message($"《{captured.name}》已達目前圓滿境地。", UiKit.SkillIcon(captured.category));
+                    ui.CreationChoice(title, sub, null, click, icon: UiKit.SkillIcon(captured.category),
+                        hoverTip: () => ui.MartialArtTip(captured, hero.lines, state, GameState.HeroId));
+                }
+                else
+                {
+                    string title = $"{captured.name}　{shortLv}";
+                    string sub = $"{EffectText.LineName(captured.category)}・{captured.tier}{lvSeg}　（生活秘笈：執行對應事務／專職自動精進）";
+                    ui.CreationChoice(title, sub, null, () =>
+                        ui.Message($"《{captured.name}》為{EffectText.LineName(captured.category)}生活秘笈，進行相關門派事務或指派專職即可累積精進。",
+                            UiKit.SkillIcon(captured.category)),
+                        icon: UiKit.SkillIcon(captured.category),
+                        hoverTip: () => ui.MartialArtTip(captured, hero.lines, state, GameState.HeroId));
+                }
+            }
             ui.SizeModal(1300, 680);
             ui.FitModalButtons(1300);
         }

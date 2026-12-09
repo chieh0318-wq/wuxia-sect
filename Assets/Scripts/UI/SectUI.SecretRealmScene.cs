@@ -32,6 +32,7 @@ namespace Wuxia
         private const float W = 1920, H = 1080;
         private readonly RectTransform root;
         private RectTransform page;
+        private RawImage backdropImage;
         private string title, subtitle, sceneId;
         private SceneLine left, right;
 
@@ -83,6 +84,7 @@ namespace Wuxia
             page.anchorMin = page.anchorMax = page.pivot = new Vector2(.5f, .5f);
             page.anchoredPosition = Vector2.zero;
             var backdrop = MapUi.Rect(page, "場景背景", 0, 0, W, H).gameObject.AddComponent<RawImage>();
+            backdropImage = backdrop;
             var texture = RealmContent.Background(sceneId);
             backdrop.texture = texture;
             backdrop.raycastTarget = true;
@@ -164,27 +166,155 @@ namespace Wuxia
         /// The prompt stays in the dialogue box; answer cards stack in the middle, each with its tags and a 「影響」 line.
         /// notes are short status lines (score, injury) shown above the cards.
         /// </summary>
-        internal void Choose(SceneLine prompt, IList<string> notes, IList<SceneChoice> choices, string leaveLabel, Action leave)
+        internal void Choose(SceneLine prompt, IList<string> notes, IList<SceneChoice> choices, string leaveLabel, Action leave,
+            IList<RealmRouteNode> routeNodes = null, int prevStage = -1,
+            string extraBtnLabel = null, Action extraBtnRun = null)
         {
             NewPage(prompt?.side);
             int count = choices?.Count ?? 0;
-            float cardH = count > 3 ? 118 : 138, gap = 14;
-            float top = 110;
+            bool hasRoute = routeNodes != null && routeNodes.Count > 0;
+            float cardH = count > 3 ? (hasRoute ? 102 : 118) : (hasRoute ? 120 : 138), gap = 12;
+            float top = 104;
             float choiceX = RealmContent.Scene(sceneId).paintedCast ? 40 : 600;
             if (notes != null && notes.Count > 0)
             {
-                var strip = MapUi.Kit(page, "狀態", choiceX, top, 720, 44, "Wood", false);
-                var status = MapUi.Text(strip, string.Join("　", notes), 16, 0, 688, 44, 21, MapUi.Gold, TextAnchor.MiddleCenter);
+                string noteText = string.Join("　", notes);
+                int lines = Mathf.Clamp(Mathf.CeilToInt(noteText.Length / 36f), 1, 3);
+                float stripH = lines == 1 ? 44f : 22f + lines * 24f;
+                var strip = MapUi.Kit(page, "狀態", choiceX, top, 720, stripH, "Wood", false);
+                var status = MapUi.Text(strip, noteText, 16, 6, 688, stripH - 12, lines > 1 ? 18 : 21, MapUi.Gold, TextAnchor.MiddleCenter);
+                status.horizontalOverflow = HorizontalWrapMode.Wrap;
+                status.verticalOverflow = VerticalWrapMode.Truncate;
                 status.resizeTextForBestFit = true;
-                status.resizeTextMinSize = 14;
-                status.resizeTextMaxSize = 21;
-                top += 56;
+                status.resizeTextMinSize = 13;
+                status.resizeTextMaxSize = lines > 1 ? 18 : 21;
+                top += stripH + 8f;
+                if (stripH > 44f)
+                    cardH = Mathf.Min(cardH, Mathf.Max(88f, (692f - top - (hasRoute ? 96f : 0f)) / Mathf.Max(1, count) - gap));
             }
+
+            RectTransform partyMarker = null;
+            float prevMarkerX = 0f, curMarkerX = 0f;
+            int currentIdx = -1;
+            if (hasRoute)
+            {
+                var routeBar = MapUi.Rect(page, "秘境路線圖", choiceX, top, 720, 88);
+                var rbBg = routeBar.gameObject.AddComponent<Image>();
+                rbBg.color = KoeiUiKit.IndigoDeep;
+                rbBg.raycastTarget = false;
+                KoeiUiKit.AddKoeiCorners(routeBar, 10, 1.5f, KoeiUiKit.GoldAntique);
+
+                int n = routeNodes.Count;
+                float padX = 52f;
+                float span = n > 1 ? (720f - padX * 2f) / (n - 1) : 0f;
+                float nodeY = 40f;
+                for (int i = 0; i < n; i++)
+                {
+                    float nx = n == 1 ? 360f : padX + i * span;
+                    var node = routeNodes[i];
+                    if (node.Current) { currentIdx = i; curMarkerX = nx; }
+                    if (i == prevStage) prevMarkerX = nx;
+
+                    if (i < n - 1)
+                    {
+                        float nextX = padX + (i + 1) * span;
+                        var seg = MapUi.Rect(routeBar, "連線", nx, nodeY - 2f, nextX - nx, 4f);
+                        var segImg = seg.gameObject.AddComponent<Image>();
+                        segImg.color = node.Completed ? KoeiUiKit.GoldAntique : new Color(0.28f, 0.34f, 0.45f, 0.85f);
+                        segImg.raycastTarget = false;
+                    }
+                }
+
+                for (int i = 0; i < n; i++)
+                {
+                    float nx = n == 1 ? 360f : padX + i * span;
+                    var node = routeNodes[i];
+                    float sz = node.Current ? 50f : 42f;
+                    var cell = MapUi.Rect(routeBar, "節點_" + i, nx - sz * 0.5f, nodeY - sz * 0.5f, sz, sz);
+                    var cImg = cell.gameObject.AddComponent<Image>();
+                    cImg.color = node.IsBoss ? KoeiUiKit.CrimsonMid
+                        : node.Current ? KoeiUiKit.IndigoButton
+                        : node.IsMystery ? new Color(0.20f, 0.14f, 0.30f, 0.94f)
+                        : node.Completed ? new Color(0.16f, 0.23f, 0.30f, 0.92f)
+                        : new Color(0.08f, 0.11f, 0.17f, 0.90f);
+                    cImg.raycastTarget = false;
+                    KoeiUiKit.AddKoeiCorners(cell, node.Current ? 8 : 6, node.Current ? 1.8f : 1.2f,
+                        node.Current ? KoeiUiKit.GoldBright : node.Completed ? KoeiUiKit.GoldAntique : KoeiUiKit.GoldLine);
+
+                    if (node.IsMystery)
+                    {
+                        var q = MapUi.Text(cell, "?", 0, 0, sz, sz, 24, KoeiUiKit.GoldBright, TextAnchor.MiddleCenter);
+                        q.fontStyle = FontStyle.Bold;
+                    }
+                    else
+                    {
+                        var icTex = UiKit.Icon(node.Icon ?? "realm_explore");
+                        if (icTex != null)
+                        {
+                            var ic = MapUi.Rect(cell, "Icon", 6, 6, sz - 12, sz - 12).gameObject.AddComponent<RawImage>();
+                            ic.texture = icTex;
+                            ic.color = node.Completed ? new Color(0.75f, 0.82f, 0.78f, 0.90f) : Color.white;
+                            ic.raycastTarget = false;
+                        }
+                    }
+
+                    if (node.Completed)
+                    {
+                        var chk = MapUi.Text(cell, "✓", sz - 16, 0, 16, 16, 14, KoeiUiKit.Emerald, TextAnchor.UpperRight);
+                        chk.fontStyle = FontStyle.Bold;
+                    }
+
+                    var lbl = MapUi.Text(routeBar, node.Label ?? "", nx - 36f, nodeY + sz * 0.5f + 1f, 72f, 20f, 13,
+                        node.Current ? KoeiUiKit.GoldBright : node.Completed ? KoeiUiKit.Emerald : KoeiUiKit.IvoryMuted,
+                        TextAnchor.UpperCenter);
+                    lbl.resizeTextForBestFit = true;
+                    lbl.resizeTextMinSize = 11;
+                    lbl.resizeTextMaxSize = 13;
+                }
+
+                if (currentIdx >= 0)
+                {
+                    partyMarker = MapUi.Rect(routeBar, "隊伍標記", curMarkerX - 12f, 2f, 24f, 16f);
+                    var pt = MapUi.Text(partyMarker, "▼", 0, 0, 24f, 16f, 15, KoeiUiKit.GoldBright, TextAnchor.MiddleCenter);
+                    pt.fontStyle = FontStyle.Bold;
+                }
+
+                top += 96f;
+            }
+
+            var cardHeights = new float[count];
+            float totalCardsH = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                var c = choices[i];
+                float h = cardH;
+                if (!string.IsNullOrEmpty(c.impact) && (c.impact.Contains("敗：") || c.impact.Length > 38))
+                    h += 22f;
+                cardHeights[i] = h;
+                totalCardsH += h + (i > 0 ? gap : 0f);
+            }
+            float maxStackH = Math.Max(220f, 820f - top);
+            if (totalCardsH > maxStackH && count > 0)
+            {
+                float ratio = (maxStackH - gap * (count - 1)) / Math.Max(1f, totalCardsH - gap * (count - 1));
+                totalCardsH = 0f;
+                for (int i = 0; i < count; i++)
+                {
+                    cardHeights[i] = Math.Max(84f, cardHeights[i] * ratio);
+                    totalCardsH += cardHeights[i] + (i > 0 ? gap : 0f);
+                }
+            }
+
+            var cardsHost = MapUi.Rect(page, "選項容器", choiceX, top, 720, totalCardsH);
+            var cardsCg = cardsHost.gameObject.AddComponent<CanvasGroup>();
+            float curY = 0f;
             for (int i = 0; i < count; i++)
             {
                 var choice = choices[i];
-                var button = MapUi.Button(page, "", choiceX, top + i * (cardH + gap), 720, cardH, () => choice.run?.Invoke(),
+                float h = cardHeights[i];
+                var button = MapUi.Button(cardsHost, "", 0, curY, 720, h, () => choice.run?.Invoke(),
                     i == 0 ? MapUi.Red : null);
+                curY += h + gap;
                 button.name = "場景選項:" + choice.label;
                 button.interactable = string.IsNullOrEmpty(choice.block) && choice.run != null;
                 float x = 20;
@@ -196,24 +326,44 @@ namespace Wuxia
                     image.raycastTarget = false;
                     x = 86;
                 }
-                MapUi.Text(button.transform, choice.label, x, 6, 700 - x, 40, 29, MapUi.Paper, TextAnchor.MiddleLeft, "Names");
+                MapUi.Text(button.transform, choice.label, x, 6, 700 - x, 40, 28, MapUi.Paper, TextAnchor.MiddleLeft, "Names");
                 string detail = string.Join("　", new[] { choice.desc, choice.tags, choice.block }.Where(part => !string.IsNullOrEmpty(part)));
-                MapUi.Text(button.transform, detail, x, 44, 700 - x, 34, 19, MapUi.Gold);
+                var detailText = MapUi.Text(button.transform, detail, x, 42, 700 - x, 32, 18, MapUi.Gold);
+                detailText.resizeTextForBestFit = true;
+                detailText.resizeTextMinSize = 14;
+                detailText.resizeTextMaxSize = 18;
+                detailText.verticalOverflow = VerticalWrapMode.Truncate;
                 if (!string.IsNullOrEmpty(choice.impact))
                 {
                     // Keep signed numbers glued to their labels and place 敗： on its own line when paired with 勝：.
                     string impact = choice.impact
                         .Replace(" +", "\u00A0+").Replace(" -", "\u00A0-").Replace(" −", "\u00A0−").Replace(" ×", "\u00A0×")
                         .Replace("　敗：", "\n敗：");
-                    var impactLabel = MapUi.Text(button.transform, "影響：" + impact, x, 78, 700 - x, cardH - 84, 19,
+                    var impactLabel = MapUi.Text(button.transform, "影響：" + impact, x, 72, 700 - x, h - 74, 18,
                         new Color(.80f, .93f, .82f), TextAnchor.UpperLeft);
                     impactLabel.resizeTextForBestFit = true;
-                    impactLabel.resizeTextMinSize = 14;
-                    impactLabel.resizeTextMaxSize = 19;
+                    impactLabel.resizeTextMinSize = 12;
+                    impactLabel.resizeTextMaxSize = 18;
+                    impactLabel.verticalOverflow = VerticalWrapMode.Truncate;
                 }
             }
+
+            if (hasRoute && prevStage >= 0 && currentIdx > prevStage && prevStage < routeNodes.Count)
+            {
+                var anim = page.gameObject.AddComponent<RealmStepAnim>();
+                anim.Init(backdropImage != null ? backdropImage.rectTransform : null, partyMarker, prevMarkerX, curMarkerX,
+                    cardsHost, cardsCg, choiceX, top);
+            }
+
             if (prompt != null)
                 DialogueBox(prompt, 760, 216);
+            if (extraBtnLabel != null)
+            {
+                var restBtn = MapUi.Button(page, extraBtnLabel, 1468, 100, 220, 42,
+                    () => extraBtnRun?.Invoke(), extraBtnRun != null ? new Color(0.14f, 0.36f, 0.28f, 0.96f) : MapUi.Wood, 19);
+                restBtn.name = "秘境調息修整";
+                restBtn.interactable = extraBtnRun != null;
+            }
             if (leave != null)
                 MapUi.Button(page, leaveLabel ?? "撤出秘境", 1700, 100, 180, 42,
                     () => ConfirmWithdraw(leave), MapUi.Wood, 20).name = "場景離開";
@@ -304,6 +454,55 @@ namespace Wuxia
             "injury" => "act_defend",
             _ => "act_item"
         };
+    }
+
+    internal sealed class RealmStepAnim : MonoBehaviour
+    {
+        private RectTransform backdrop, marker, cards;
+        private CanvasGroup cardsCg;
+        private float startX, endX, cardsX, cardsY, elapsed;
+        private const float Duration = 0.42f;
+
+        internal void Init(RectTransform backdrop, RectTransform marker, float startX, float endX,
+            RectTransform cards, CanvasGroup cardsCg, float cardsX, float cardsY)
+        {
+            this.backdrop = backdrop;
+            this.marker = marker;
+            this.startX = startX;
+            this.endX = endX;
+            this.cards = cards;
+            this.cardsCg = cardsCg;
+            this.cardsX = cardsX;
+            this.cardsY = cardsY;
+            if (marker != null) marker.anchoredPosition = new Vector2(startX - 12f, marker.anchoredPosition.y);
+            if (cardsCg != null) cardsCg.alpha = 0.35f;
+        }
+
+        private void Update()
+        {
+            elapsed += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            float t = Mathf.Clamp01(elapsed / Duration);
+            float ease = 1f - Mathf.Pow(1f - t, 3f);
+
+            if (backdrop != null)
+            {
+                float scale = Mathf.Lerp(1f, 1.045f, ease);
+                float bob = Mathf.Sin(t * Mathf.PI) * 10f;
+                backdrop.localScale = new Vector3(scale, scale, 1f);
+                backdrop.anchoredPosition = new Vector2(0f, bob);
+            }
+            if (marker != null)
+            {
+                float x = Mathf.Lerp(startX, endX, ease) - 12f;
+                marker.anchoredPosition = new Vector2(x, marker.anchoredPosition.y);
+            }
+            if (cards != null)
+            {
+                cards.anchoredPosition = new Vector2(cardsX + Mathf.Lerp(32f, 0f, ease), -cardsY);
+                if (cardsCg != null) cardsCg.alpha = Mathf.Lerp(0.35f, 1f, ease);
+            }
+            if (t >= 1f) enabled = false;
+        }
     }
 
     public sealed partial class SectUI

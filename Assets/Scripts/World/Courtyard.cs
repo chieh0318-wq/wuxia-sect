@@ -145,6 +145,37 @@ namespace Wuxia
             StaticBatchingUtility.Combine(root.gameObject);
         }
 
+        private readonly Dictionary<Collider, string> hallTargets = new();
+        public bool TryGetHall(Collider target, out string id) => hallTargets.TryGetValue(target, out id);
+
+        internal void PlaceFoundedHall(string id, string name, int index)
+        {
+            if (landmarks.ContainsKey(id)) return;
+            var building = new GameObject(name).transform;
+            building.SetParent(root, false);
+            Vector3 pos = id switch
+            {
+                "training_hall" => new Vector3(-16.8f, 0f, 17.6f),
+                "forge_hall" => new Vector3(-10.6f, 0f, 17.6f),
+                "pharmacy_hall" => new Vector3(10.6f, 0f, 17.6f),
+                "guest_hall" => new Vector3(16.8f, 0f, 17.6f),
+                "scripture_tower" => new Vector3(yardWidth >= 56f ? -23.0f : -16.8f, 0f, yardWidth >= 56f ? 17.6f : 12.6f),
+                _ => new Vector3((index % 2 == 0 ? -1f : 1f) * (10.6f + (index / 2) * 6.2f), 0f, 17.6f)
+            };
+            building.localPosition = pos;
+            float top = halls.Build(building, id, 4.4f, 1.9f, 3f);
+            foreach (var collider in building.GetComponentsInChildren<Collider>())
+            {
+                collider.enabled = true;
+                hallTargets[collider] = id;
+            }
+            buildingFootprints.Add(new Rect(building.position.x - 2.6f, building.position.z - 2, 5.2f, 4));
+            landmarks[id] = (building, top);
+            buildingLabels.Add(building);
+            ui.AddWorldLabel(building, Vector3.up * top, name);
+            StaticBatchingUtility.Combine(building.gameObject);
+        }
+
         public bool TryGetSlot(Collider target, out int index) => slotTargets.TryGetValue(target, out index);
         public bool TryGetDisciple(Collider target, out DiscipleData disciple) => discipleTargets.TryGetValue(target, out disciple);
         public bool TryGetLandmark(string id, out (Transform root, float height) landmark) => landmarks.TryGetValue(id, out landmark);

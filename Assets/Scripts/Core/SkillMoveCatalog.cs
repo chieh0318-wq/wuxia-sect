@@ -38,53 +38,53 @@ namespace Wuxia
         {
             ["sword"] = new[]
             {
-                new TierMoveDef(1,  "lv1",  "清風刺",   1.18f, 10, "金", evolveAllAtLv: 7),
+                new TierMoveDef(1,  "lv1",  "清風刺",   1.18f, 10, "木", evolveAllAtLv: 7),
                 new TierMoveDef(4,  "lv4",  "劍陣齊鳴", 0f,    14, "金", status: "focus", all: true, allyTarget: true),
-                new TierMoveDef(7,  "lv7",  "萬劍歸流", 1.35f, 22, "金", all: true),
+                new TierMoveDef(7,  "lv7",  "萬劍歸流", 1.35f, 22, "水", all: true),
                 new TierMoveDef(10, "lv10", "崤山斷嶽劍", 1.85f, 30, "金", status: "shatter", all: true)
             },
             ["blade"] = new[]
             {
-                new TierMoveDef(1,  "lv1",  "斷水斬",   1.22f, 10, "火", evolveAllAtLv: 7),
-                new TierMoveDef(4,  "lv4",  "裂甲狂刀", 1.38f, 16, "火", status: "shatter"),
+                new TierMoveDef(1,  "lv1",  "斷水斬",   1.22f, 10, "水", evolveAllAtLv: 7),
+                new TierMoveDef(4,  "lv4",  "裂甲狂刀", 1.38f, 16, "金", status: "shatter"),
                 new TierMoveDef(7,  "lv7",  "橫掃千軍", 1.40f, 24, "火", all: true),
                 new TierMoveDef(10, "lv10", "血戰八方斬", 1.90f, 32, "火", status: "bleed", all: true)
             },
             ["fist"] = new[]
             {
                 new TierMoveDef(1,  "lv1",  "開碑勁",   1.20f, 10, "土", evolveAllAtLv: 8),
-                new TierMoveDef(4,  "lv4",  "金鐘護體陣", 0f,   14, "土", status: "guard", all: true, allyTarget: true),
+                new TierMoveDef(4,  "lv4",  "金鐘護體陣", 0f,   14, "金", status: "guard", all: true, allyTarget: true),
                 new TierMoveDef(7,  "lv7",  "震山羅漢印", 1.35f, 22, "土", status: "stun", all: true),
-                new TierMoveDef(10, "lv10", "般若降魔掌", 1.85f, 30, "土", all: true)
+                new TierMoveDef(10, "lv10", "般若降魔掌", 1.85f, 30, "火", all: true)
             },
             ["polearm"] = new[]
             {
                 new TierMoveDef(1,  "lv1",  "回馬挑槍", 1.20f, 10, "木", evolveAllAtLv: 7),
-                new TierMoveDef(4,  "lv4",  "長槍列陣", 0f,    14, "木", status: "guard", all: true, allyTarget: true),
-                new TierMoveDef(7,  "lv7",  "梨花暴雨槍", 1.38f, 22, "木", all: true),
-                new TierMoveDef(10, "lv10", "破陣霸王槊", 1.88f, 30, "木", status: "shatter", all: true)
+                new TierMoveDef(4,  "lv4",  "長槍列陣", 0f,    14, "土", status: "guard", all: true, allyTarget: true),
+                new TierMoveDef(7,  "lv7",  "梨花暴雨槍", 1.38f, 22, "水", all: true),
+                new TierMoveDef(10, "lv10", "破陣霸王槊", 1.88f, 30, "金", status: "shatter", all: true)
             },
             ["hidden"] = new[]
             {
-                new TierMoveDef(1,  "lv1",  "追星飛鏢", 1.15f, 8,  "木", status: "poison", evolveAllAtLv: 7),
-                new TierMoveDef(4,  "lv4",  "透骨銀針", 1.30f, 14, "木", status: "seal"),
+                new TierMoveDef(1,  "lv1",  "追星飛鏢", 1.15f, 8,  "金", status: "poison", evolveAllAtLv: 7),
+                new TierMoveDef(4,  "lv4",  "透骨銀針", 1.30f, 14, "水", status: "seal"),
                 new TierMoveDef(7,  "lv7",  "漫天花雨", 1.32f, 20, "木", status: "poison", all: true),
-                new TierMoveDef(10, "lv10", "暴雨梨花劫", 1.78f, 28, "木", status: "bleed", all: true)
+                new TierMoveDef(10, "lv10", "暴雨梨花劫", 1.78f, 28, "火", status: "bleed", all: true)
             },
             ["qinggong"] = new[]
             {
                 new TierMoveDef(1,  "lv1",  "掠影點穴", 1.12f, 8,  "木"),
                 new TierMoveDef(4,  "lv4",  "疾風步韻", 0f,    12, "木", status: "haste", all: true, allyTarget: true),
-                new TierMoveDef(7,  "lv7",  "殘影連環襲", 1.32f, 20, "木", all: true),
-                new TierMoveDef(10, "lv10", "凌虛無影斬", 1.75f, 26, "木", all: true)
+                new TierMoveDef(7,  "lv7",  "殘影連環襲", 1.32f, 20, "火", all: true),
+                new TierMoveDef(10, "lv10", "凌虛無影斬", 1.75f, 26, "金", all: true)
             },
             ["neigong"] = new[]
             {
                 // v1129 T40: 內功 hits harder than 音律 at every offensive rank and inflicts 內傷 (all stats down, no tick).
-                new TierMoveDef(1,  "lv1",  "丹田掌風", 1.25f, 10, "水", inner: true, evolveAllAtLv: 7),
+                new TierMoveDef(1,  "lv1",  "丹田掌風", 1.25f, 10, "土", inner: true, evolveAllAtLv: 7),
                 new TierMoveDef(4,  "lv4",  "周天行氣", 0f,    12, "水", heal: 35, restoreQi: 14, all: true, allyTarget: true, inner: true),
-                new TierMoveDef(7,  "lv7",  "紫氣東來", 1.52f, 24, "水", status: "wound", all: true, inner: true),
-                new TierMoveDef(10, "lv10", "玄元歸一震", 2.05f, 32, "水", status: "wound", all: true, inner: true)
+                new TierMoveDef(7,  "lv7",  "紫氣東來", 1.52f, 24, "火", status: "wound", all: true, inner: true),
+                new TierMoveDef(10, "lv10", "玄元歸一震", 2.05f, 32, "金", status: "wound", all: true, inner: true)
             },
             ["medicine"] = new[]
             {
@@ -95,11 +95,11 @@ namespace Wuxia
             },
             ["music"] = new[]
             {
-                // v1129 T40: 音律 trades power for wider status coverage — 混亂 / 瘋狂 / 破甲.
-                new TierMoveDef(1,  "lv1",  "清角破音", 1.15f, 10, "水", status: "confuse", inner: true, evolveAllAtLv: 7),
-                new TierMoveDef(4,  "lv4",  "清心普善咒", 0f,  14, "水", heal: 42, restoreQi: 16, status: "focus", all: true, allyTarget: true, inner: true),
+                // v1129 T40: 音律 trades power for wider status coverage — 五音配五行 (角木/宮土/羽水/商金).
+                new TierMoveDef(1,  "lv1",  "清角破音", 1.15f, 10, "木", status: "confuse", inner: true, evolveAllAtLv: 7),
+                new TierMoveDef(4,  "lv4",  "清心普善咒", 0f,  14, "土", heal: 42, restoreQi: 16, status: "focus", all: true, allyTarget: true, inner: true),
                 new TierMoveDef(7,  "lv7",  "碧海潮生曲", 1.34f, 22, "水", status: "madness", all: true, inner: true),
-                new TierMoveDef(10, "lv10", "廣陵絕響", 1.78f, 30, "水", status: "shatter", all: true, inner: true)
+                new TierMoveDef(10, "lv10", "廣陵絕響", 1.78f, 30, "金", status: "shatter", all: true, inner: true)
             }
         };
 

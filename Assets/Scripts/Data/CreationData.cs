@@ -132,14 +132,44 @@ namespace Wuxia
     /// <summary>A forged or looted piece of wuxia gear with flat combat bonuses (aligned to v1129 derived stats).</summary>
     [Serializable] public sealed class GearItem
     {
-        public string slot, name, grade;
+        public string slot, name, grade, weaponKind;
         public int attack, qiPower, outerDefense, innerDefense, speed, hp, qi, qiRegen;
         public string attribute;
         public int attributeBonus;
         public float dodge, hit, crit;
         internal int Power => attributeBonus * 8 + attack * 2 + qiPower * 2 + outerDefense * 2 + innerDefense * 2
             + speed * 2 + hp / 4 + qi / 4 + qiRegen * 8 + Mathf.RoundToInt((dodge + hit + crit) * 200);
-        internal string Stats
+
+        internal static string WeaponKindLabel(string kind) => kind switch
+        {
+            "sword" => "劍法",
+            "blade" => "刀法",
+            "polearm" => "槍棍",
+            "fist" => "拳掌",
+            "hidden" => "暗器",
+            "music" => "音律",
+            _ => null
+        };
+
+        internal static string InferWeaponKind(string weaponName)
+        {
+            if (string.IsNullOrEmpty(weaponName)) return "sword";
+            if (weaponName.Contains("琴") || weaponName.Contains("笛") || weaponName.Contains("簫") || weaponName.Contains("琵琶") || weaponName.Contains("箏"))
+                return "music";
+            if (weaponName.Contains("刀") || weaponName.Contains("斬")) return "blade";
+            if (weaponName.Contains("槍") || weaponName.Contains("棍") || weaponName.Contains("槊") || weaponName.Contains("戟") || weaponName.Contains("矛"))
+                return "polearm";
+            if (weaponName.Contains("拳") || weaponName.Contains("掌") || weaponName.Contains("指") || weaponName.Contains("爪") || weaponName.Contains("手套") || weaponName.Contains("鐵蓮"))
+                return "fist";
+            if (weaponName.Contains("針") || weaponName.Contains("鏢") || weaponName.Contains("翎") || weaponName.Contains("暗器") || weaponName.Contains("匣") || weaponName.Contains("蒺藜"))
+                return "hidden";
+            return "sword";
+        }
+
+        internal string EffectiveWeaponKind => slot != "武器" ? null
+            : !string.IsNullOrEmpty(weaponKind) ? weaponKind : InferWeaponKind(name);
+
+        internal string BaseStats
         {
             get
             {
@@ -157,6 +187,20 @@ namespace Wuxia
                 if (dodge > 0) parts.Add($"閃避 +{dodge:P0}");
                 if (crit > 0) parts.Add($"暴擊 +{crit:P0}");
                 return string.Join("・", parts);
+            }
+        }
+
+        internal string Stats
+        {
+            get
+            {
+                string b = BaseStats;
+                if (EffectiveWeaponKind is string wk && WeaponKindLabel(wk) is string lbl)
+                {
+                    string aff = $"契合：{lbl}（{lbl}招式威力+15%・命中+5%｜輕功／內功百搭+8%）";
+                    return string.IsNullOrEmpty(b) ? aff : $"{aff}・{b}";
+                }
+                return b;
             }
         }
     }

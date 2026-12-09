@@ -233,7 +233,7 @@ namespace Wuxia
 
             string costSummary =
                 $"預估成功率：約 {chancePct}%（{breakdown}）\n" +
-                $"私下結交：銀 10・行動力 1（不掉門派關係，拉高勝算）\n" +
+                "私下結交：指派 1 人・銀 10・行動力 1（依魅力與交際加成好感）\n" +
                 $"正式挖角：銀 {giftSilver}・行動力 2　｜　新收記名弟子不限床位";
             var costLbl = Label(costBox, costSummary, 18, TextAnchor.UpperLeft);
             costLbl.color = KoeiUiKit.Ivory;
@@ -252,6 +252,7 @@ namespace Wuxia
             KoeiUiKit.AddKoeiCorners(rightCard, 14, 2f, KoeiUiKit.GoldAntique);
 
             var viewport = (RectTransform)modalList.parent;
+            characterDecoration.SetSiblingIndex(viewport.GetSiblingIndex());
             Anchor(viewport, Vector2.zero, Vector2.one, new(448, 104), new(-64, -128));
             AttachScrollbar(viewport, characterDecoration, Vector2.right, new(-56, 104), new(-44, -128));
 
@@ -298,7 +299,7 @@ namespace Wuxia
             {
                 InfoLine("拿手絕藝");
                 foreach (string id in person.signatureSkills)
-                    MartialArtListEntry(modalList, id, person.lines, member: person.id);
+                    MartialArtListEntry(modalList, id, person.lines, state: state, member: person.id, textColor: KoeiUiKit.Ivory);
             }
             if (!string.IsNullOrWhiteSpace(person.background))
                 InfoLine($"身世　{person.background}", KoeiUiKit.IvoryMuted);

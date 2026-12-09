@@ -16,6 +16,11 @@ namespace Wuxia
         public int lastConquest;
         /// <summary>v1129 T43: month stamp when the player last repelled this realm's army (opportunity penalty). Old saves: 0.</summary>
         public int lastRepelled;
+        /// <summary>v1163: AI realm exploration, captured treasure/secret-realm manuals, and breakthroughs.</summary>
+        public string[] capturedManuals, claimedTreasures;
+        public int realmsExplored;
+        /// <summary>v1167: dynamic faction leader succession &amp; seat relocation.</summary>
+        public string activeLeader, activeLeaderPortrait, activeLeaderRank, activeSeat;
     }
 
     [Serializable] public sealed class FactionConflict
@@ -79,11 +84,56 @@ namespace Wuxia
         {
             var held = Story.heldNodes ?? Array.Empty<string>();
             if (!held.Contains(StartNode)) Story.heldNodes = held.Append(StartNode).ToArray();
-            foreach (var realm in FactionWorld.realms ?? Array.Empty<FactionRealm>())
+            var realms = FactionWorld.realms ?? Array.Empty<FactionRealm>();
+            if (ValueOf(Story.flags, "mig_res_terr_1") == 0)
+            {
+                SetValue(ref Story.flags, "mig_res_terr_1", 1, false);
+                var patches = new (string fid, string nid)[]
+                {
+                    ("nongchao", "hongzhou"),
+                    ("huayue", "yanzhou"),
+                    ("shuofang_jds", "hetao"),
+                    ("nanzhao", "yingwu"),
+                };
+                foreach (var (fid, nid) in patches)
+                {
+                    if (HoldsNode(nid) || realms.Any(r => r.holdings != null && r.holdings.Contains(nid))) continue;
+                    var realm = realms.FirstOrDefault(r => r.id == fid);
+                    if (realm != null)
+                        realm.holdings = (realm.holdings ?? Array.Empty<string>()).Append(nid).ToArray();
+                }
+            }
+            foreach (var realm in realms)
             {
                 var holdings = realm.holdings ?? Array.Empty<string>();
                 realm.holdings = holdings.Where(id => !HoldsNode(id) &&
                     !(realm.id == "huainan_shuifei" && id is ("hongzhou" or "yishan"))).ToArray();
+            }
+            if (ValueOf(Story.flags, "mig_v1160_jianghu_1") == 0)
+            {
+                SeedFactionWorld();
+                var migrated = FactionWorld.realms.ToList();
+                var claimed = new HashSet<string>();
+                foreach (var realm in migrated)
+                {
+                    if (FindFaction(realm.id)?.IsMinorPower == true)
+                        realm.holdings = Array.Empty<string>();
+                    else
+                        claimed.UnionWith(realm.holdings);
+                }
+
+                foreach (var faction in FactionMap.Factions.Where(f => !f.IsMinorPower))
+                {
+                    var realm = migrated.FirstOrDefault(r => r.id == faction.id);
+                    if (realm == null)
+                    {
+                        realm = CreateFactionRealm(faction, Array.Empty<string>());
+                        migrated.Add(realm);
+                    }
+                    realm.holdings = realm.holdings.Concat(HomeHoldings(faction).Where(claimed.Add)).ToArray();
+                }
+                FactionWorld.realms = migrated.ToArray();
+                SetValue(ref Story.flags, "mig_v1160_jianghu_1", 1, false);
             }
         }
 
@@ -91,15 +141,22 @@ namespace Wuxia
         {
             if (FactionWorld.realms != null) return;
             FactionWorld.realms = FactionMap.Factions.Where(f => FactionMap.Nodes.ContainsKey(f.seat))
-                .Select(f => new FactionRealm
-                {
-                    id = f.id, silver = Mathf.Max(50, f.money),
-                    food = Mathf.Max(100, f.disciples / 2), defenses = 15,
-                    martial = Mathf.Max(0, RankSystem.Index(f.leaderRank)) * 8,
-                    holdings = (f.territory ?? Array.Empty<string>()).Prepend(f.seat)
-                        .Where(id => FactionMap.Nodes.ContainsKey(id) && !HoldsNode(id)).Distinct().ToArray()
-                }).ToArray();
+                .Select(f => CreateFactionRealm(f, f.IsMinorPower ? Array.Empty<string>() : HomeHoldings(f).Distinct().ToArray()))
+                .ToArray();
         }
+
+        private IEnumerable<string> HomeHoldings(MapFaction faction) =>
+            (faction.territory ?? Array.Empty<string>()).Prepend(faction.seat)
+                .Where(id => id != null && FactionMap.Nodes.ContainsKey(id) && !HoldsNode(id) &&
+                    !(faction.id == "huainan_shuifei" && id is ("hongzhou" or "yishan")));
+
+        private static FactionRealm CreateFactionRealm(MapFaction faction, string[] holdings) => new FactionRealm
+        {
+            id = faction.id, silver = Mathf.Max(50, faction.money),
+            food = Mathf.Max(100, faction.disciples / 2), defenses = 15,
+            martial = Mathf.Max(0, RankSystem.Index(faction.leaderRank)) * 8,
+            holdings = holdings
+        };
 
         internal void FactionMonth(MonthlyReport report)
         {
@@ -125,6 +182,7 @@ namespace Wuxia
                 if (expired.Contains("已派人來犯")) news.Add("【已證實】" + expired);
             }
             var busy = new HashSet<string>();
+            int aiExploreNews = 0;
             foreach (var realm in world.realms.Where(Active))
             {
                 int seats = realm.holdings.Length;
@@ -138,7 +196,8 @@ namespace Wuxia
             {
                 var attacker = Realm(war.attacker);
                 var defender = Realm(war.defender);
-                if (!Active(attacker) || !Active(defender) || !defender.holdings.Contains(war.target) || HoldsNode(war.target) ||
+                if (!Active(attacker) || !Active(defender) || FindFaction(attacker.id)?.IsMinorPower == true ||
+                    FindFaction(defender.id)?.IsMinorPower == true || !defender.holdings.Contains(war.target) || HoldsNode(war.target) ||
                     Protected(attacker.id, defender.id))
                 {
                     world.wars = world.wars.Where(entry => entry != war).ToArray();
@@ -162,6 +221,11 @@ namespace Wuxia
                 {
                     defender.holdings = defender.holdings.Where(node => node != war.target).ToArray();
                     attacker.holdings = attacker.holdings.Append(war.target).Distinct().ToArray();
+                    if (FindFaction(attacker.id)?.aiPrimary == "warlord")
+                    {
+                        attacker.silver = Mathf.Min(SilverCap(attacker.id), attacker.silver + 180);
+                        attacker.food = Mathf.Min(9000, attacker.food + 60);
+                    }
                     attacker.lastConquest = MonthStamp; // v1129 S2C
                     world.aiWarsWon++; // v1129 S
                     if (!Active(defender))
@@ -184,19 +248,23 @@ namespace Wuxia
             {
                 if (busy.Contains(realm.id) || world.wars.Any(war => war.attacker == realm.id)) continue;
                 var faction = FindFaction(realm.id);
+                if (faction == null || faction.IsMinorPower) continue;
                 string primary = faction.aiPrimary, secondary = faction.aiSecondary;
-                if (age > Policy.grace && TryPlayerPlan(realm, faction, difficulty, news)) continue;
-                bool expansion = primary == "expansion" || secondary == "expansion";
-                if (age > Policy.grace && !faction.Court && realm.food >= 45 &&
-                    (expansion || UnityEngine.Random.value < .10f) && UnityEngine.Random.value < .24f)
+                if (TryPlayerPlan(realm, faction, difficulty, news)) continue;
+                bool warlord = primary == "warlord";
+                bool expansion = warlord || primary == "expansion" || secondary == "expansion";
+                if (age > Policy.grace && !faction.Court && realm.food >= (warlord ? 30 : 45) &&
+                    (warlord ? UnityEngine.Random.value < .55f :
+                        (expansion || UnityEngine.Random.value < .10f) && UnityEngine.Random.value < .24f))
                 {
-                    var target = world.realms.Where(other => other != realm && Active(other) && !FindFaction(other.id).Court &&
+                    var target = world.realms.Where(other => other != realm && Active(other) && FindFaction(other.id)?.Court == false &&
                             !Protected(other.id, realm.id) && !world.wars.Any(war => war.defender == other.id ||
                                 war.attacker == other.id && war.defender == realm.id))
                         .Select(other => (realm: other, days: FactionMap.Route(faction.seat, FindFaction(other.id).seat)?.Days ?? 999,
                             node: other.holdings.FirstOrDefault(node => !realm.holdings.Contains(node) && !HoldsNode(node))))
-                        .Where(entry => entry.node != null && entry.days <= (expansion ? 45 : 28))
-                        .Where(entry => ResolveFactionBattle(MarchingPeople(realm.id), entry.realm))
+                        .Where(entry => entry.node != null && entry.days <= (warlord ? 60 : expansion ? 45 : 28))
+                        .Where(entry => (warlord && FactionRosterGrade(realm.id) >= FactionRosterGrade(entry.realm.id) * .85f) ||
+                            ResolveFactionBattle(MarchingPeople(realm.id), entry.realm))
                         .OrderBy(entry => entry.days).FirstOrDefault();
                     if (target.realm != null)
                     {
@@ -213,7 +281,9 @@ namespace Wuxia
                 if (TryFactionAccord(realm, primary, news)) continue;
                 int growthCost = GrowthSilver(realm.id);
                 if (realm.food < 35 || realm.silver < growthCost) continue;
-                if ((primary == "defense" || (secondary == "defense" && realm.defenses < 30)) && realm.defenses < 90)
+                if (warlord && realm.martial < 180)
+                    realm.martial += 6;
+                else if ((primary == "defense" || (secondary == "defense" && realm.defenses < 30)) && realm.defenses < 90)
                     realm.defenses += 7;
                 else if (primary == "prestige" && realm.martial < 150)
                     realm.martial += 4;
@@ -221,6 +291,15 @@ namespace Wuxia
                 world.aiGrowth++; // v1129 S
                 realm.silver -= growthCost;
                 realm.food -= 8;
+            }
+            if (age > Policy.grace)
+            {
+                foreach (var realm in world.realms.Where(Active))
+                {
+                    var faction = FindFaction(realm.id);
+                    if (faction == null || faction.IsMinorPower) continue;
+                    AiExploreMonth(realm, faction, age, news, ref aiExploreNews);
+                }
             }
             SiegeLeagueMonth(news); // v1129 S: 包圍網
             report.Lines.Add("江湖大事");
@@ -234,6 +313,7 @@ namespace Wuxia
         private bool TryFactionAccord(FactionRealm realm, string primary, List<string> news)
         {
             if (realm.nextOffer > MonthStamp || UnityEngine.Random.value > .10f) return false;
+            if (primary == "warlord" && UnityEngine.Random.value < .75f) return false;
             var faction = FindFaction(realm.id);
             var partner = FactionWorld.realms.Where(r => r != realm && Active(r) && !Protected(r.id, realm.id)
                 && !FactionWorld.wars.Any(w => w.attacker == r.id && w.defender == realm.id || w.defender == r.id && w.attacker == realm.id))
@@ -262,6 +342,7 @@ namespace Wuxia
 
         private bool TryPlayerPlan(FactionRealm realm, MapFaction faction, int difficulty, List<string> news)
         {
+            if (faction.IsMinorPower || MonthStamp - 13 <= Policy.grace) return false;
             string target = StartNode;
             int days = FactionMap.Route(faction.seat, target)?.Days ?? 999;
             if (Story.fieldDispatches.Length == 0)
@@ -280,7 +361,6 @@ namespace Wuxia
             bool hostile = Attitude(faction) <= -25; // only picks the envoy kind below (peace vs aid)
             bool freeFront = FactionWorld.invasions.Length + (Story.sectRaid == null ? 0 : 1) < difficulty + 1 &&
                 Story.sectRaid?.faction != realm.id && !FactionWorld.invasions.Any(r => r.faction == realm.id);
-            // v1129 S2ECON: 朝廷 never fights the player — it offers 互市 (resources / technique) instead.
             // v1129 T43: no more hard attitude ≤ −25 gate and flat 30% roll — any non-friendly realm rolls its 「有機可趁」
             // chance (GameState.OpportunityChance, numbers in SiegeTuning).
             // v1129 T44B: the exact would-win replay (WouldAttackPlayer) is gone; the realm now goes when its marching
@@ -288,7 +368,7 @@ namespace Wuxia
             if (!faction.Court && freeFront && MonthStamp >= Story.raidResolvedMonth + SiegeTuning.AttackCooldownMonths &&
                 FactionWorld.envoy == null && realm.food >= SiegeTuning.AttackFoodMin &&
                 Attitude(faction) < SiegeTuning.FriendlyAttitude &&
-                AttackGate(realm, faction, days, target))
+                AttackGate(realm, faction, days, target, faction.aiPrimary == "warlord" ? 1.15f : 1f))
             {
                 FactionWorld.envoy = new FactionEnvoy { faction = faction.id, kind = "ultimatum",
                     target = target, due = MonthStamp + 1, silver = 35, food = 25 };
@@ -297,7 +377,6 @@ namespace Wuxia
             }
             if (FactionWorld.envoy != null || UnityEngine.Random.value >= .025f ||
                 faction.Court && (Patron != null || Attitude(faction) < 0)) return false;
-            // v1129 S2ECON: every 朝廷 office (incl. 節度使) proposes 互市; 外邦 are ordinary powers and offer trade (no 借兵).
             string kind = faction.Court ? "submission" :
                 faction.type == "foreign" || faction.aiPrimary == "trade" ? "trade" : hostile ? "peace" : "aid";
             if (kind == "trade" && HasTie(faction.id, Diplomacy.Trade)) return false;
@@ -362,7 +441,7 @@ namespace Wuxia
                 }
                 return $"已與{faction.Label}議定{OfferLabel(offer.kind)}。";
             }
-            if (offer.kind == "ultimatum" && Active(realm))
+            if (offer.kind == "ultimatum" && !faction.IsMinorPower && Active(realm))
             {
                 int difficulty = Mathf.Clamp(FactionWorld.difficulty, 0, 2);
                 var invasion = new SectRaid
@@ -395,11 +474,14 @@ namespace Wuxia
         {
             if (HoldsNode(node.id)) return Enumerable.Empty<MapFaction>();
             if (FactionWorld.realms == null) return FactionMap.Controllers(node);
-            var original = FactionMap.Controllers(node).Where(f => Realm(f.id)?.holdings.Contains(node.id) != false);
-            var occupiers = FactionWorld.realms.Where(r => r.holdings.Contains(node.id))
-                .Select(r => FindFaction(r.id)).Where(f => f != null && !f.Controls(node.id));
+            var original = FactionMap.Controllers(node).Where(f => Realm(f.id)?.holdings?.Contains(node.id) != false);
+            var occupiers = FactionWorld.realms.Where(r => r.holdings?.Contains(node.id) == true)
+                .Select(r => FindFaction(r.id)).Where(f => f != null && !f.IsMinorPower && !f.Controls(node.id));
             return occupiers.Concat(original);
         }
+
+        internal IEnumerable<MapFaction> MinorPowersAt(MapNode node) =>
+            FactionMap.Factions.Where(f => f.IsMinorPower && f.seat == node.id);
 
         internal string FactionMapNotice(string node)
         {
@@ -418,6 +500,190 @@ namespace Wuxia
             FactionWorld.accords = FactionWorld.accords.Append(new FactionAccord
                 { first = first, second = second, kind = kind, until = MonthStamp + length }).ToArray();
         private FactionRealm Realm(string id) => FactionWorld.realms?.FirstOrDefault(r => r.id == id);
+        internal FactionRealm FindRealm(string factionId) => Realm(factionId);
+        internal bool FactionHasHoldings(string factionId) => Realm(factionId)?.holdings is { Length: > 0 };
+
+        internal string FactionSeat(MapFaction faction)
+        {
+            if (faction == null) return "";
+            var realm = Realm(faction.id);
+            if (realm?.holdings is { Length: > 0 })
+            {
+                if (!string.IsNullOrEmpty(realm.activeSeat) && realm.holdings.Contains(realm.activeSeat))
+                    return realm.activeSeat;
+                if (!string.IsNullOrEmpty(faction.seat) && realm.holdings.Contains(faction.seat))
+                    return faction.seat;
+                return realm.holdings[0];
+            }
+            return !string.IsNullOrEmpty(realm?.activeSeat) ? realm.activeSeat : (faction.seat ?? "");
+        }
+
+        internal bool IsFactionSeat(MapFaction faction, string nodeId)
+        {
+            if (faction == null || string.IsNullOrEmpty(nodeId)) return false;
+            var realm = Realm(faction.id);
+            return FactionSeat(faction) == nodeId || (realm?.holdings?.Length ?? 0) <= 1;
+        }
+
+        internal string FactionLeaderName(MapFaction faction)
+        {
+            if (faction == null) return "不詳";
+            var realm = Realm(faction.id);
+            return !string.IsNullOrEmpty(realm?.activeLeader) ? realm.activeLeader : (faction.leader ?? "不詳");
+        }
+
+        internal string FactionPortrait(MapFaction faction)
+        {
+            if (faction == null) return "npc_am02";
+            var realm = Realm(faction.id);
+            return !string.IsNullOrEmpty(realm?.activeLeaderPortrait) ? realm.activeLeaderPortrait : faction.PortraitId;
+        }
+
+        internal string FactionLeaderRank(MapFaction faction)
+        {
+            if (faction == null) return "B";
+            var realm = Realm(faction.id);
+            return !string.IsNullOrEmpty(realm?.activeLeaderRank) ? realm.activeLeaderRank : faction.leaderRank;
+        }
+
+        internal string EnsureFactionSuccession(string factionId)
+        {
+            var faction = FindFaction(factionId);
+            var realm = Realm(factionId);
+            if (faction == null || realm == null || faction.IsMinorPower || realm.holdings is not { Length: > 0 })
+                return null;
+            var notices = new List<string>();
+            string currentSeat = !string.IsNullOrEmpty(realm.activeSeat) ? realm.activeSeat : faction.seat;
+            if (string.IsNullOrEmpty(currentSeat) || !realm.holdings.Contains(currentSeat))
+            {
+                var nodes = FactionMap.Nodes;
+                string nextSeat = realm.holdings
+                    .OrderBy(id => nodes.TryGetValue(id, out var n) ? n.type switch { "capital" => 0, "city" => 1, "sect" => 2, _ => 3 } : 4)
+                    .First();
+                realm.activeSeat = nextSeat;
+                notices.Add($"【遷壇】{faction.Label}失守原壇，殘部退守{WarNode(nextSeat)}重整旗鼓。");
+            }
+            string curLeader = FactionLeaderName(faction);
+            if (!string.IsNullOrEmpty(curLeader) && !GatePersonAvailable(faction.id, curLeader))
+            {
+                var successor = (faction.notables ?? Array.Empty<FactionNotable>())
+                    .FirstOrDefault(n => n != null && !string.IsNullOrEmpty(n.name) && GatePersonAvailable(faction.id, n.name));
+                if (successor != null)
+                {
+                    realm.activeLeader = successor.name;
+                    string np = FactionFighter(faction, successor.name)?.portrait;
+                    realm.activeLeaderPortrait = !string.IsNullOrEmpty(np) ? np : faction.PortraitId;
+                    realm.activeLeaderRank = !string.IsNullOrEmpty(successor.rank) ? successor.rank : faction.leaderRank;
+                }
+                else
+                {
+                    string fallback = null;
+                    for (int slot = 1; slot <= 12; slot++)
+                    {
+                        string candidate = GuardName(faction, slot);
+                        if (GatePersonAvailable(faction.id, candidate)) { fallback = candidate; break; }
+                    }
+                    realm.activeLeader = fallback ?? (faction.Label + "代掌門");
+                    realm.activeLeaderPortrait = "npc_am02";
+                    realm.activeLeaderRank = RankSystem.At(Math.Max(RankSystem.Index("C"), RankSystem.Index(faction.leaderRank) - 1));
+                }
+                notices.Add($"【門派易主】{faction.Label}首領失陷，由{realm.activeLeader}繼任掌事，坐鎮{WarNode(FactionSeat(faction))}！");
+            }
+            return notices.Count > 0 ? string.Join("\n", notices) : null;
+        }
+
+        internal void NormalizeFactionSuccessions()
+        {
+            foreach (var realm in FactionWorld.realms ?? Array.Empty<FactionRealm>())
+                if (realm != null) EnsureFactionSuccession(realm.id);
+        }
+
+        internal FactionRealm AiTreasureHolderRealm(string siteId) =>
+            string.IsNullOrEmpty(siteId) ? null :
+            FactionWorld.realms?.FirstOrDefault(r => r?.claimedTreasures != null && r.claimedTreasures.Contains(siteId));
+
+        internal MapFaction AiTreasureHolder(string siteId) => FindFaction(AiTreasureHolderRealm(siteId)?.id);
+
+        internal bool AiTreasureClaimed(string siteId) => AiTreasureHolderRealm(siteId) != null;
+
+        internal bool AiHoldsManual(string artId) =>
+            !string.IsNullOrEmpty(artId) &&
+            (FactionWorld.realms?.Any(r => r?.capturedManuals != null && r.capturedManuals.Contains(artId)) == true);
+
+        internal MartialArt[] AiTradeableManuals(string factionId)
+        {
+            var realm = Realm(factionId);
+            if (realm?.capturedManuals == null || realm.capturedManuals.Length == 0) return Array.Empty<MartialArt>();
+            return realm.capturedManuals.Distinct().Select(MartialArts.Find)
+                .Where(a => a != null && !SectObtainedManual(a.id)).ToArray();
+        }
+
+        internal string AiCapturedManualSummary(MapFaction faction)
+        {
+            if (faction == null) return null;
+            var list = AiTradeableManuals(faction.id);
+            if (list.Length == 0) return null;
+            return "藏有秘笈：" + string.Join("、", list.Select(a => $"《{a.name}》（{a.tier}）"));
+        }
+
+        private void AiExploreMonth(FactionRealm realm, MapFaction faction, int age, List<string> news, ref int newsBudget)
+        {
+            string primary = faction.aiPrimary;
+            var site = RealmContent.Data.treasures.FirstOrDefault(s =>
+                s != null && realm.holdings != null && realm.holdings.Contains(s.node) &&
+                !TreasureClaimed(s.id) && !AiTreasureClaimed(s.id) &&
+                (!s.Guarded || (age >= (s.guardian?.rank is "S" or "SS" ? 8 : 4) &&
+                    FactionRosterGrade(realm.id) >= (s.guardian?.rank == "SS" ? 18 : s.guardian?.rank == "S" ? 13 : 9))));
+            float treasureChance = primary == "warlord" ? 0.14f : primary is "expansion" or "prestige" ? 0.09f : 0.06f;
+            if (site != null && UnityEngine.Random.value < treasureChance)
+            {
+                realm.claimedTreasures = (realm.claimedTreasures ?? Array.Empty<string>()).Append(site.id).Distinct().ToArray();
+                string artId = site.rewards?.FirstOrDefault(e => e?.key == "art" && !string.IsNullOrEmpty(e.@ref))?.@ref;
+                if (!string.IsNullOrEmpty(artId) && !(realm.capturedManuals?.Contains(artId) == true))
+                    realm.capturedManuals = (realm.capturedManuals ?? Array.Empty<string>()).Append(artId).Distinct().ToArray();
+                realm.martial = Mathf.Min(220, realm.martial + 12);
+                realm.realmsExplored++;
+                AiBreakthroughRoster(faction, raiseCap: true, grantArtId: artId);
+                if (newsBudget < 2)
+                {
+                    string artName = MartialArts.Find(artId)?.name ?? site.treasure;
+                    news.Add(Bulletin(realm.id, $"{faction.Label}派高手探入轄下{site.name}，奪得《{artName}》秘笈，修為大進！（可征伐奪回或交好換取）"));
+                    newsBudget++;
+                }
+                return;
+            }
+
+            if (age < 4) return;
+            float realmChance = primary == "warlord" ? 0.16f : primary is "expansion" or "prestige" ? 0.12f : 0.08f;
+            if (UnityEngine.Random.value >= realmChance) return;
+            realm.realmsExplored++;
+            realm.martial = Mathf.Min(220, realm.martial + 5);
+            bool broke = AiBreakthroughRoster(faction, raiseCap: realm.realmsExplored % 2 == 0, grantArtId: null);
+            string unearthedId = null;
+            if (age >= 8 && UnityEngine.Random.value < 0.22f)
+            {
+                string[] pool =
+                {
+                    "tiyun_zong", "zhoutian_banyun", "dengxia_lunbing", "s_gongliang", "s_dazong", "s_yinquan", "s_huimai",
+                    "ss_jindan", "ss_tiangong", "ss_chuanxin", "ss_lianjin", "ss_shanhai", "ss_jiurang"
+                };
+                var avail = pool.Where(id => !SectObtainedManual(id) && !AiHoldsManual(id)).ToArray();
+                if (avail.Length > 0)
+                {
+                    unearthedId = avail[UnityEngine.Random.Range(0, avail.Length)];
+                    realm.capturedManuals = (realm.capturedManuals ?? Array.Empty<string>()).Append(unearthedId).Distinct().ToArray();
+                    AiBreakthroughRoster(faction, raiseCap: false, grantArtId: unearthedId);
+                }
+            }
+            if (newsBudget < 2 && (unearthedId != null || broke))
+            {
+                if (unearthedId != null && MartialArts.Find(unearthedId) is { } m)
+                    news.Add(Bulletin(realm.id, $"{faction.Label}於江湖秘境尋得《{m.name}》（{m.tier} 階）秘笈！"));
+                else
+                    news.Add(Bulletin(realm.id, $"{faction.Label}門下歷練秘境有成，高手破境精進。"));
+                newsBudget++;
+            }
+        }
         private static bool Active(FactionRealm realm) => realm?.holdings?.Length > 0;
         private static string NameOf(string id) => FindFaction(id)?.Label ?? id;
         private string Bulletin(string id, string news) => (IsFactionKnown(id) ? "【已證實】" : "【傳聞】") + news;
@@ -436,10 +702,10 @@ namespace Wuxia
         /// uses) must be ≥ <see cref="SiegeTuning.AttackStrengthRatioMin"/>. The roll uses the original opportunity inputs.
         /// The gate assumes detection when the raid begins, independent of the player's intel.
         /// </summary>
-        private bool AttackGate(FactionRealm realm, MapFaction faction, int days, string target)
+        private bool AttackGate(FactionRealm realm, MapFaction faction, int days, string target, float aggression)
         {
             var opportunity = EvaluateOpportunity(realm, faction, days);
-            if (UnityEngine.Random.value >= OpportunityChance(opportunity)) return false;
+            if (UnityEngine.Random.value >= Mathf.Min(SiegeTuning.MaxChance, OpportunityChance(opportunity) * aggression)) return false;
             opportunity = AtTargetForAttackGate(opportunity, target);
             bool go = StrengthGatePasses(opportunity);
             AttackGateObserver?.Invoke(realm.id, target, opportunity.attack, opportunity.defence, go);

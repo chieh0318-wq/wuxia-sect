@@ -770,7 +770,11 @@
       "desc": "嵩山南麓的州城，少林寺的田莊與香客多半在此落腳，城裡賣素齋的鋪子比酒肆還多。",
       "x": 0.7159,
       "y": 0.6185
-    }
+    },
+    {"id": "yinshan", "name": "陰山", "lat": 41.2, "lon": 109.5, "type": "mountain", "region": "塞北", "desc": "陰山橫亙河套之北，山南水草宜牧，山北便是磧鹵。胡騎南下，多從此山口出。", "x": 0.52, "y": 0.16},
+    {"id": "chanyu", "name": "單于城", "lat": 40.4, "lon": 111.7, "type": "city", "region": "漠北", "desc": "單于都護府治所，城外盡是降戶部落的氈帳。互市之日，絹帛與馬群一齊擠進城門。", "x": 0.62, "y": 0.14},
+    {"id": "hanhai", "name": "瀚海", "lat": 44.5, "lon": 95.0, "type": "city", "region": "西域", "desc": "伊州以北大磧中的驛城，駝隊往回紇牙帳的必經之地。城中水井只有幾口，皆有主人。", "x": 0.34, "y": 0.13},
+    {"id": "tianshan", "name": "天山", "lat": 43.4, "lon": 86.0, "type": "mountain", "region": "西域", "desc": "雪峰終年不化，南麓是高昌、龜茲，北麓是北庭牧地。谷道冬季封雪，入夏才通。", "x": 0.15, "y": 0.14}
   ],
   "edges": [
     {"a": "yanzhou", "b": "huashan", "days": 5, "ap": 2},
@@ -1293,6 +1297,20 @@
       "b": "funiu",
       "days": 2,
       "ap": 1
-    }
+    },
+    {"a": "yinshan", "b": "hetao", "days": 4, "ap": 1},
+    {"a": "yinshan", "b": "shouxiang", "days": 3, "ap": 1},
+    {"a": "yinshan", "b": "huihe_ya", "days": 25, "ap": 3},
+    {"a": "chanyu", "b": "shouxiang", "days": 4, "ap": 1},
+    {"a": "chanyu", "b": "yanmen", "days": 8, "ap": 2},
+    {"a": "chanyu", "b": "huihe_ya", "days": 25, "ap": 3},
+    {"a": "chanyu", "b": "yinshan", "days": 5, "ap": 2},
+    {"a": "hanhai", "b": "yizhou", "days": 6, "ap": 2},
+    {"a": "hanhai", "b": "huihe_ya", "days": 20, "ap": 3},
+    {"a": "hanhai", "b": "ganzhou", "days": 18, "ap": 3},
+    {"a": "tianshan", "b": "beiting", "days": 5, "ap": 2},
+    {"a": "tianshan", "b": "gaochang", "days": 7, "ap": 2},
+    {"a": "tianshan", "b": "qiuci", "days": 12, "ap": 3},
+    {"a": "tianshan", "b": "suiye", "days": 18, "ap": 3}
   ]
 }

@@ -14,11 +14,21 @@ namespace Wuxia
         {
             public RectTransform Root;
             public RawImage Art, Shadow;
-            public Image HpFill;
-            public Text HpText, TargetArrow;
+            public Image HpFill, QiFill, ActiveHalo;
+            public Text HpText, TargetArrow, ActiveBadge;
             public RectTransform Statuses;
             public string StatusKey;
             public Vector2 StandingPosition;
+            public Vector3 BaseScale;
+        }
+
+        private sealed class OrderToken
+        {
+            public RectTransform Root;
+            public RawImage Face;
+            public Image Frame;
+            public Text Badge;
+            public Outline Glow;
         }
 
         private RectTransform battleScreen;
@@ -68,12 +78,20 @@ namespace Wuxia
             // ── TOP HUD: Left Player Lead | Center Round Medallion | Right Enemy Lead ──
             var lead = players[0];
             var enemyLead = enemies[0];
-            (Image pHp, Text pHpTxt, Image pQi, Text pQiTxt) = BuildLeadHud(battleScreen, lead, false);
-            (Image eHp, Text eHpTxt, Image eQi, Text eQiTxt) = BuildLeadHud(battleScreen, enemyLead, true, req.IsBoss);
+            bool isGroupBattle = players.Count > 1 || enemies.Count > 1;
+            var (pBox, pHp, pHpTxt, pQi, pQiTxt) = BuildLeadHud(battleScreen, lead, false);
+            var (eBox, eHp, eHpTxt, eQi, eQiTxt) = BuildLeadHud(battleScreen, enemyLead, true, req.IsBoss);
+            if (isGroupBattle)
+            {
+                pBox.gameObject.SetActive(false);
+                eBox.gameObject.SetActive(false);
+            }
 
-            var roundBadge = Panel("RoundBadge", battleScreen, new(.5f, 1), new(.5f, 1), new(-120, -78), new(120, -12), false);
+            var roundBadge = Panel("RoundBadge", battleScreen, new(.5f, 1), new(.5f, 1),
+                isGroupBattle ? new(-115, -56) : new(-120, -78),
+                isGroupBattle ? new(115, -8) : new(120, -12), false);
             UiKit.Skin(roundBadge.GetComponent<Image>(), "Jade");
-            var roundLabel = Label(roundBadge, "第 1 回合", 26, TextAnchor.MiddleCenter);
+            var roundLabel = Label(roundBadge, "第 1 回合", isGroupBattle ? 23 : 26, TextAnchor.MiddleCenter);
             roundLabel.color = UiKit.HeaderGold;
             roundLabel.fontStyle = FontStyle.Bold;
             Fill(roundLabel.rectTransform);
@@ -164,7 +182,7 @@ namespace Wuxia
             string inspectedAction = selectedAction;
             string hoveredSlot = null;
             const int MovesPerPage = 5;
-            int activeTab = 0, movePage = 0;
+            int activeTab = 0, moveCategory = 0, movePage = 0;
             var sideBar = Panel("SideTools", battleScreen, new(0, .5f), new(0, .5f), new(20, -135), new(106, 135), false);
             UiKit.Skin(sideBar.GetComponent<Image>(), "Lacquer");
             var sideV = sideBar.gameObject.AddComponent<VerticalLayoutGroup>();
@@ -198,13 +216,23 @@ namespace Wuxia
             var commandPanel = Panel("Commands", battleScreen, Vector2.zero, Vector2.zero,
                 new(398, 18), new(1900, 294), false);
             UiKit.Skin(commandPanel.GetComponent<Image>(), "Lacquer");
-            var actorLabel = BattleLabel(commandPanel, "", 21, TextAnchor.MiddleLeft,
-                new(18, 230), new(508, 268));
+            var actorPortFrame = Panel("ActorPortrait", commandPanel, Vector2.zero, Vector2.zero, new(18, 224), new(64, 274), false);
+            actorPortFrame.GetComponent<Image>().color = UiKit.AntiqueGold;
+            var actorPortRect = Rect("Face", actorPortFrame);
+            Fill(actorPortRect, 2);
+            var actorPortrait = actorPortRect.gameObject.AddComponent<RawImage>();
+            actorPortrait.raycastTarget = false;
+            var actorLabel = BattleLabel(commandPanel, "", 20, TextAnchor.MiddleLeft,
+                new(74, 226), new(462, 272));
             actorLabel.color = UiKit.HeaderGold;
+            actorLabel.resizeTextForBestFit = true;
+            actorLabel.resizeTextMinSize = 15;
+            actorLabel.resizeTextMaxSize = 20;
 
             var description = BattleLabel(commandPanel, "", 22, TextAnchor.MiddleLeft,
                 new(932, 20), new(1349, 220));
             description.color = CardText;
+            description.supportRichText = true;
             description.verticalOverflow = VerticalWrapMode.Truncate;
 
             var tabNames = new[] { "攻擊", "招式", "防禦", "道具", "逃跑" };
@@ -223,7 +251,8 @@ namespace Wuxia
                 ("attack", 0, 0), ("skill", 1, 0), ("ultimate", 1, 1),
                 ("moveSlot3", 1, 2), ("moveSlot4", 1, 3), ("moveSlot5", 1, 4),
                 ("interrupt", 1, 5), ("item", 3, 0),
-                ("defend", 2, 0), ("dodge", 2, 1), ("focus", 2, 2)
+                ("defend", 2, 0), ("dodge", 2, 1), ("focus", 2, 2),
+                ("cover", 2, 3), ("party_guard", 2, 4)
             };
             var actButtons = new Dictionary<string, (RectTransform root, Outline border, Text title, Text effect, Text detail)>();
             foreach (var (id, _, slot) in actionDefs)
@@ -266,49 +295,127 @@ namespace Wuxia
             {
                 var label = BattleLabel(card, "", size, TextAnchor.MiddleLeft, new(8, bottom), new(224, top));
                 label.name = name;
+                label.supportRichText = true;
                 label.raycastTarget = false;
                 label.verticalOverflow = VerticalWrapMode.Truncate;
                 return label;
             }
 
             Action<int> pageMoves = null;
+            Action<int> selectMoveCat = null;
+            var moveCatNames = new[] { "攻擊", "恢復", "輔助" };
+            var moveCatBtns = new RectTransform[moveCatNames.Length];
+            for (int c = 0; c < moveCatBtns.Length; c++)
+            {
+                int cat = c;
+                moveCatBtns[c] = Button(commandPanel, moveCatNames[c], () => selectMoveCat?.Invoke(cat));
+                moveCatBtns[c].name = "MoveCategory_" + c;
+                float cx = 468 + c * 96;
+                Anchor(moveCatBtns[c], Vector2.zero, Vector2.zero, new(cx, 230), new(cx + 92, 266));
+                var catLbl = moveCatBtns[c].GetComponentInChildren<Text>();
+                if (catLbl != null)
+                {
+                    catLbl.fontSize = 16;
+                    catLbl.resizeTextForBestFit = true;
+                    catLbl.resizeTextMinSize = 13;
+                    catLbl.resizeTextMaxSize = 16;
+                }
+            }
+            var emptyMoveHint = BattleLabel(commandPanel, "", 20, TextAnchor.MiddleCenter,
+                new(190, 96), new(910, 152));
+            emptyMoveHint.name = "EmptyMoveHint";
+            emptyMoveHint.color = new Color(.84f, .78f, .62f);
+
             var previousMoves = Button(commandPanel, "‹", () => pageMoves?.Invoke(-1));
             previousMoves.name = "PreviousMoves";
-            Anchor(previousMoves, Vector2.zero, Vector2.zero, new(698, 230), new(748, 266));
+            Anchor(previousMoves, Vector2.zero, Vector2.zero, new(760, 230), new(796, 266));
             var nextMoves = Button(commandPanel, "›", () => pageMoves?.Invoke(1));
             nextMoves.name = "NextMoves";
-            Anchor(nextMoves, Vector2.zero, Vector2.zero, new(860, 230), new(910, 266));
-            var pageLabel = BattleLabel(commandPanel, "", 19, TextAnchor.MiddleCenter, new(750, 230), new(858, 266));
+            Anchor(nextMoves, Vector2.zero, Vector2.zero, new(876, 230), new(912, 266));
+            var pageLabel = BattleLabel(commandPanel, "", 18, TextAnchor.MiddleCenter, new(798, 230), new(874, 266));
             pageLabel.name = "MovePage";
             description.name = "ActionDescription";
 
             var timeline = Panel("TurnOrder", battleScreen, Vector2.up, Vector2.one,
-                new(20, -159), new(-148, -109), false);
+                isGroupBattle ? new(20, -134) : new(20, -172),
+                isGroupBattle ? new(-20, -64) : new(-148, -106), false);
             UiKit.Skin(timeline.GetComponent<Image>(), "Lacquer");
-            var orderTitle = BattleLabel(timeline, "行動序", 22, TextAnchor.MiddleCenter, new(4, 0), new(110, 50));
+            var orderTitle = BattleLabel(timeline, "行動序\n(速度距)", 18, TextAnchor.MiddleCenter, new(4, 4), new(112, 66));
             orderTitle.color = UiKit.HeaderGold;
-            var orderLabels = new Text[players.Count + enemies.Count];
-            for (int i = 0; i < orderLabels.Length; i++)
+            var rail = Rect("OrderRail", timeline);
+            Anchor(rail, new(0, .5f), new(1, .5f), new(122, -2), new(-22, 2));
+            var railImg = rail.gameObject.AddComponent<Image>();
+            railImg.color = new Color(0.75f, 0.60f, 0.30f, 0.45f);
+            railImg.raycastTarget = false;
+
+            const int MaxOrderTokens = 8;
+            var orderTokens = new OrderToken[MaxOrderTokens];
+            for (int i = 0; i < MaxOrderTokens; i++)
             {
-                float x = 116 + i * 228;
-                var card = Panel("Turn", timeline, Vector2.zero, Vector2.zero, new(x, 6), new(x + 220, 44), false);
-                orderLabels[i] = Label(card, "", 20, TextAnchor.MiddleCenter);
-                Fill(orderLabels[i].rectTransform, 3);
+                var tokRoot = Panel($"TurnTok_{i}", timeline, Vector2.zero, Vector2.zero, new(124, 5), new(226, 65), false);
+                var frameImg = tokRoot.GetComponent<Image>();
+                frameImg.sprite = null;
+                frameImg.color = new Color(0.10f, 0.16f, 0.22f, 0.95f);
+                var glow = tokRoot.gameObject.AddComponent<Outline>();
+                glow.effectColor = UiKit.HeaderGold;
+                glow.effectDistance = new Vector2(2, 2);
+
+                var faceBox = Rect("FaceBox", tokRoot);
+                Anchor(faceBox, new(0, 0), new(0, 1), new(4, 4), new(46, -4));
+                var faceRaw = faceBox.gameObject.AddComponent<RawImage>();
+                faceRaw.raycastTarget = false;
+
+                var badgeLbl = Label(tokRoot, "", 14, TextAnchor.MiddleLeft);
+                badgeLbl.color = Color.white;
+                badgeLbl.supportRichText = true;
+                badgeLbl.resizeTextForBestFit = true;
+                badgeLbl.resizeTextMinSize = 11;
+                badgeLbl.resizeTextMaxSize = 14;
+                Anchor(badgeLbl.rectTransform, Vector2.zero, Vector2.one, new(50, 2), new(-4, -2));
+
+                orderTokens[i] = new OrderToken { Root = tokRoot, Face = faceRaw, Frame = frameImg, Badge = badgeLbl, Glow = glow };
             }
+            var nextRoundDivider = Panel("NextRoundDivider", timeline, Vector2.zero, Vector2.zero, new(0, 6), new(46, 64), false);
+            nextRoundDivider.GetComponent<Image>().color = new Color(0.32f, 0.22f, 0.12f, 0.90f);
+            var divLbl = Label(nextRoundDivider, "下回", 13, TextAnchor.MiddleCenter);
+            divLbl.color = UiKit.HeaderGold;
+            Fill(divLbl.rectTransform);
+            nextRoundDivider.gameObject.SetActive(false);
 
             var intents = Panel("EnemyIntents", battleScreen, Vector2.up, Vector2.one,
-                new(20, -245), new(-148, -165), false);
+                isGroupBattle ? new(20, -210) : new(20, -252),
+                isGroupBattle ? new(-20, -140) : new(-148, -178), false);
             UiKit.Skin(intents.GetComponent<Image>(), "Lacquer");
-            var intentTitle = BattleLabel(intents, "敵勢", 22, TextAnchor.MiddleCenter, new(4, 0), new(110, 80));
+            var intentTitle = BattleLabel(intents, "敵勢", 22, TextAnchor.MiddleCenter, new(4, 0), new(110, 72));
             intentTitle.color = UiKit.HeaderGold;
             var intentLabels = new Text[BattleModel.MaxActivePerSide];
             for (int i = 0; i < intentLabels.Length; i++)
             {
                 float x = 116 + i * 407;
-                var card = Panel("Intent", intents, Vector2.zero, Vector2.zero, new(x, 7), new(x + 397, 73), false);
-                intentLabels[i] = Label(card, "", 22, TextAnchor.MiddleCenter);
+                var card = Panel("Intent", intents, Vector2.zero, Vector2.zero, new(x, 6), new(x + 397, 66), false);
+                intentLabels[i] = Label(card, "", 20, TextAnchor.MiddleCenter);
                 Fill(intentLabels[i].rectTransform, 3);
             }
+
+            // ── SKILL CAST BANNER (shows caster portrait & move name prominently when acting) ──
+            var castBanner = Panel("CastBanner", battleScreen, new(.5f, 1), new(.5f, 1),
+                new(-300, -290), new(300, -218), false);
+            UiKit.Skin(castBanner.GetComponent<Image>(), "Selected");
+            KoeiUiKit.AddKoeiCorners(castBanner, 8, 1.8f, KoeiUiKit.GoldBright);
+            var castPortBox = Panel("CastPortrait", castBanner, new(0, .5f), new(0, .5f), new(12, -28), new(64, 28), false);
+            castPortBox.GetComponent<Image>().color = UiKit.AntiqueGold;
+            var castFaceRect = Rect("Face", castPortBox);
+            Fill(castFaceRect, 2);
+            var castPortrait = castFaceRect.gameObject.AddComponent<RawImage>();
+            castPortrait.raycastTarget = false;
+            var castText = Label(castBanner, "", 24, TextAnchor.MiddleLeft);
+            castText.color = UiKit.HeaderGold;
+            castText.fontStyle = FontStyle.Bold;
+            castText.resizeTextForBestFit = true;
+            castText.resizeTextMinSize = 17;
+            castText.resizeTextMaxSize = 24;
+            Anchor(castText.rectTransform, Vector2.zero, Vector2.one, new(76, 4), new(-14, -4));
+            castBanner.gameObject.SetActive(false);
 
             var goBtn = Button(battleScreen, "確認\n出招", () =>
             {
@@ -323,6 +430,7 @@ namespace Wuxia
 
 
             pageMoves = PageMoves;
+            selectMoveCat = SelectMoveCategory;
             choose = id =>
             {
                 if (busy) return;
@@ -378,12 +486,61 @@ namespace Wuxia
                 RefreshActionButtons();
             }
 
-            int MovePageCount() => Mathf.Max(1, (model.KnownMoves.Length + MovesPerPage - 1) / MovesPerPage);
+            void SelectMoveCategory(int cat)
+            {
+                if (busy) return;
+                lastClick = null;
+                moveCategory = cat;
+                movePage = 0;
+                var list = FilteredMoves(cat);
+                if (list.Length > 0)
+                {
+                    SelectAction("skill");
+                }
+                else if (cat == 0)
+                {
+                    SelectAction("interrupt");
+                }
+                else
+                {
+                    inspectedAction = "attack";
+                    selectedAction = null;
+                    RefreshTargetArrows();
+                    RefreshActionButtons();
+                }
+            }
+
+            int ClassifyMove(string id)
+            {
+                var s = model.Skill(id);
+                if (s.heal > 0 || s.restoreQi > 0) return 1;
+                if (s.allyTarget || s.power <= 0f) return 2;
+                return 0;
+            }
+
+            float MoveSortScore(string id)
+            {
+                var s = model.Skill(id);
+                var (min, max, healing, healPerTarget) = model.PreviewMove(id, Target(id));
+                if (s.heal > 0 || s.restoreQi > 0)
+                    return Math.Max(healing, healPerTarget) * 1000f + s.heal * 20f + s.restoreQi * 15f + (s.all ? 500f : 0f) + s.qi;
+                if (s.allyTarget || s.power <= 0f)
+                    return (s.all ? 2000f : 1000f) + s.qi * 30f + (!string.IsNullOrEmpty(s.status) ? 200f : 0f);
+                return ((min + max) * 0.5f) * 1000f + s.power * 100f + (s.all ? 50f : 0f) + s.qi;
+            }
+
+            string[] FilteredMoves(int cat) => model.KnownMoves
+                .Where(m => ClassifyMove(m) == cat)
+                .OrderByDescending(MoveSortScore)
+                .ThenByDescending(m => model.Skill(m).qi)
+                .ToArray();
+
+            int MovePageCount() => Mathf.Max(1, (FilteredMoves(moveCategory).Length + MovesPerPage - 1) / MovesPerPage);
 
             string ResolveMove(string id)
             {
                 int slot = Array.IndexOf(moveSlots, id);
-                return slot < 0 ? id : model.KnownMoves.ElementAtOrDefault(movePage * MovesPerPage + slot);
+                return slot < 0 ? id : FilteredMoves(moveCategory).ElementAtOrDefault(movePage * MovesPerPage + slot);
             }
 
             if (captureRound == null && !model.NeedsCommand) runner.StartCoroutine(Advance());
@@ -396,6 +553,11 @@ namespace Wuxia
                     return;
                 }
                 activeTab = tab;
+                if (tab == 1)
+                {
+                    moveCategory = 0;
+                    movePage = 0;
+                }
                 string id = actionDefs.First(entry => entry.tab == tab).id;
                 if (ResolveMove(id) == null) id = "interrupt";
                 SelectAction(id);
@@ -409,6 +571,13 @@ namespace Wuxia
                 if (move == null) return;
                 inspectedAction = move;
                 selectedAction = move;
+                if (move == "cover" && (allyTarget == null || allyTarget == model.Actor || !allyTarget.Alive))
+                {
+                    var threatened = enemies.Where(e => e.Alive && e.intentTarget != null && e.intentTarget != model.Actor && e.intentTarget.Alive)
+                        .Select(e => e.intentTarget).FirstOrDefault();
+                    allyTarget = threatened ?? players.Where(p => p.Alive && p != model.Actor)
+                        .OrderBy(p => (float)p.hp / Math.Max(1, p.maxHp)).FirstOrDefault();
+                }
                 RefreshTargetArrows();
                 RefreshActionButtons();
             }
@@ -464,6 +633,25 @@ namespace Wuxia
                 for (int i = 0; i < tabs.Length; i++)
                     UiKit.Skin(tabs[i].GetComponent<Image>(), i == activeTab ? "Selected" : "Wood");
 
+                int[] catCounts = { FilteredMoves(0).Length, FilteredMoves(1).Length, FilteredMoves(2).Length };
+                for (int c = 0; c < moveCatBtns.Length; c++)
+                {
+                    bool showCat = activeTab == 1;
+                    moveCatBtns[c].gameObject.SetActive(showCat);
+                    if (!showCat) continue;
+                    UiKit.Skin(moveCatBtns[c].GetComponent<Image>(), c == moveCategory ? "Selected" : "Wood");
+                    var catLbl = moveCatBtns[c].GetComponentInChildren<Text>();
+                    if (catLbl != null)
+                    {
+                        catLbl.text = $"{moveCatNames[c]}({catCounts[c]})";
+                        catLbl.color = catCounts[c] > 0 || c == 0 ? UiKit.HeaderGold : new Color(.65f, .65f, .65f);
+                    }
+                }
+                bool showEmptyCat = activeTab == 1 && moveCategory != 0 && catCounts[moveCategory] == 0;
+                emptyMoveHint.gameObject.SetActive(showEmptyCat);
+                if (showEmptyCat)
+                    emptyMoveHint.text = moveCategory == 1 ? "此角色目前無恢復招式" : "此角色目前無輔助招式";
+
                 int pages = MovePageCount();
                 movePage = Mathf.Min(movePage, pages - 1);
                 bool showPager = activeTab == 1 && pages > 1;
@@ -471,12 +659,14 @@ namespace Wuxia
                 nextMoves.gameObject.SetActive(showPager);
                 previousMoves.GetComponent<Button>().interactable = movePage > 0;
                 nextMoves.GetComponent<Button>().interactable = movePage < pages - 1;
-                pageLabel.text = showPager ? $"第 {movePage + 1}／{pages} 頁" : "";
+                pageLabel.text = showPager ? $"{movePage + 1}/{pages}" : "";
                 foreach (var (id, tab, _) in actionDefs)
                 {
                     var (root, border, title, effect, detail) = actButtons[id];
                     string move = ResolveMove(id);
-                    bool shown = tab == activeTab && move != null;
+                    bool shown = tab == activeTab && move != null
+                        && (id != "party_guard" || model.Actor?.hasPartyGuard == true)
+                        && (id != "interrupt" || moveCategory == 0);
                     root.gameObject.SetActive(shown);
                     if (!shown) continue;
                     bool skillCard = Array.IndexOf(moveSlots, id) >= 0 || id == "interrupt";
@@ -514,17 +704,53 @@ namespace Wuxia
             {
                 string reason = CommandReason(move);
                 string preview = MovePreview(move);
+                string elemText = ActionElement(move);
+                string tactical = "";
+                var skill = move == "item" ? null : model.Skill(move);
+                var enemy = EnemyTarget();
+                if (skill != null && skill.power > 0 && !skill.allyTarget && enemy?.Alive == true)
+                {
+                    var (hitCh, critCh, counter, evading) = model.PreviewOdds(move, enemy);
+                    string rel = counter > 0 ? "<color=#6BDD8F>▲剋制（傷害+25%・命中+10%）</color>"
+                        : counter < 0 ? "<color=#FF7468>▼被剋（傷害-20%）</color>" : "無相剋";
+                    string hitStr = evading ? "<color=#FF7468>0%（目標必閃中）</color>" : $"{Mathf.RoundToInt(hitCh * 100)}%";
+                    string aff = model.PreviewAffinity(move);
+                    tactical = $"\n對 {enemy.name}({ElementBadge(enemy.element)})：{rel}\n命中 {hitStr}　・　暴擊 {Mathf.RoundToInt(critCh * 100)}%" +
+                        (string.IsNullOrEmpty(aff) ? "" : $"\n<color=#F2D27A>★ {aff}</color>");
+                }
                 description.text = $"{ActionName(move)}　｜　{ActionCost(move)}\n" +
-                    $"五行 {ActionElement(move)}　・　冷卻 無\n{ActionEffect(move)}" +
-                    (preview.Length == 0 ? "" : $"\n{preview}") + StrikeLine(move) +
+                    $"五行 {ElementBadge(elemText)}　・　冷卻 無\n{ActionEffect(move)}" +
+                    (preview.Length == 0 ? "" : $"\n{preview}") + StrikeLine(move) + tactical +
                     (reason.Length == 0 ? "" : $"\n{reason}");
             }
+
+            string ElementBadge(string el) => el switch
+            {
+                "金" => "<color=#F2D16B>金</color>",
+                "木" => "<color=#6BDD8F>木</color>",
+                "水" => "<color=#6BC7F2>水</color>",
+                "火" => "<color=#FF7468>火</color>",
+                "土" => "<color=#D9A76A>土</color>",
+                _ => string.IsNullOrEmpty(el) ? "無" : el
+            };
 
             string CardEffect(string id)
             {
                 if (id == "item") return ActionEffect(id);
                 string preview = MovePreview(id, compact: true);
-                if (preview.Length > 0) return preview;
+                if (preview.Length > 0)
+                {
+                    var skill = model.Skill(id);
+                    var enemy = EnemyTarget();
+                    if (skill.power > 0 && !skill.allyTarget && enemy?.Alive == true)
+                    {
+                        var (hitCh, _, counter, evading) = model.PreviewOdds(id, enemy);
+                        string cTag = counter > 0 ? " <color=#6BDD8F>▲剋</color>" : counter < 0 ? " <color=#FF7468>▼被剋</color>" : "";
+                        string hTag = evading ? " <color=#FF7468>必閃</color>" : $" 命{Mathf.RoundToInt(hitCh * 100)}%";
+                        return preview + cTag + hTag;
+                    }
+                    return preview;
+                }
                 var status = model.MoveStatus(model.Skill(id));
                 return status == null ? "" : $"{status.label} {status.turns} 回";
             }
@@ -583,6 +809,12 @@ namespace Wuxia
                     return medicine.id == null ? "庫房已無可用丹藥。" :
                         $"{EffectText.ItemName(medicine.id)}：氣血 +{medicine.hp}、內力 +{medicine.qi}。";
                 }
+                if (id == "cover")
+                    return allyTarget != null && allyTarget != model.Actor
+                        ? $"本回合替 {allyTarget.name} 代擋單體攻擊（減傷 {(model.Actor?.hasPartyGuard == true ? "45" : "35")}%）。"
+                        : "本回合替指定隊友代擋單體攻擊並減傷。";
+                if (id == "party_guard")
+                    return "護衛全體隊友 2 回合，挺身代擋敵方單體攻擊（減傷 45%）。";
                 if (id == "interrupt") return "單體傷害 ×" + model.Skill(id).power.ToString("0.00") + "，打斷蓄勢。";
                 var move = model.Skill(id);
                 string damage = move.power > 0 ? $"{(move.all ? "全體" : "單體")}傷害 ×{move.power:0.00}" : "";
@@ -604,32 +836,98 @@ namespace Wuxia
                 RefreshTargetArrows();
                 RefreshLeadHuds();
                 RefreshActionButtons();
+                int enemyLeft = model.AliveEnemyCount + model.EnemyReserveCount;
                 string reserveTag = (model.PartyReserveCount > 0 || model.EnemyReserveCount > 0)
-                    ? $"\n我援 {model.PartyReserveCount}・敵援 {model.EnemyReserveCount}" : "";
+                    ? $"\n敵陣尚餘 {enemyLeft} 人（候補 {model.EnemyReserveCount}）" + (model.PartyReserveCount > 0 ? $"・我援 {model.PartyReserveCount}" : "") : "";
                 roundLabel.text = $"第 {model.Round} 回合{reserveTag}" +
                     (model.DefenderMorale is int morale ? $"\n守山士氣 {morale}" : "");
                 var actor = model.Finished ? null : model.Actor;
-                actorLabel.text = !busy && model.NeedsCommand
-                    ? $"{actor.name} 下指令　內力 {actor.qi}/{actor.maxQi}"
-                    : "戰況結算";
+                if (!busy && model.NeedsCommand && actor != null)
+                {
+                    var aTex = PortraitService.Resolve(actor.portraitId, actor.gender);
+                    actorPortrait.texture = aTex;
+                    if (aTex != null) FitCover(actorPortrait, aTex, 42f / 46f);
+                    actorPortFrame.gameObject.SetActive(true);
+                    actorLabel.text = $"目前操作：{actor.name}{actor.RankLabel}　血 {actor.hp}/{actor.maxHp}　內 {actor.qi}/{actor.maxQi}";
+                }
+                else
+                {
+                    actorPortFrame.gameObject.SetActive(false);
+                    actorLabel.text = "戰況結算中…";
+                }
                 RefreshTurnOrder();
                 RefreshIntents();
             }
 
             void RefreshTurnOrder()
             {
-                var remaining = model.Finished ? Array.Empty<BattleCombatant>() : model.RemainingTurns.ToArray();
-                for (int i = 0; i < orderLabels.Length; i++)
+                foreach (var t in orderTokens) t.Root.gameObject.SetActive(false);
+                nextRoundDivider.gameObject.SetActive(false);
+                if (model.Finished) return;
+
+                var remaining = model.RemainingTurns.ToList();
+                var nextRound = model.NextRoundOrder.ToList();
+                var sequence = new List<(BattleCombatant unit, bool isNextRound)>();
+                foreach (var u in remaining) sequence.Add((u, false));
+                int dividerAt = sequence.Count;
+                foreach (var u in nextRound)
                 {
-                    var label = orderLabels[i];
-                    label.transform.parent.gameObject.SetActive(i < remaining.Length);
-                    if (i >= remaining.Length) continue;
-                    var unit = remaining[i];
-                    label.text = $"{(i == 0 ? "當前 " : "")}{(unit.isPlayer ? "我" : "敵")}・{unit.name}{unit.RankLabel}";
-                    label.color = i == 0 ? UiKit.HeaderGold : Color.white;
-                    label.transform.parent.GetComponent<Image>().color = unit.isPlayer
-                        ? new Color(.13f, .35f, .28f) : new Color(.43f, .23f, .20f);
-                    label.fontStyle = i == 0 ? FontStyle.Bold : FontStyle.Normal;
+                    if (sequence.Count >= MaxOrderTokens) break;
+                    sequence.Add((u, true));
+                }
+
+                float trackStart = 124f;
+                float trackEnd = timeline.rect.width > 400f ? timeline.rect.width - 20f : 1680f;
+                float available = Mathf.Max(400f, trackEnd - trackStart);
+                var rawXs = new float[sequence.Count];
+                float curX = 0f;
+                for (int i = 0; i < sequence.Count; i++)
+                {
+                    if (i > 0)
+                    {
+                        int prevSpd = model.EffectiveSpeed(sequence[i - 1].unit);
+                        int curSpd = model.EffectiveSpeed(sequence[i].unit);
+                        int gap = sequence[i].isNextRound && !sequence[i - 1].isNextRound
+                            ? 6 : Mathf.Max(0, prevSpd - curSpd);
+                        float step = 108f + Mathf.Clamp(gap * 6f, 0f, 64f);
+                        if (i == dividerAt && dividerAt > 0 && dividerAt < sequence.Count)
+                            step += 52f;
+                        curX += step;
+                    }
+                    rawXs[i] = curX;
+                }
+                float maxNeed = sequence.Count > 0 ? rawXs[sequence.Count - 1] + 104f : 104f;
+                float scale = maxNeed > available ? available / maxNeed : 1f;
+
+                for (int i = 0; i < sequence.Count && i < orderTokens.Length; i++)
+                {
+                    var (unit, isNextRound) = sequence[i];
+                    var tok = orderTokens[i];
+                    tok.Root.gameObject.SetActive(true);
+                    float x = trackStart + rawXs[i] * scale;
+                    float w = Mathf.Clamp(102f * scale, 78f, 106f);
+                    Anchor(tok.Root, Vector2.zero, Vector2.zero, new(x, 6), new(x + w, 64));
+
+                    var tex = PortraitService.Resolve(unit.portraitId, unit.gender);
+                    tok.Face.texture = tex;
+                    if (tex != null) FitCover(tok.Face, tex, 42f / 50f);
+
+                    bool active = i == 0 && !isNextRound;
+                    tok.Frame.color = unit.isPlayer
+                        ? (active ? new Color(0.16f, 0.42f, 0.30f, 0.98f) : new Color(0.11f, 0.25f, 0.20f, 0.92f))
+                        : (active ? new Color(0.55f, 0.18f, 0.16f, 0.98f) : new Color(0.32f, 0.15f, 0.14f, 0.92f));
+                    tok.Glow.enabled = active;
+                    tok.Root.localScale = active ? new Vector3(1.06f, 1.06f, 1f) : Vector3.one;
+                    int spd = model.EffectiveSpeed(unit);
+                    string tag = active ? "<color=#F5D576>當前</color>\n" : "";
+                    tok.Badge.text = $"{tag}{unit.name}\n<color=#E6CFA0>速{spd}</color>";
+
+                    if (i == dividerAt && dividerAt > 0)
+                    {
+                        float divX = x - 46f * scale;
+                        Anchor(nextRoundDivider, Vector2.zero, Vector2.zero, new(divX, 8), new(divX + 40f, 62));
+                        nextRoundDivider.gameObject.SetActive(true);
+                    }
                 }
             }
 
@@ -683,12 +981,23 @@ namespace Wuxia
                 eHpTxt.text = $"{Math.Max(0, curEnemyLead.hp)}/{curEnemyLead.maxHp}";
                 eQi.fillAmount = Mathf.Clamp01(curEnemyLead.qi / (float)Math.Max(1, curEnemyLead.maxQi));
                 eQiTxt.text = $"{Math.Max(0, curEnemyLead.qi)}/{curEnemyLead.maxQi}";
+                var curActor = model.Finished ? null : model.Actor;
                 foreach (var u in players.Concat(enemies))
                 {
                     if (!views.TryGetValue(u, out var unitView) || unitView == null) continue;
                     unitView.HpFill.fillAmount = (float)u.hp / Math.Max(1, u.maxHp);
-                    unitView.HpText.text = $"{u.name}{u.RankLabel}\n{u.hp}/{u.maxHp}";
+                    if (unitView.QiFill != null)
+                        unitView.QiFill.fillAmount = (float)u.qi / Math.Max(1, u.maxQi);
+                    unitView.HpText.supportRichText = true;
+                    string elTag = string.IsNullOrEmpty(u.element) ? "" : $" [{ElementBadge(u.element)}]";
+                    string evTag = model.HasEvade(u) ? " <color=#6BC7F2>[閃避]</color>" : "";
+                    string gdTag = u.guardTurns > 0 ? " <color=#F0C869>[護衛]</color>" : "";
+                    unitView.HpText.text = $"{u.name}{u.RankLabel}{elTag}{evTag}{gdTag}\n{u.hp}/{u.maxHp}";
                     RefreshStatuses(unitView, u, model);
+                    bool isCurrent = u.Alive && u == curActor;
+                    if (unitView.ActiveHalo != null) unitView.ActiveHalo.enabled = isCurrent;
+                    if (unitView.ActiveBadge != null) unitView.ActiveBadge.enabled = isCurrent && !busy;
+                    unitView.Root.localScale = unitView.BaseScale * (isCurrent ? 1.06f : 1f);
                     unitView.Art.color = u.Alive ? Color.white : new Color(.4f, .4f, .4f, .25f);
                     unitView.Shadow.color = new Color(.17f, .13f, .10f, u.Alive ? .84f : .19f);
                 }
@@ -761,6 +1070,23 @@ namespace Wuxia
                     {
                         if (battleScreen != screen) yield break;
                         PushLog(entry.Text);
+                        bool showBanner = entry.Actor != null && (entry.Skill != null || entry.Hit || entry.Recovery);
+                        if (showBanner)
+                        {
+                            var bTex = PortraitService.Resolve(entry.Actor.portraitId, entry.Actor.gender);
+                            castPortrait.texture = bTex;
+                            if (bTex != null) FitCover(castPortrait, bTex, 48f / 52f);
+                            castText.text = entry.Skill != null
+                                ? $"{entry.Actor.name} 施展【{entry.Skill.label}】！"
+                                : $"{entry.Actor.name} 行動！";
+                            castBanner.gameObject.SetActive(true);
+                            foreach (var kv in views)
+                            {
+                                if (kv.Key.Alive && kv.Value?.Art != null)
+                                    kv.Value.Art.color = (kv.Key == entry.Actor || kv.Key == entry.Target)
+                                        ? Color.white : new Color(0.60f, 0.60f, 0.60f, 1f);
+                            }
+                        }
                         if (entry.Float != null && !entry.Hit)
                             ShowFloatText(entry.Target, entry.Float, new Color(.65f, .95f, 1f), false);
                         if (entry.Cue != null) AudioManager.Play(entry.Cue);
@@ -785,6 +1111,13 @@ namespace Wuxia
                             yield return PlayRecovery(recView);
                         else if (entry.Actor != null)
                             yield return Lunge(entry.Actor);
+
+                        if (showBanner && battleScreen == screen)
+                        {
+                            castBanner.gameObject.SetActive(false);
+                            foreach (var kv in views)
+                                if (kv.Key.Alive && kv.Value?.Art != null) kv.Value.Art.color = Color.white;
+                        }
                     }
                     RefreshBattle();
                     if (events.Count > 0) yield return new WaitForSecondsRealtime(stopAfterRound ? .08f : .24f / speed);
@@ -802,6 +1135,7 @@ namespace Wuxia
 
                 busy = false;
                 activeTab = 0;
+                moveCategory = 0;
                 movePage = 0;
                 inspectedAction = "attack";
                 selectedAction = "attack";
@@ -812,19 +1146,27 @@ namespace Wuxia
 
             void FinishBattle(bool won)
             {
+                if (req.persistentVitals != null)
+                {
+                    foreach (var unit in model.AllPlayerUnits)
+                    {
+                        if (unit != null && !string.IsNullOrEmpty(unit.memberId))
+                            req.persistentVitals[unit.memberId] = (Mathf.Max(1, unit.hp), Mathf.Clamp(unit.qi, 0, unit.maxQi));
+                    }
+                }
                 CloseBattle();
                 AudioManager.Music("courtyard");
                 if (won)
                 {
                     AudioManager.Jingle("victory");
-                    if (captureRound == null) LegacySystem.AwardPoints(10);
+                    if (captureRound == null) LegacySystem.AwardFirstVictory($"{req.encounter}_{req.gateFaction?.id}_{req.enemyLeadName}");
                 }
                 req.onGateAftermath?.Invoke(model.GateOutcomes.Where(p => won || !p.Available));
                 req.onComplete?.Invoke(won);
             }
         }
 
-        private (Image hpFill, Text hpText, Image qiFill, Text qiText) BuildLeadHud(RectTransform parent, BattleCombatant unit, bool right, bool boss = false)
+        private (RectTransform box, Image hpFill, Text hpText, Image qiFill, Text qiText) BuildLeadHud(RectTransform parent, BattleCombatant unit, bool right, bool boss = false)
         {
             var box = Panel(right ? "EnemyHud" : "PlayerHud", parent,
                 right ? Vector2.one : Vector2.up, right ? Vector2.one : Vector2.up,
@@ -849,7 +1191,7 @@ namespace Wuxia
 
             var (hpFill, hpTxt) = BattleBar(box, xL, -58, xR, -38, new Color(.82f, .24f, .20f), "hud_health");
             var (qiFill, qiTxt) = BattleBar(box, xL, -82, xR, -62, new Color(.22f, .54f, .86f), "attr_qi");
-            return (hpFill, hpTxt, qiFill, qiTxt);
+            return (box, hpFill, hpTxt, qiFill, qiTxt);
         }
 
         private (Image fill, Text txt) BattleBar(RectTransform parent, float xL, float yB, float xR, float yT, Color color, string icon)
@@ -888,6 +1230,13 @@ namespace Wuxia
             Anchor(shadowRect, feet, feet, new(-83, -16), new(83, 13));
             var shadow = AddImage(shadowRect, CharacterFactory.StandeeShadow.texture);
 
+            var haloRect = Rect("ActiveHalo", rt);
+            Anchor(haloRect, feet, feet, new(-92, -18), new(92, 16));
+            var haloImg = haloRect.gameObject.AddComponent<Image>();
+            haloImg.color = new Color(1f, 0.82f, 0.30f, 0.50f);
+            haloImg.raycastTarget = false;
+            haloImg.enabled = false;
+
             var spr = Rect("Sprite", rt);
             var bossStandee = !unit.isPlayer && unit.portraitId == "leader_heisong"
                 ? Resources.Load<Texture2D>("Standees/leader_heisong") : null;
@@ -919,24 +1268,44 @@ namespace Wuxia
                 raw.raycastTarget = true;
             }
 
-            // Overhead HP bar & nameplate
-            var plate = Panel("Nameplate", rt, Vector2.up, Vector2.one, new(0, -52), new(0, 2), onClick != null);
+            // Overhead HP & Qi bars + nameplate
+            var plate = Panel("Nameplate", rt, Vector2.up, Vector2.one, new(0, -60), new(0, 2), onClick != null);
             UiKit.Skin(plate.GetComponent<Image>(), "Lacquer");
             var barBg = Rect("HpBar", plate);
-            Anchor(barBg, new(.5f, 1), new(.5f, 1), new(-78, -49), new(78, -43));
+            Anchor(barBg, new(.5f, 1), new(.5f, 1), new(-78, -50), new(78, -44));
             barBg.gameObject.AddComponent<Image>().color = new Color(.08f, .06f, .05f, .85f);
             var fill = Rect("Fill", barBg);
-            Fill(fill, 2);
+            Fill(fill, 1);
             var fImg = fill.gameObject.AddComponent<Image>();
             fImg.color = unit.isPlayer ? new Color(.35f, .82f, .38f) : new Color(.86f, .26f, .22f);
             fImg.type = Image.Type.Filled;
             fImg.fillMethod = Image.FillMethod.Horizontal;
 
+            var qiBg = Rect("QiBar", plate);
+            Anchor(qiBg, new(.5f, 1), new(.5f, 1), new(-78, -57), new(78, -52));
+            qiBg.gameObject.AddComponent<Image>().color = new Color(.08f, .06f, .05f, .85f);
+            var qFill = Rect("Fill", qiBg);
+            Fill(qFill, 1);
+            var qImg = qFill.gameObject.AddComponent<Image>();
+            qImg.color = new Color(.24f, .60f, .92f);
+            qImg.type = Image.Type.Filled;
+            qImg.fillMethod = Image.FillMethod.Horizontal;
+
             var nm = Label(plate, "", 18, TextAnchor.MiddleCenter);
             nm.color = Color.white;
             nm.fontSize = 17;
             nm.resizeTextForBestFit = false;
-            Anchor(nm.rectTransform, Vector2.up, Vector2.one, new(2, -46), new(-2, -7));
+            Anchor(nm.rectTransform, Vector2.up, Vector2.one, new(2, -45), new(-2, -6));
+
+            var activeBadge = Label(rt, "▼ 行動中", 18, TextAnchor.MiddleCenter);
+            activeBadge.color = UiKit.HeaderGold;
+            activeBadge.fontStyle = FontStyle.Bold;
+            activeBadge.raycastTarget = false;
+            var aOut = activeBadge.gameObject.AddComponent<Outline>();
+            aOut.effectColor = Color.black;
+            aOut.effectDistance = new Vector2(2, -2);
+            Anchor(activeBadge.rectTransform, new(.5f, 1), new(.5f, 1), new(-70, 4), new(70, 28));
+            activeBadge.enabled = false;
 
             var statuses = Rect("Statuses", rt);
             Anchor(statuses, Vector2.zero, Vector2.right, new(-9, -63), new(9, -13));
@@ -950,14 +1319,15 @@ namespace Wuxia
                 var outline = arrow.gameObject.AddComponent<Outline>();
                 outline.effectColor = Color.black;
                 outline.effectDistance = new Vector2(2, -2);
-                Anchor(arrow.rectTransform, new(.5f, 1), new(.5f, 1), new(-20, 0), new(20, 38));
+                Anchor(arrow.rectTransform, new(.5f, 1), new(.5f, 1), new(-20, 22), new(20, 60));
                 arrow.enabled = false;
             }
 
             return new BattleUnitView
             {
-                Root = rt, Art = raw, Shadow = shadow, HpFill = fImg, HpText = nm, Statuses = statuses,
-                TargetArrow = arrow, StandingPosition = rt.anchoredPosition
+                Root = rt, Art = raw, Shadow = shadow, HpFill = fImg, QiFill = qImg, ActiveHalo = haloImg,
+                HpText = nm, ActiveBadge = activeBadge, Statuses = statuses,
+                TargetArrow = arrow, StandingPosition = rt.anchoredPosition, BaseScale = rt.localScale
             };
         }
 

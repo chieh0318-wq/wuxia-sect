@@ -255,8 +255,11 @@ namespace Wuxia
             VigilanceOnConquest(nodeId); // v1129 T43: 警戒 starts / extends
             foreach (var realm in FactionWorld.realms.Where(r => r.holdings != null && r.holdings.Contains(nodeId)))
             {
-                bool seat = FindFaction(realm.id)?.seat == nodeId;
+                bool seat = FactionSeat(FindFaction(realm.id)) == nodeId;
                 realm.holdings = realm.holdings.Where(id => id != nodeId).ToArray();
+                LootAiCapturedManuals(realm, seat || !Active(realm) ? null : nodeId);
+                if (Active(realm) && EnsureFactionSuccession(realm.id) is string successionNews)
+                    pendingLeagueNews.Add(successionNews);
 
                 if (!Active(realm))
                 {

@@ -24,6 +24,8 @@ namespace Wuxia
         private readonly Text date;
         private readonly Text sectTitleLabel;
         private readonly Text sectScaleBadge;
+        private readonly Text strongholdLabel;
+        internal Action OnStrongholdSwitchClicked;
         private readonly RawImage heroCrestPortrait;
         private readonly RawImage apArcRing;
         private readonly Text[] resourceLabels = new Text[5];
@@ -112,11 +114,27 @@ namespace Wuxia
             date = Label(topLeft, "", 21, TextAnchor.MiddleLeft);
             date.color = KoeiUiKit.Ivory;
             date.font = UiKit.Font("Names", font);
-            Anchor(date.rectTransform, new(0, 1), new(0, 1), new(126, -90), new(520, -54));
+            Anchor(date.rectTransform, new(0, 1), new(0, 1), new(126, -90), new(284, -56));
+
+            var shPill = Rect("Stronghold pill", topLeft);
+            Anchor(shPill, new(0, 1), new(0, 1), new(288, -89), new(504, -57));
+            var shImg = shPill.gameObject.AddComponent<Image>();
+            shImg.color = new Color(0.16f, 0.22f, 0.34f, 0.92f);
+            KoeiUiKit.AddKoeiCorners(shPill, 7, 1.5f, KoeiUiKit.GoldAntique);
+            var shBtn = shPill.gameObject.AddComponent<Button>();
+            shBtn.targetGraphic = shImg;
+            shBtn.onClick.AddListener(() => { UiSfx.Play("click"); OnStrongholdSwitchClicked?.Invoke(); });
+            strongholdLabel = Label(shPill, "所在：總舵", 16, TextAnchor.MiddleCenter);
+            strongholdLabel.font = UiKit.Font("Names", font);
+            strongholdLabel.color = KoeiUiKit.GoldBright;
+            strongholdLabel.resizeTextForBestFit = true;
+            strongholdLabel.resizeTextMinSize = 12;
+            strongholdLabel.resizeTextMaxSize = 16;
+            Fill(strongholdLabel.rectTransform, 4);
 
             // ── Koei Shinsei Top-Center: Frameless Deep-Indigo Resource Strip (5 resources incl. Materials) ──
             var counters = Rect("門派資源", canvas);
-            Anchor(counters, new(0.5f, 1), new(0.5f, 1), new(-420, -80), new(420, -14));
+            Anchor(counters, new(0.5f, 1), new(0.5f, 1), new(-440, -80), new(440, -14));
             var countersBg = counters.gameObject.AddComponent<Image>();
             countersBg.color = KoeiUiKit.IndigoDeep;
             countersBg.raycastTarget = false;
@@ -130,9 +148,11 @@ namespace Wuxia
                 var cellHit = cell.gameObject.AddComponent<Image>();
                 cellHit.color = new Color(0.12f, 0.17f, 0.25f, 0.38f);
                 HudIcon(cell, icons[index], 8);
-                var value = Label(cell, "", 20, TextAnchor.MiddleLeft);
+                var value = Label(cell, "", 19, TextAnchor.MiddleLeft);
                 value.color = KoeiUiKit.Ivory;
                 value.font = UiKit.Font("Numbers", font);
+                value.supportRichText = true;
+                value.resizeTextMinSize = 15;
                 Anchor(value.rectTransform, Vector2.zero, Vector2.one, new(48, 0), new(-4, 0));
                 resourceLabels[index] = value;
                 BindResourceBreakdown(cell, index);
@@ -221,34 +241,44 @@ namespace Wuxia
             CloseBuilding();
 
             var help = Panel("Controls", canvas, Vector2.zero, Vector2.zero,
-                new Vector2(18, 18), new Vector2(448, 66), false);
+                new Vector2(18, 18), new Vector2(610, 68), false);
             var helpImg = help.GetComponent<Image>();
             helpImg.sprite = null;
             helpImg.color = KoeiUiKit.IndigoSoft;
             KoeiUiKit.AddKoeiCorners(help, 10, 1.5f, KoeiUiKit.GoldLine);
-            var helpTxt = Label(help, "左鍵查看建築與弟子　｜　WASD 移動・滾輪縮放", 18, TextAnchor.MiddleLeft);
+            var helpTxt = Label(help, "右鍵拖曳轉向・中鍵/WASD 移動", 17, TextAnchor.MiddleLeft);
             helpTxt.color = KoeiUiKit.IvoryMuted;
-            Fill(helpTxt.rectTransform, 12);
+            Anchor(helpTxt.rectTransform, Vector2.zero, Vector2.one, new(12, 0), new(-340, 0));
+            camControlsBar = help;
 
             // v1125 #21: notices are stacked, self-sizing slips that fade (Toast.cs).
             Toast.Initialize(canvas, font);
 
             dialogue = Panel("Dialogue", canvas, new Vector2(0.5f, 0), new Vector2(0.5f, 0),
                 new Vector2(-440, 102), new Vector2(440, 246));
+            var dlgImg = dialogue.GetComponent<Image>();
+            dlgImg.sprite = null;
+            dlgImg.type = Image.Type.Simple;
+            dlgImg.color = KoeiUiKit.IndigoDeep;
+            KoeiUiKit.AddKoeiCorners(dialogue, 14, 1.8f, KoeiUiKit.GoldAntique);
             var portrait = Rect("Portrait", dialogue);
             Anchor(portrait, Vector2.zero, Vector2.up, new(16, 12), new(110, -12));
             dialoguePortrait = portrait.gameObject.AddComponent<RawImage>();
             dialoguePortrait.raycastTarget = false;
             speakerName = Label(dialogue, "", 25);
             speakerName.font = UiKit.Font("Names", font);
+            speakerName.color = KoeiUiKit.GoldBright;
             Anchor(speakerName.rectTransform, Vector2.zero, Vector2.one, new(126, 80), new(-120, -15));
             dialogueText = Label(dialogue, "", 24);
             dialogueText.font = UiKit.Font("Dialogue", font);
+            dialogueText.color = KoeiUiKit.Ivory;
             Anchor(dialogueText.rectTransform, Vector2.zero, Vector2.one,
                 new Vector2(126, 14), new Vector2(-120, -62));
             var inspect = Button(dialogue, "弟子", () => inspectDisciple?.Invoke());
+            StyleKoeiButton(inspect, false);
             Anchor(inspect, Vector2.one, Vector2.one, new(-112, -124), new(-14, -73));
             var closeDialogue = Button(dialogue, "關閉", CloseDialogue);
+            StyleKoeiButton(closeDialogue, false);
             Anchor(closeDialogue, Vector2.one, Vector2.one, new Vector2(-112, -65), new Vector2(-14, -14));
             CloseDialogue();
 
@@ -259,6 +289,7 @@ namespace Wuxia
             backdrop.color = new Color(.08f, .055f, .034f, .40f);
             modalCard = Panel("Report", modal, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             UiKit.Skin(modalCard.GetComponent<Image>(), "Xuan");
+            KoeiUiKit.AddKoeiCorners(modalCard, 16, 2f, KoeiUiKit.GoldAntique);
             modalList = ScrollList(modalCard, new Vector2(32, 84), new Vector2(-32, -28));
             modalButtons = Rect("Report actions", modalCard);
             Anchor(modalButtons, Vector2.zero, Vector2.right, new Vector2(30, 22), new Vector2(-30, 72));
@@ -331,6 +362,12 @@ namespace Wuxia
                 sectTitleLabel.text = state.SectName;
             if (sectScaleBadge != null)
                 sectScaleBadge.text = GameState.Scales[state.SectScale].name;
+            if (strongholdLabel != null)
+            {
+                string curNode = WorldMapData.Load().NodeLabel(state.ActiveStrongholdId);
+                int totalOwned = state.OwnedStrongholds().Length;
+                strongholdLabel.text = totalOwned > 1 ? $"所在：{curNode} ⇄ ({totalOwned}城)" : $"所在：{curNode}（總舵）";
+            }
             if (heroCrestPortrait != null && state.Protagonist != null)
                 heroCrestPortrait.texture = PortraitService.Resolve(state.Protagonist.portrait ?? state.Protagonist.lookId, state.Protagonist.gender);
             if (apArcRing != null)
@@ -338,11 +375,28 @@ namespace Wuxia
             apHud.Set(state.ActionPoints, state.ApMax, state.ApDescription);
             RefreshRaidAlert(state);
             resourceState = state;
-            resourceLabels[0].text = $"銀兩 {state.Silver}";
-            resourceLabels[1].text = $"糧食 {state.Food}";
-            resourceLabels[2].text = $"材料 {state.Materials}";
-            resourceLabels[3].text = $"總聲望 {state.Reputation}";
+            string NetTag(int idx)
+            {
+                int net = state.MonthlyResourceBreakdown(idx)
+                    .Where(row => row.kind == ResourceBreakdownKind.Flow)
+                    .Sum(row => row.value);
+                return net > 0 ? $" <color=#6BDD8F>+{net}</color>"
+                    : net < 0 ? $" <color=#FF7468>{net}</color>" : "";
+            }
+            resourceLabels[0].text = $"銀 {state.Silver}{NetTag(0)}";
+            resourceLabels[1].text = $"糧 {state.Food}{NetTag(1)}";
+            resourceLabels[2].text = $"材 {state.Materials}{NetTag(2)}";
+            resourceLabels[3].text = $"聲望 {state.Reputation}{NetTag(3)}";
             resourceLabels[4].text = $"門人 {state.Disciples.Count}";
+            int promoCount = state.Disciples.Count(d => AssignmentSystem.CanPromote(state, d.id))
+                + (AssignmentSystem.ElevationCapacityBlock(state) == null ? AssignmentSystem.ElevationCandidates(state).Length : 0);
+            int manualCount = (state.Story.inventory ?? Array.Empty<StoryValue>())
+                .Count(e => e != null && e.value > 0 && e.id.StartsWith(GameState.StoredManualPrefix, StringComparison.Ordinal))
+                + state.PendingShareBags.Length;
+            int mapAlertCount = (state.Story.sectRaid != null ? 1 : 0) + (state.FactionWorld?.envoy != null ? 1 : 0);
+            SetDockBadge("sect_roster", promoCount);
+            SetDockBadge("inventory", manualCount);
+            SetDockBadge("map", mapAlertCount);
             if (questPanel != null) { questState = state; RefreshQuestPanel(); } // v1126 #8
         }
 
@@ -387,7 +441,8 @@ namespace Wuxia
                 if (hdr != null) { hdr.color = KoeiUiKit.GoldBright; hdr.font = UiKit.Font("Titles", font); hdr.alignment = TextAnchor.MiddleCenter; }
                 foreach (var category in categories)
                 {
-                    var entry = CategoryRailCard(commandList, category.name, category.detail, () => Expand(category));
+                    int badgeCount = category.entries.Count(e => e.selected);
+                    var entry = CategoryRailCard(commandList, category.name, category.detail, () => Expand(category), badgeCount);
                     if (category.name == "建造") targets["cmd_build"] = entry;
                     if (category.name == "人事") targets["cmd_recruit"] = entry;
                 }
@@ -407,8 +462,8 @@ namespace Wuxia
             }
         }
 
-        /// <summary>Large Koei Shinsei left-rail category button (bold Songti title + crisp icon + subtle subtitle).</summary>
-        private RectTransform CategoryRailCard(RectTransform parent, string label, string detail, Action run)
+        /// <summary>Large Koei Shinsei left-rail category button (bold Songti title + crisp icon + subtle subtitle + optional alert badge).</summary>
+        private RectTransform CategoryRailCard(RectTransform parent, string label, string detail, Action run, int badgeCount = 0)
         {
             var rect = Button(parent, label, run);
             rect.GetComponent<LayoutElement>().preferredHeight = 90;
@@ -416,7 +471,7 @@ namespace Wuxia
             img.sprite = KoeiUiKit.HGradient("koei_rail_btn", KoeiUiKit.IndigoButton, new Color(0.065f, 0.095f, 0.148f, 0.92f));
             img.type = Image.Type.Simple;
             img.color = Color.white;
-            KoeiUiKit.AddKoeiCorners(rect, 10, 1.5f, KoeiUiKit.GoldLine);
+            KoeiUiKit.AddKoeiCorners(rect, 10, 1.5f, badgeCount > 0 ? KoeiUiKit.GoldBright : KoeiUiKit.GoldLine);
 
             string cmdIcon = CommandIconFor(label);
             var iconTex = UiKit.Icon(cmdIcon);
@@ -434,7 +489,7 @@ namespace Wuxia
             caption.resizeTextMinSize = 22;
             caption.color = KoeiUiKit.GoldBright;
             caption.fontStyle = FontStyle.Bold;
-            Anchor(caption.rectTransform, new(0, 0.5f), Vector2.one, new(textLeft, -2), new(-12, -8));
+            Anchor(caption.rectTransform, new(0, 0.5f), Vector2.one, new(textLeft, -2), new(badgeCount > 0 ? -42 : -12, -8));
 
             var sub = Label(rect, detail ?? "", 16, TextAnchor.UpperLeft);
             sub.color = KoeiUiKit.IvoryMuted;
@@ -443,8 +498,35 @@ namespace Wuxia
             sub.resizeTextMaxSize = 16;
             Anchor(sub.rectTransform, Vector2.zero, new(1, 0.5f), new(textLeft, 8), new(-12, 2));
 
-            UiKit.AccentStripe(rect, KoeiUiKit.GoldAntique, 4);
+            UiKit.AccentStripe(rect, badgeCount > 0 ? KoeiUiKit.CrimsonSeal : KoeiUiKit.GoldAntique, 4);
+            if (badgeCount > 0)
+                AttachCornerBadge(rect, badgeCount, 26f);
             return rect;
+        }
+
+        private void AttachCornerBadge(RectTransform parent, int count, float size = 24f)
+        {
+            var existing = parent.Find("CornerBadge");
+            if (existing != null) UnityEngine.Object.Destroy(existing.gameObject);
+            if (count <= 0) return;
+            var badge = Rect("CornerBadge", parent);
+            Anchor(badge, Vector2.one, Vector2.one, new(-size - 6, -size - 6), new(-6, -6));
+            var bImg = badge.gameObject.AddComponent<Image>();
+            bImg.color = KoeiUiKit.CrimsonSeal;
+            bImg.raycastTarget = false;
+            KoeiUiKit.AddKoeiCorners(badge, 5, 1.2f, KoeiUiKit.GoldBright);
+            var num = Label(badge, count > 9 ? "9+" : count.ToString(), 15, TextAnchor.MiddleCenter);
+            num.color = KoeiUiKit.GoldBright;
+            num.fontStyle = FontStyle.Bold;
+            num.resizeTextMinSize = 12;
+            num.resizeTextMaxSize = 15;
+            Fill(num.rectTransform, 1);
+        }
+
+        private void SetDockBadge(string targetKey, int count)
+        {
+            if (targets.TryGetValue(targetKey, out var btn) && btn != null)
+                AttachCornerBadge(btn, count, 22f);
         }
 
         internal void OpenCommandCategoryForCapture(string category)
@@ -510,7 +592,25 @@ namespace Wuxia
             rect.GetComponent<LayoutElement>().preferredHeight = Mathf.Max(82 + Mathf.Min(captionHeight, 56),
                 captionHeight + bodyHeight + 20);
             Anchor(body.rectTransform, Vector2.zero, Vector2.one, new(textLeft, 6), new(-10, -captionHeight - 6));
-            UiKit.AccentStripe(rect, selected ? KoeiUiKit.GoldBright : run == null ? new Color(.35f, .38f, .44f) : KoeiUiKit.CrimsonSeal, 5);
+            bool isFreeDirect = run != null && !label.StartsWith("‹", StringComparison.Ordinal)
+                && !label.Contains("行動力") && !label.TrimEnd().EndsWith("›", StringComparison.Ordinal);
+            UiKit.AccentStripe(rect, selected ? KoeiUiKit.GoldBright
+                : run == null ? new Color(.35f, .38f, .44f)
+                : isFreeDirect ? KoeiUiKit.Emerald : KoeiUiKit.CrimsonSeal, 5);
+            if (isFreeDirect)
+            {
+                var tag = Rect("FreeTag", rect);
+                Anchor(tag, Vector2.one, Vector2.one, new(-72, -26), new(-8, -6));
+                var tagImg = tag.gameObject.AddComponent<Image>();
+                tagImg.color = new Color(0.11f, 0.34f, 0.22f, 0.92f);
+                tagImg.raycastTarget = false;
+                var tagTxt = Label(tag, "免行動", 13, TextAnchor.MiddleCenter);
+                tagTxt.color = KoeiUiKit.Emerald;
+                tagTxt.fontStyle = FontStyle.Bold;
+                tagTxt.resizeTextMinSize = 12;
+                tagTxt.resizeTextMaxSize = 13;
+                Fill(tagTxt.rectTransform, 1);
+            }
             return rect;
         }
 
@@ -535,6 +635,30 @@ namespace Wuxia
             if (label.Contains("山道") || label.Contains("奇遇") || label.Contains("探索")) return "realm_explore";
             if (label.Contains("商") || label.Contains("銀")) return "hud_silver";
             return "act_skill";
+        }
+
+        private RectTransform camControlsBar;
+        private bool camControlsBound;
+
+        internal void BindCameraControls(Action rotLeft, Action rotRight, Action resetView, Action toggleOverview)
+        {
+            if (camControlsBar == null || camControlsBound) return;
+            camControlsBound = true;
+            var btns = new (string label, Action act, float x0, float x1)[]
+            {
+                ("⟲ Q", rotLeft, -334, -264),
+                ("⟳ E", rotRight, -258, -188),
+                ("歸位 R", resetView, -182, -100),
+                ("鳥瞰 V", toggleOverview, -94, -10)
+            };
+            foreach (var (label, act, x0, x1) in btns)
+            {
+                var b = Button(camControlsBar, label, act);
+                StyleKoeiButton(b, false);
+                Anchor(b, new(1, 0), new(1, 1), new(x0, 7), new(x1, -7));
+                var t = b.GetComponentInChildren<Text>();
+                if (t != null) { t.fontSize = t.resizeTextMaxSize = 15; t.resizeTextMinSize = 12; }
+            }
         }
 
         private RectTransform mapButtons;
@@ -614,7 +738,12 @@ namespace Wuxia
             var mapButton = Button(mapButtons, "江湖地圖　M", openMap); StyleDock(mapButton, accent: true);
             var intelButton = Button(mapButtons, "情報", openIntel); StyleDock(intelButton);
             StyleDock(Button(mapButtons, "江湖人物　C", openCharacters));
-            if (openInventory != null) StyleDock(Button(mapButtons, "庫房", openInventory));
+            if (openInventory != null)
+            {
+                var invBtn = Button(mapButtons, "庫房", openInventory);
+                StyleDock(invBtn);
+                targets["inventory"] = invBtn;
+            }
             targets["quests"] = Button(mapButtons, "任務　J", ToggleQuestBook); StyleDock(targets["quests"]);
             StyleDock(Button(mapButtons, "系統　Esc", openSystem));
             targets["map"] = mapButton;
@@ -1170,10 +1299,18 @@ namespace Wuxia
         {
             var tag = Panel("Name tag", labels, Vector2.one * .5f, Vector2.one * .5f,
                 Vector2.zero, Vector2.zero, false);
-            int size = building ? 22 : 16;
-            tag.sizeDelta = new Vector2(Mathf.Max(66, name.Length * (size + 1) + 16), size + 13);
+            var tagImg = tag.GetComponent<Image>();
+            tagImg.sprite = null;
+            tagImg.type = Image.Type.Simple;
+            bool constructing = building && name.Contains("施工中");
+            tagImg.color = building ? new Color(0.068f, 0.095f, 0.142f, 0.90f) : new Color(0.075f, 0.105f, 0.155f, 0.84f);
+            if (building)
+                KoeiUiKit.AddKoeiCorners(tag, 6, 1.4f, constructing ? new Color(0.95f, 0.72f, 0.35f, 1f) : KoeiUiKit.GoldAntique);
+            int size = building ? 21 : 16;
+            tag.sizeDelta = new Vector2(Mathf.Max(72, name.Length * (size + 1) + 24), size + 14);
             var ink = Label(tag, name, size, TextAnchor.MiddleCenter);
-            ink.color = new Color(.17f, .105f, .065f);
+            ink.font = UiKit.Font("Names", font);
+            ink.color = building ? (constructing ? new Color(0.98f, 0.78f, 0.42f, 1f) : KoeiUiKit.GoldBright) : KoeiUiKit.Ivory;
             Fill(ink.rectTransform, 3);
             worldLabels.Add((target, offset, tag, building));
             tag.gameObject.SetActive(building);

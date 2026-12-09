@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -17,6 +18,7 @@ namespace Wuxia
 
         /// <summary>Set by the bootstrap: the running guide step (title, objective), or null when the guide is over.</summary>
         internal Func<(string title, string objective)?> TutorialQuest;
+        internal Func<List<AdvisorTodo>> AdvisorTodos;
 
         internal void ShowQuestPanel(GameState state)
         {
@@ -27,7 +29,11 @@ namespace Wuxia
                 return;
             }
             questPanel = Panel("任務", canvas, Vector2.right, Vector2.right, new(-442, 104), new(-18, 144));
-            UiKit.Skin(questPanel.GetComponent<Image>(), "Lacquer");
+            var qpImg = questPanel.GetComponent<Image>();
+            qpImg.sprite = null;
+            qpImg.type = Image.Type.Simple;
+            qpImg.color = KoeiUiKit.IndigoDeep;
+            KoeiUiKit.AddKoeiCorners(questPanel, 12, 1.8f, KoeiUiKit.GoldAntique);
             questPanel.gameObject.AddComponent<QuestPanelWatcher>().Hidden = () =>
                 ModalOpen || StoryOpen || questBook != null || (details != null && details.gameObject.activeSelf);
             RefreshQuestPanel();
@@ -46,8 +52,16 @@ namespace Wuxia
 
             var header = Button(questPanel, "", () => { questCollapsed = !questCollapsed; RefreshQuestPanel(); });
             header.name = "任務標題";
-            UiKit.Skin(header.GetComponent<Image>(), "Plaque");
+            var hdrImg = header.GetComponent<Image>();
+            hdrImg.sprite = KoeiUiKit.HGradient("koei_quest_hdr", KoeiUiKit.IndigoButton, KoeiUiKit.IndigoDeep);
+            hdrImg.type = Image.Type.Simple;
+            hdrImg.color = Color.white;
             header.GetComponentInChildren<Text>().text = "";
+            var hdrRule = Rect("Header rule", header);
+            Anchor(hdrRule, Vector2.zero, Vector2.right, new(0, 0), new(0, 1.5f));
+            var hdrRuleImg = hdrRule.gameObject.AddComponent<Image>();
+            hdrRuleImg.color = KoeiUiKit.GoldLine;
+            hdrRuleImg.raycastTarget = false;
             // v1126c PC3 #10: the pinned box is only 「眼下要務」; the whole board lives behind the 「任務　J」 button.
             var caption = Label(header, questCollapsed ? "眼下要務　▸" : "眼下要務　▾", 22, TextAnchor.MiddleLeft);
             caption.color = UiKit.HeaderGold;
@@ -119,16 +133,19 @@ namespace Wuxia
             }
             const float width = 860;
             var card = Rect("任務卷", questBook);
-            UiKit.Skin(card.gameObject.AddComponent<Image>(), "Lacquer");
+            var cardImg = card.gameObject.AddComponent<Image>();
+            cardImg.color = KoeiUiKit.IndigoDeep;
+            KoeiUiKit.AddKoeiCorners(card, 16, 2f, KoeiUiKit.GoldAntique);
             var title = Label(card, "任務", 30, TextAnchor.MiddleLeft);
-            title.color = UiKit.HeaderGold;
+            title.color = KoeiUiKit.GoldBright;
             title.fontStyle = FontStyle.Bold;
             Anchor(title.rectTransform, Vector2.up, Vector2.one, new(24, -56), new(-24, -10));
             var hint = Label(card, "按 J 或 Esc／右鍵收起", 17, TextAnchor.MiddleRight);
-            hint.color = CardMuted;
+            hint.color = KoeiUiKit.IvoryMuted;
             Anchor(hint.rectTransform, Vector2.up, Vector2.one, new(24, -56), new(-150, -10));
             var close = Button(card, "收卷", CloseQuestBook);
             close.name = "任務收卷";
+            StyleKoeiButton(close, false);
             Anchor(close, Vector2.one, Vector2.one, new(-128, -52), new(-20, -14));
             float y = WriteQuestBody(card, width, 64, true, 2);
             float height = Mathf.Min(y + 18, 1000);
@@ -170,7 +187,46 @@ namespace Wuxia
             }
             else Line("短期要務都已辦妥，往長遠的路走吧。", 18 + bump, MapUi.Paper, 28 + bump);
 
-            if (!full) return y;
+            if (!full)
+            {
+                if (!guide.HasValue && AdvisorTodos != null)
+                {
+                    var todos = AdvisorTodos();
+                    y += 4;
+                    Section("本旬待辦（點擊前往）");
+                    if (todos == null || todos.Count == 0)
+                    {
+                        Line("✔ 本旬免費要務已全數辦妥", 17, met, 26);
+                    }
+                    else
+                    {
+                        foreach (var todo in todos.Take(5))
+                        {
+                            var captured = todo;
+                            string prefix = captured.Urgent ? "<color=#FF7468>[緊急]</color> "
+                                : captured.FreeAction ? "<color=#6BDD8F>[免]</color> " : "";
+                            var btn = Button(host, "", () => captured.Jump?.Invoke());
+                            btn.name = "待辦_" + captured.Text;
+                            var bImg = btn.GetComponent<Image>();
+                            bImg.sprite = null;
+                            bImg.type = Image.Type.Simple;
+                            bImg.color = captured.Urgent ? KoeiUiKit.CrimsonMid : KoeiUiKit.IndigoButton;
+                            KoeiUiKit.AddKoeiCorners(btn, 7, 1.3f, captured.Urgent ? KoeiUiKit.GoldBright : KoeiUiKit.GoldLine);
+                            var txt = btn.GetComponentInChildren<Text>();
+                            txt.supportRichText = true;
+                            txt.alignment = TextAnchor.MiddleLeft;
+                            txt.fontSize = txt.resizeTextMaxSize = 17;
+                            txt.resizeTextMinSize = 15;
+                            txt.color = KoeiUiKit.Ivory;
+                            txt.text = $"{prefix}{captured.Text}　›";
+                            Anchor(txt.rectTransform, Vector2.zero, Vector2.one, new(10, 2), new(-8, -2));
+                            Anchor(btn, Vector2.up, Vector2.one, new(pad, -y - 34), new(-pad, -y));
+                            y += 38;
+                        }
+                    }
+                }
+                return y;
+            }
 
             y += 6;
             Section("常駐任務・破關之路");

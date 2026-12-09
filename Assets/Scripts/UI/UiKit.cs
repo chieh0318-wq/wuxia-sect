@@ -90,7 +90,7 @@ namespace Wuxia
         {
             "fist" => "skill_fist", "blade" => "skill_blade", "sword" => "skill_sword",
             "hidden" => "skill_hidden", "qinggong" => "skill_qinggong", "neigong" => "skill_neigong",
-            "polearm" => "skill_polearm", "music" => "skill_music", "medicine" => "skill_medicine", "alchemy" => "skill_alchemy",
+            "polearm" => "skill_polearm", "music" => "item_guqin", "medicine" => "skill_medicine", "alchemy" => "skill_alchemy",
             "forging" => "skill_forging", "commerce" => "skill_commerce", "farming" => "skill_farming",
             "construction" => "skill_construction", "teaching" => "skill_teaching", _ => "skill_sword"
         };

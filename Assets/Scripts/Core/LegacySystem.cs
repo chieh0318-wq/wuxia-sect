@@ -17,14 +17,22 @@ namespace Wuxia
 
     /// <summary>
     /// M9 Legacy Points (積分系統 — 先輩遺澤): persistent points carried across runs,
-    /// starting at 100 pts (plus earned battle/realm points) to bring gear, elixirs, and manuals into a new game.
+    /// starting at 50 pts (plus earned battle/realm points) to bring gear, elixirs, and manuals into a new game.
     /// </summary>
     internal static class LegacySystem
     {
         private const string PrefKey = "Wuxia_LegacyPoints_Bonus";
-        internal const int BasePoints = 100;
+        internal const int BasePoints = 50;
 
-        internal static int TotalPoints => BasePoints + Mathf.Max(0, PlayerPrefs.GetInt(PrefKey, 0));
+        internal static int TotalPoints => BasePoints + Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, 0), 0, 50);
+
+        internal static void AwardFirstVictory(string encounter)
+        {
+            string key = PrefKey + "_First_" + encounter;
+            if (PlayerPrefs.HasKey(key)) return;
+            PlayerPrefs.SetInt(key, 1);
+            AwardPoints(5);
+        }
 
         internal static void AwardPoints(int delta)
         {
@@ -145,6 +153,42 @@ namespace Wuxia
             },
             new()
             {
+                id = "book_music", name = "松風琴譜", category = "武學秘笈", icon = "item_guqin", cost = 25, maxQty = 1,
+                desc = "記載音律入門要訣的手抄本。", statsText = "音律潛力 +150・修習進度 +120",
+                skillId = "music", capXp = 150, progressXp = 120
+            },
+            new()
+            {
+                id = "book_blade", name = "雁行刀譜", category = "武學秘笈", icon = "skill_blade", cost = 25, maxQty = 1,
+                desc = "記載刀法入門要訣的手抄本。", statsText = "刀法潛力 +150・修習進度 +120",
+                skillId = "blade", capXp = 150, progressXp = 120
+            },
+            new()
+            {
+                id = "book_fist", name = "開碑拳訣", category = "武學秘笈", icon = "skill_fist", cost = 25, maxQty = 1,
+                desc = "記載拳掌入門要訣的手抄本。", statsText = "拳掌潛力 +150・修習進度 +120",
+                skillId = "fist", capXp = 150, progressXp = 120
+            },
+            new()
+            {
+                id = "book_hidden", name = "飛星手錄", category = "武學秘笈", icon = "skill_hidden", cost = 25, maxQty = 1,
+                desc = "記載暗器入門要訣的手抄本。", statsText = "暗器潛力 +150・修習進度 +120",
+                skillId = "hidden", capXp = 150, progressXp = 120
+            },
+            new()
+            {
+                id = "book_polearm", name = "六合槍譜", category = "武學秘笈", icon = "skill_polearm", cost = 25, maxQty = 1,
+                desc = "記載槍棍入門要訣的手抄本。", statsText = "槍棍潛力 +150・修習進度 +120",
+                skillId = "polearm", capXp = 150, progressXp = 120
+            },
+            new()
+            {
+                id = "book_qinggong", name = "踏雪步訣", category = "武學秘笈", icon = "skill_qinggong", cost = 25, maxQty = 1,
+                desc = "記載輕功入門要訣的手抄本。", statsText = "輕功潛力 +150・修習進度 +120",
+                skillId = "qinggong", capXp = 150, progressXp = 120
+            },
+            new()
+            {
                 id = "book_medicine", name = "千金藥方殘本", category = "武學秘笈", icon = "skill_medicine", cost = 15, maxQty = 1,
                 desc = "收錄十餘道外傷內傷古方，開局為醫術累積潛力與修習經驗（超出 A+ 則自動折算修習速度）。",
                 statsText = "醫術潛力 +120・修習進度 +100",
@@ -179,7 +223,7 @@ namespace Wuxia
                             speed = def.gear.speed, hp = def.gear.hp, qi = def.gear.qi, qiRegen = def.gear.qiRegen,
                             dodge = def.gear.dodge, hit = def.gear.hit, crit = def.gear.crit
                         };
-                        state.EquipOrStore(copy);
+                        state.StoreFreshGear(copy);
                     }
                     if (def.silver != 0 || def.food != 0 || def.reputation != 0)
                         state.Apply(new Yield { silver = def.silver, food = def.food, reputation = def.reputation });

@@ -176,6 +176,8 @@ namespace Wuxia
 
         internal string CampaignBlock(MapNode node, MapFaction foe)
         {
+            if (foe != null && foe.IsMinorPower)
+                return "此為諸勢力駐地，非江湖城鎮，征伐可直接跨過，無須攻打。";
             if (node != null && HoldsNode(node.id)) return "此處由本門守備。";
             if (node == null || foe == null || !FactionControllers(node).Any(f => f.id == foe.id))
                 return "此處沒有可攻打的據點。";
@@ -372,16 +374,19 @@ namespace Wuxia
                 mastered.Insight + insight);
         }
 
-        /// <summary>Beds across all 弟子廂房 (sect.bedsPerQuarters each + quarters upgrade level*2 + 山門營造法式's bonus).</summary>
-        internal int Beds => Buildings.Count(building => building != null && building.actions.Contains("lodge")) *
-            (BalanceV1126c.Sect.bedsPerQuarters + Mathf.Max(0, BuildingLevel("quarters") - 1) * 2 + Mathf.RoundToInt(TechValue("craft3", n => n.value2)));
+        /// <summary>Beds across all 弟子廂房 in all owned strongholds + Shi-Gao city population bonus.</summary>
+        internal int Beds =>
+            (Buildings.Where((building, slot) => building != null && !IsUnderConstruction(slot) && building.actions.Contains("lodge")).Count()
+             + OtherStrongholdQuartersCount()) *
+            (BalanceV1126c.Sect.bedsPerQuarters + Mathf.Max(0, BuildingLevel("quarters") - 1) * 2 + Mathf.RoundToInt(TechValue("craft3", n => n.value2)))
+            + StrongholdPopulationBonus();
 
         /// <summary>Month-end extras: tech building income, the 奇門經商總策 boost, held strongholds, faster healing.</summary>
         private void M6MonthIncome(ref int silver, ref int food, MonthlyReport report)
         {
             if (HasTech("craft1") && BuildingLevel("infirmary") > 0) silver += Mathf.RoundToInt(TechValue("craft1", n => n.value));
             if (HasTech("craft2"))
-                silver += Mathf.RoundToInt(TechValue("craft2", n => n.value)) * Buildings.Count(building => building?.id == "smithy");
+                silver += Mathf.RoundToInt(TechValue("craft2", n => n.value)) * Buildings.Where((building, slot) => building?.id == "smithy" && !IsUnderConstruction(slot)).Count();
             if (HasTech("craft4"))
             {
                 float boost = 1 + TechValue("craft4", n => n.value) / 100f;
@@ -404,6 +409,16 @@ namespace Wuxia
 
         internal static readonly string[] GearSlots = { "武器", "護腕", "飾品", "冠帽", "衣袍", "履靴" };
         internal static readonly string[] GearGrades = { "凡品", "良品", "精品", "神兵" };
+        internal static readonly string[] WeaponKinds = { "sword", "blade", "polearm", "fist", "hidden", "music" };
+        private static readonly Dictionary<string, string[]> WeaponNames = new()
+        {
+            ["sword"] = new[] { "青鋼長劍", "秋水劍", "龍吟寶劍", "太阿古劍" },
+            ["blade"] = new[] { "百煉環首刀", "雁翎寶刀", "血飲長刀", "鳴鴻神刀" },
+            ["polearm"] = new[] { "白蠟長槍", "點鋼亮銀槍", "盤龍鐵戟", "瀝泉神槍" },
+            ["fist"] = new[] { "熟銅指虎", "精鐵拳套", "玄鐵護指", "金剛降魔手套" },
+            ["hidden"] = new[] { "玄鐵飛針匣", "透骨梅花鏢", "孔雀銀羽匣", "暴雨梨花神匣" },
+            ["music"] = new[] { "桐木古琴", "松風玉笛", "焦尾古琴", "九霄環佩琴" }
+        };
         private static readonly string[][] GearNames =
         {
             new[] { "青鋼長劍", "秋水劍", "龍吟寶劍", "太阿古劍" },
@@ -414,17 +429,54 @@ namespace Wuxia
             new[] { "麻鞋", "快靴", "踏雲靴", "凌波仙履" }
         };
 
-        internal static GearItem MakeGear(string slot, int grade, string name = null)
+        internal static string WeaponNameFor(string kind, int grade)
+        {
+            grade = Mathf.Clamp(grade, 0, GearGrades.Length - 1);
+            return WeaponNames.TryGetValue(kind ?? "sword", out var list) ? list[grade] : WeaponNames["sword"][grade];
+        }
+
+        internal static GearItem MakeGear(string slot, int grade, string name = null, string weaponKind = null)
         {
             int index = Mathf.Max(0, Array.IndexOf(GearSlots, slot));
             grade = Mathf.Clamp(grade, 0, GearGrades.Length - 1);
             int scale = grade + 1;
-            var item = new GearItem { slot = GearSlots[index], name = name ?? GearNames[index][grade], grade = GearGrades[grade] };
+            var item = new GearItem { slot = GearSlots[index], grade = GearGrades[grade] };
+            if (index == 0)
+            {
+                string kind = weaponKind == "random" ? WeaponKinds[UnityEngine.Random.Range(0, WeaponKinds.Length)]
+                    : Array.IndexOf(WeaponKinds, weaponKind) >= 0 ? weaponKind
+                    : !string.IsNullOrEmpty(name) ? GearItem.InferWeaponKind(name) : "sword";
+                item.weaponKind = kind;
+                item.name = name ?? WeaponNameFor(kind, grade);
+                item.attributeBonus = grade;
+                switch (kind)
+                {
+                    case "blade":
+                        item.attribute = "str"; item.attack = 7 * scale + (grade == 3 ? 9 : 0); item.crit = .01f * scale;
+                        break;
+                    case "polearm":
+                        item.attribute = "con"; item.attack = 6 * scale + (grade == 3 ? 7 : 0); item.hp = 12 * scale; item.hit = .01f * scale;
+                        break;
+                    case "fist":
+                        item.attribute = "con"; item.attack = 5 * scale + (grade == 3 ? 7 : 0); item.outerDefense = 2 * scale; item.hp = 15 * scale; item.crit = .01f * scale;
+                        break;
+                    case "hidden":
+                        item.attribute = "agi"; item.attack = 5 * scale + (grade == 3 ? 7 : 0); item.speed = 2 * scale; item.crit = .02f * scale; item.hit = .02f * scale;
+                        break;
+                    case "music":
+                        item.attribute = "qi"; item.qiPower = 6 * scale + (grade == 3 ? 8 : 0); item.qi = 15 * scale; if (grade >= 1) item.qiRegen = grade;
+                        break;
+                    default:
+                        item.attribute = "str"; item.attack = 6 * scale + (grade == 3 ? 8 : 0); item.crit = .01f * scale; if (grade >= 2) item.hit = .01f;
+                        break;
+                }
+                return item;
+            }
+            item.name = name ?? GearNames[index][grade];
             item.attribute = new[] { "str", "con", "qi", "wit", "con", "agi" }[index];
             item.attributeBonus = grade;
             switch (index)
             {
-                case 0: item.attack = 6 * scale + (grade == 3 ? 8 : 0); item.crit = .01f * scale; break;
                 case 1: item.attack = 2 * scale; item.outerDefense = 2 * scale; item.hp = 10 * scale; break;
                 case 2: item.qiPower = 4 * scale; item.qi = 15 * scale; item.innerDefense = 2 * scale; if (grade >= 2) item.qiRegen = grade - 1; break;
                 case 3: item.hp = 12 * scale; item.qi = 8 * scale; item.innerDefense = 2 * scale; break;
@@ -459,6 +511,48 @@ namespace Wuxia
             var seen = Story.mythicGearSeen ?? Array.Empty<string>();
             if (!seen.Contains(item.name))
                 Story.mythicGearSeen = seen.Append(item.name).ToArray();
+        }
+
+        internal bool AutoDelegateEnabled
+        {
+            get => ValueOf(Story.flags, "auto_delegate_enabled") > 0;
+            set => SetValue(ref Story.flags, "auto_delegate_enabled", value ? 1 : 0, false);
+        }
+
+        internal int AutoDelegatePolicy
+        {
+            get => Mathf.Clamp(ValueOf(Story.flags, "auto_delegate_policy"), 0, 4);
+            set => SetValue(ref Story.flags, "auto_delegate_policy", Mathf.Clamp(value, 0, 4), false);
+        }
+
+        internal bool AutoDelegateSkipHero
+        {
+            get => ValueOf(Story.flags, "auto_delegate_skip_hero") > 0;
+            set => SetValue(ref Story.flags, "auto_delegate_skip_hero", value ? 1 : 0, false);
+        }
+
+        private const string UnseenGearFlag = "new_gear_unseen";
+        internal int UnseenGearCount => ValueOf(Story.flags, UnseenGearFlag);
+        internal void MarkNewGear(int delta = 1)
+        {
+            if (delta > 0) SetValue(ref Story.flags, UnseenGearFlag, delta, true);
+        }
+        internal void ClearUnseenGear() => SetValue(ref Story.flags, UnseenGearFlag, 0, false);
+
+        internal string StoreFreshGear(GearItem item)
+        {
+            if (item == null) return "";
+            RecordOwnedMythicGear();
+            string prefix = "";
+            if (item.grade == GearGrades[3] && Story.mythicGearSeen.Contains(item.name))
+            {
+                prefix = $"神兵「{item.name}」已現世，改得精品。";
+                item = MakeGear(item.slot, 2, weaponKind: item.EffectiveWeaponKind);
+            }
+            RecordMythicGear(item);
+            Story.armoury = (Story.armoury ?? Array.Empty<GearItem>()).Append(item).ToArray();
+            MarkNewGear(1);
+            return prefix + $"【{item.grade}】{item.name}（{item.slot}・{item.Stats}）已收入庫房，可前往分配。";
         }
 
         internal string EquipFreshGear(GearItem item, string memberId = HeroId)
@@ -510,6 +604,93 @@ namespace Wuxia
             return true;
         }
 
+        internal bool UnequipSlot(string slot, string memberId, out GearItem removed)
+        {
+            removed = null;
+            var member = memberId == HeroId ? null : Disciples.Find(entry => entry?.id == memberId);
+            if (memberId != HeroId && member == null) return false;
+            removed = Equipped(slot, member);
+            if (removed == null) return false;
+            var next = WornGear(member).Where(entry => entry != null && entry.slot != slot).ToArray();
+            if (member == null) Protagonist.gear = next;
+            else member.gear = next;
+            Story.armoury = (Story.armoury ?? Array.Empty<GearItem>()).Append(removed).ToArray();
+            return true;
+        }
+
+        internal static string GearIconFor(GearItem item, string slot)
+        {
+            string n = item?.name ?? "";
+            if (n.Contains("琴")) return "item_guqin";
+            if (n.Contains("笛") || n.Contains("簫")) return "item_flute";
+            if (n.Contains("拂塵")) return "item_fuchen";
+            if (n.Contains("刀")) return "item_blade";
+            if (n.Contains("劍")) return "item_sword";
+            return item?.EffectiveWeaponKind switch
+            {
+                "music" => "item_guqin",
+                "blade" => "item_blade",
+                "sword" => "item_sword",
+                "polearm" => "skill_polearm",
+                "fist" => "skill_fist",
+                "hidden" => "skill_hidden",
+                _ => UiKit.SlotIcon(slot)
+            };
+        }
+
+        internal static int GearGradeIndex(string grade) => grade switch
+        {
+            "神兵" => 4,
+            "珍品" => 3,
+            "精品" => 2,
+            "精良" or "良品" => 1,
+            _ => 0
+        };
+
+        internal static Color GearGradeColor(string grade) => grade switch
+        {
+            "神兵" => new Color(0.96f, 0.78f, 0.33f, 1f),
+            "珍品" => new Color(0.78f, 0.55f, 1.00f, 1f),
+            "精品" => new Color(0.36f, 0.72f, 1.00f, 1f),
+            "精良" or "良品" => new Color(0.42f, 0.87f, 0.56f, 1f),
+            _ => new Color(0.85f, 0.80f, 0.72f, 1f)
+        };
+
+        internal static string GearDiffRichText(GearItem candidate, GearItem current)
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < AttributeSystem.Count; i++)
+            {
+                string key = AttributeSystem.Keys[i];
+                int cA = candidate != null && candidate.attribute == key ? candidate.attributeBonus : 0;
+                int cB = current != null && current.attribute == key ? current.attributeBonus : 0;
+                AddInt(AttributeSystem.Names[i], cA - cB);
+            }
+            AddInt("外功", (candidate?.attack ?? 0) - (current?.attack ?? 0));
+            AddInt("內功", (candidate?.qiPower ?? 0) - (current?.qiPower ?? 0));
+            AddInt("外防", (candidate?.outerDefense ?? 0) - (current?.outerDefense ?? 0));
+            AddInt("內防", (candidate?.innerDefense ?? 0) - (current?.innerDefense ?? 0));
+            AddInt("氣血", (candidate?.hp ?? 0) - (current?.hp ?? 0));
+            AddInt("內力", (candidate?.qi ?? 0) - (current?.qi ?? 0));
+            AddInt("先手", (candidate?.speed ?? 0) - (current?.speed ?? 0));
+            AddInt("回氣", (candidate?.qiRegen ?? 0) - (current?.qiRegen ?? 0));
+            AddPct("閃避", Mathf.RoundToInt(((candidate?.dodge ?? 0f) - (current?.dodge ?? 0f)) * 100f));
+            AddPct("命中", Mathf.RoundToInt(((candidate?.hit ?? 0f) - (current?.hit ?? 0f)) * 100f));
+            AddPct("暴擊", Mathf.RoundToInt(((candidate?.crit ?? 0f) - (current?.crit ?? 0f)) * 100f));
+            return parts.Count == 0 ? "<color=#C8BCA8>能力無變化</color>" : string.Join("・", parts);
+
+            void AddInt(string label, int delta)
+            {
+                if (delta > 0) parts.Add($"<color=#6BDD8F>{label} +{delta}</color>");
+                else if (delta < 0) parts.Add($"<color=#FF7468>{label} {delta}</color>");
+            }
+            void AddPct(string label, int delta)
+            {
+                if (delta > 0) parts.Add($"<color=#6BDD8F>{label} +{delta}%</color>");
+                else if (delta < 0) parts.Add($"<color=#FF7468>{label} {delta}%</color>");
+            }
+        }
+
         /// <summary>Six slot names for the equipment panel (gear first, then a story weapon in the 武器 slot).</summary>
         internal string[] GearLabels(string storyWeapon, DiscipleData member = null) => GearSlots.Select(slot =>
         {
@@ -519,13 +700,15 @@ namespace Wuxia
         }).ToArray();
 
         /// <summary>鍛造兵甲: forging rank and 百煉精鋼鍛法 decide the grade.</summary>
-        internal string ForgeGear(string worker = HeroId)
+        internal string ForgeGear(string worker = HeroId, string slot = null, string weaponKind = null)
         {
             var odds = ForgeGearOdds(worker);
             float roll = UnityEngine.Random.value;
             int grade = roll < odds[3] ? 3 : roll < odds[3] + odds[2] ? 2 : roll < 1 - odds[0] ? 1 : 0;
-            var item = MakeGear(GearSlots[UnityEngine.Random.Range(0, GearSlots.Length)], grade);
-            return "爐火熊熊，鍛成一件" + EquipFreshGear(item);
+            string chosenSlot = Array.IndexOf(GearSlots, slot) >= 0 ? slot : GearSlots[UnityEngine.Random.Range(0, GearSlots.Length)];
+            string chosenKind = chosenSlot == "武器" ? (string.IsNullOrEmpty(weaponKind) ? "random" : weaponKind) : null;
+            var item = MakeGear(chosenSlot, grade, weaponKind: chosenKind);
+            return "爐火熊熊，鍛成一件" + StoreFreshGear(item);
         }
 
         // ---- Building actions ---------------------------------------------------------------

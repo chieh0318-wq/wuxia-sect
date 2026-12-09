@@ -89,9 +89,12 @@ namespace Wuxia
             if (resource == 4)
             {
                 int beds = Beds;
+                int shigao = StrongholdPopulationBonus();
                 int available = beds - AssignmentSystem.RankedCount(this);
                 rows.Add(("現有門人（含軍師）", Disciples.Count, ResourceBreakdownKind.Count));
-                rows.Add(("弟子廂房總床位", beds, ResourceBreakdownKind.Count));
+                rows.Add(("全門弟子廂房床位", beds - shigao, ResourceBreakdownKind.Count));
+                if (shigao > 0)
+                    rows.Add(($"轄下分城石高編制（{OwnedStrongholds().Length - 1}座）", shigao, ResourceBreakdownKind.Count));
                 rows.Add((available < 0 ? "外門以上床位超編" : "外門以上床位尚餘",
                     Mathf.Abs(available), ResourceBreakdownKind.Count));
             }

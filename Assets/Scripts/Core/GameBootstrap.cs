@@ -64,6 +64,7 @@ namespace Wuxia
             }
             GameState.ShareUiLive = !Application.isBatchMode && capture < 0 && diplomacyCapture < 0; // v1129 T50 share picker
             BootStep("scene", ConfigureScene);
+            AudioManager.CurrentState = () => state;
             AudioManager.Initialize(); // M2-B audio
             BootStep("HUD", () => ui = new SectUI(RequestEndMonth)); // v1126e #5: confirm while AP is left
             BootStep("data", () => data = GameData.Load());
@@ -185,10 +186,12 @@ namespace Wuxia
                 controls.enabled = true;
             AudioManager.Music("courtyard");
             ui.ShowMapButtons(ToggleWorldMap, () => ToggleWorldMap(true), ShowCharacterDirectory, OpenSystemMenu, ShowSectRoster, () => ShowSectInventory());
+            ui.OnStrongholdSwitchClicked = OpenStrongholdsAndResources;
             if (startTutorial)
                 BootStep("tutorial", () => tutorial = new TutorialGuide(ui, state, resumeTutorial));
             // v1126 #8: the 任務 panel (short-term goal on top, the four routes pinned underneath).
             ui.TutorialQuest = () => tutorial?.Current;
+            ui.AdvisorTodos = CollectTurnTodos;
             ui.ShowQuestPanel(state);
         }
 
@@ -210,6 +213,7 @@ namespace Wuxia
         {
             world = new Courtyard(transform, ui, state.CourtyardCells(),
                 state.Data.Start.slots.Where(slot => slot.scale <= state.SectScale).ToArray(), state.SectScale);
+            PlaceFoundedHalls();
             ApplyCourtyardSeason();
             controls?.SetCourtyardScale(state.SectScale);
             for (int index = 0; index < state.Buildings.Length; index++)
@@ -273,6 +277,11 @@ namespace Wuxia
             controls = view.GetComponent<CameraController>();
             if (controls == null)
                 controls = view.gameObject.AddComponent<CameraController>();
+            ui?.BindCameraControls(
+                () => controls?.RotateStep(-45f),
+                () => controls?.RotateStep(45f),
+                () => controls?.ResetView(),
+                () => controls?.ToggleOverview());
             var cameraData = view.GetUniversalAdditionalCameraData();
             cameraData.renderPostProcessing = true;
             cameraData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
@@ -438,6 +447,11 @@ namespace Wuxia
             selectedCourtyardPerson = null;
             if (Physics.Raycast(view.ScreenPointToRay(mouse), out var hit))
             {
+                if (buildChoice == null && world.TryGetHall(hit.collider, out string hallId))
+                {
+                    OpenHallScene(hallId);
+                    return;
+                }
                 if (world.TryGetSlot(hit.collider, out int index))
                 {
                     if (buildChoice != null)
@@ -481,15 +495,20 @@ namespace Wuxia
             bool maySpar = state.ActionPoints >= state.SparApCost && state.Food >= state.SparFoodCost;
             int halls = HallCatalog.Data.halls.Count(hall => state.HallLevel(hall.id) > 0);
             int ready = HallCatalog.Data.halls.Count(hall => state.HallLevel(hall.id) == 0 && state.HallUnlocked(hall));
+            bool expansionReady = state.ExpansionBlock() == null;
+            int promotableCount = state.Disciples.Count(d => AssignmentSystem.CanPromote(state, d.id))
+                + (AssignmentSystem.ElevationCapacityBlock(state) == null ? AssignmentSystem.ElevationCandidates(state).Length : 0);
             var categories = new (string name, string detail, (string label, string detail, System.Action run, bool selected)[] entries)[]
             {
                 ("建造", "興建宗門設施", Matching(action => action.type == "build")
-                    .Append(("擴建山門 ›", "查看規模與擴建條件", (System.Action)ShowSectExpansion, false))
+                    .Append(("擴建山門 ›", expansionReady ? "條件已達標！可立即擴建山門" : "查看規模與擴建條件", (System.Action)ShowSectExpansion, expansionReady))
                     .Append(("山門堂口　›", $"已建 {halls}／{HallCatalog.Data.halls.Length}，{ready} 處可興建", (System.Action)OpenHalls, ready > 0))
-                    .Append(("據點分舵與資源點 ›", "切換轄下據點庭院、調動門人、或奪取外圍資源點", (System.Action)OpenStrongholdsAndResources, false))
                     .ToArray()),
                 ("人事", "招募弟子、查閱門派與主角資料", Matching(action => action.type == "recruit").Concat(new[]
                 {
+                    (state.AutoDelegateEnabled ? "委任內政：已開啟 ›" : "委任內政：已關閉 ›",
+                        $"{(state.AutoDelegateEnabled ? "【開啟】旬末自動代辦｜" : "【關閉】")}方針：{AutoDelegatePolicyName(state.AutoDelegatePolicy)}",
+                        (System.Action)(() => OpenAutoDelegateModal(false)), false),
                     ("門派專職總覽 ›", state.UnassignedSpecialistCount() > 0
                         ? $"尚有 {state.UnassignedSpecialistCount()} 項常駐職缺未派人（統一指派每旬自動執行）"
                         : "六大職能皆已派駐專責熟手，每旬自動執行", (System.Action)ShowSpecialistOverview, state.UnassignedSpecialistCount() > 0),
@@ -497,15 +516,24 @@ namespace Wuxia
                     ("外派名單・飛鴿傳書 ›", "查閱外派進度，或緊急召回隊伍", (System.Action)ShowFieldDispatches, state.Story.fieldDispatches.Length > 0),
                     ("山門俘虜 ›", "查閱山門戰後押候發落的人", (System.Action)ShowGatePrisoners,
                         state.GatePrisoners.Any(p => p.Available)),
-                    ("門中位階 ›", "查閱貢獻並升階", (System.Action)(() => ui.ShowRankLadder(state, null)), false),
+                    ("門中位階 ›", promotableCount > 0 ? $"有 {promotableCount} 名弟子可升階／拔擢！" : "查閱貢獻並升階",
+                        (System.Action)(() => ui.ShowRankLadder(state, null)), promotableCount > 0),
                     ("更改門號 ›", $"現用門號：{state.SectName}（可自由輸入或隨機取名）", (System.Action)OpenRenameSectModal, false),
                     ("主角　›", $"{state.Protagonist.name}：換裝備、調主修、修練、用秘笈", (System.Action)ShowProtagonist, false)
                 }).ToArray()),
                 ("探險", "走訪山道，探尋秘境", Matching(action => action.id is "explore" or "secret_realm")),
-                ("外交", "拜會各方勢力", new[]
+                (state.PendingDiploEvent != null ? "外交・急報！" : "外交",
+                    state.PendingDiploEvent != null ? $"【待決急報】{state.PendingDiploEvent.title}（{state.PendingDiploTarget?.Label}）" : "拜會各方勢力",
+                    new[]
                 {
-                    ("開啟江湖外交　›", "查看勢力關係，派使後依所選交涉扣除行動力",
-                        (System.Action)(() => { ToggleWorldMap(); if (map != null && map.IsOpen) map.OpenDiplomacy(null); }), false)
+                    (state.PendingDiploEvent != null ? "【外交急報】處理急報　›" : "開啟江湖外交　›",
+                        state.PendingDiploEvent != null
+                            ? $"{state.PendingDiploEvent.title}（{state.PendingDiploTarget?.Label}）— 點擊立即處理"
+                            : "查看勢力關係，派使後依所選交涉扣除行動力",
+                        state.PendingDiploEvent != null
+                            ? (System.Action)OpenPendingDiploEvent
+                            : (System.Action)(() => { ToggleWorldMap(); if (map != null && map.IsOpen) map.OpenDiplomacy(null); }),
+                        state.PendingDiploEvent != null)
                 }),
                 ("征伐", "前往江湖地圖派人出征", new[]
                 {
@@ -525,6 +553,13 @@ namespace Wuxia
             (string label, string detail, System.Action run, bool selected)[] Matching(System.Func<ActionData, bool> filter) =>
                 state.Data.Actions.Where(filter).Select(action =>
                     (ActionLabel(action), ActionPreview(action), CanUseAp(action) ? (System.Action)(() => RunAction(action)) : null, false)).ToArray();
+        }
+
+        private void OpenPendingDiploEvent()
+        {
+            if (state?.PendingDiploEvent == null) return;
+            if (map == null || !map.IsOpen) ToggleWorldMap();
+            if (map != null && map.IsOpen) map.OpenDiplomacy(state.PendingDiploTarget, openEvent: true);
         }
 
         private void ShowBuilding(BuildingData building, int slot = -1)
@@ -650,10 +685,56 @@ namespace Wuxia
             }
             bool expedition = action.id is "explore" or "secret_realm";
             ui.ChooseAssignment(state, action.name, action.id, expedition ? 3 : 1,
-                party => ExecuteAssignedAction(action, party), preview: id => AssignedPreview(terms, id), apCost: terms.apCost);
+                party =>
+                {
+                    if (action.id == "forge_gear") { ChooseForgeTarget(action, party); return; }
+                    ExecuteAssignedAction(action, party);
+                }, preview: id => AssignedPreview(terms, id), apCost: terms.apCost);
         }
 
-        private void ExecuteAssignedAction(ActionData action, string[] party, string manual = null, bool personalPractice = false)
+        private void ChooseForgeTarget(ActionData action, string[] party)
+        {
+            ui.ShowCreation("兵器坊・選擇鍛造裝備",
+                new[] { "請選擇本次要鍛造的裝備部位（打造完成後先收入庫房，可再自由分配給門人）：" },
+                new (string, Action)[] { ("返回", () => RunAction(action)) }, null);
+            ui.CreationChoice("隨機部位", "不指定部位，依匠師手感隨機鍛造一件裝備", null,
+                () => ExecuteAssignedAction(action, party, forgeSlot: null), icon: "act_forge");
+            foreach (string slot in GameState.GearSlots)
+            {
+                string capturedSlot = slot;
+                string sub = capturedSlot == "武器" ? "點選後可再指定劍／刀／槍棍／拳套／暗器／樂器" : $"指定鍛造一件「{capturedSlot}」";
+                ui.CreationChoice(capturedSlot, sub, null, () =>
+                {
+                    if (capturedSlot == "武器") ChooseForgeWeaponKind(action, party);
+                    else ExecuteAssignedAction(action, party, forgeSlot: capturedSlot);
+                }, icon: UiKit.SlotIcon(capturedSlot));
+            }
+            ui.SizeModal(1220, 680);
+            ui.FitModalButtons(1220);
+        }
+
+        private void ChooseForgeWeaponKind(ActionData action, string[] party)
+        {
+            ui.ShowCreation("兵器坊・選擇兵器種類",
+                new[] { "基礎屬性全門通用；若由對應武學門人佩帶，該系招式額外 +15% 威力、+5% 命中：" },
+                new (string, Action)[] { ("返回部位選擇", () => ChooseForgeTarget(action, party)) }, null);
+            ui.CreationChoice("隨機兵器", "隨機鍛造任一門類兵器", null,
+                () => ExecuteAssignedAction(action, party, forgeSlot: "武器", forgeWeaponKind: "random"), icon: "item_sword");
+            foreach (string wk in GameState.WeaponKinds)
+            {
+                string captured = wk;
+                string lbl = GearItem.WeaponKindLabel(captured);
+                string icon = captured == "music" ? "item_guqin" : captured == "blade" ? "item_blade"
+                    : captured == "sword" ? "item_sword" : "skill_" + captured;
+                ui.CreationChoice($"{lbl}專用兵器", $"稱手契合：{lbl}（亦可供輕功／內功百搭觸發 +8% 威力）", null,
+                    () => ExecuteAssignedAction(action, party, forgeSlot: "武器", forgeWeaponKind: captured), icon: icon);
+            }
+            ui.SizeModal(1220, 700);
+            ui.FitModalButtons(1220);
+        }
+
+        private void ExecuteAssignedAction(ActionData action, string[] party, string manual = null, bool personalPractice = false,
+            string forgeSlot = null, string forgeWeaponKind = null)
         {
             var before = ActionSnapshot();
             action = state.WithCouncilCost(action);
@@ -688,7 +769,7 @@ namespace Wuxia
                 "train" => string.Join("\n", DrillSect(worker)),
                 "study" => state.TrainMartial(worker),
                 "feast" => state.Feast(),
-                "forge_gear" => state.ForgeGear(worker),
+                "forge_gear" => state.ForgeGear(worker, forgeSlot, forgeWeaponKind),
                 "decree" => state.Decree(),
                 "lodge" => state.Lodge(),
                 _ => ""
@@ -730,6 +811,7 @@ namespace Wuxia
             }
 
             choosingBuilding = true;
+            controls?.SetBuildOverview(true);
             buildAction = action;
             bool CanPickNow(BuildingData b) => state.IsAvailable(b) && state.CanPay(AvailableBuildQuote(b));
             // M6 / v1129: pre-select only a building that is both available AND currently affordable.
@@ -820,7 +902,11 @@ namespace Wuxia
             SectUI.ActiveBuildChoice = buildChoice;
             ui.ChooseAssignment(state, $"興建{buildChoice.name}", "build_plot", 1, party => CompleteConstruction(index, party[0]),
                 preview: id => $"銀 {BuildTotal(buildChoice, id).silver}", apCost: buildAction.apCost,
-                extraBlock: id => state.CanPay(BuildTotal(buildChoice, id)) ? null : "銀兩或材料不足");
+                extraBlock: id =>
+                {
+                    var c = BuildTotal(buildChoice, id);
+                    return state.CanPay(c) ? null : state.Silver < c.silver ? $"需銀 {c.silver}（現有 {state.Silver}）" : "材料或糧食不足";
+                });
         }
 
         private void CompleteConstruction(int index, string worker)
@@ -967,6 +1053,7 @@ namespace Wuxia
         private void CancelBuild()
         {
             choosingBuilding = false;
+            controls?.SetBuildOverview(false);
             buildChoice = null;
             buildAction = null;
             world.HighlightPlots(false);
@@ -1005,6 +1092,24 @@ namespace Wuxia
             tutorial?.Record("talk_disciple");
         }
 
+        private ((string label, Action run)? prev, (string label, Action run)? next, string counter) CharacterNav(string currentId)
+        {
+            var ids = new List<string> { GameState.HeroId };
+            ids.AddRange(state.Disciples.Where(d => d != null).Select(d => d.id));
+            if (ids.Count <= 1) return (null, null, null);
+            int cur = ids.IndexOf(currentId);
+            if (cur < 0) return (null, null, null);
+            int prevIdx = (cur - 1 + ids.Count) % ids.Count;
+            int nextIdx = (cur + 1) % ids.Count;
+            (string, Action) Entry(string id)
+            {
+                if (id == GameState.HeroId) return (state.Protagonist.name, ShowProtagonist);
+                var d = state.Disciples.Find(x => x?.id == id);
+                return (d?.name ?? id, () => ShowDisciple(d));
+            }
+            return (Entry(ids[prevIdx]), Entry(ids[nextIdx]), $"{cur + 1}／{ids.Count}");
+        }
+
         private void ShowDisciple(DiscipleData disciple)
         {
             bool delegateRole = state.Story.delegateId == disciple.id;
@@ -1013,6 +1118,7 @@ namespace Wuxia
             string title = DiscipleTitle(disciple);
             if (AssignmentSystem.Remaining(state, disciple.id) == 0) title += "・已行動";
             title += "・" + state.LocationStatus(disciple.id);
+            var (prevChar, nextChar, counterText) = CharacterNav(disciple.id);
             ui.ShowCharacter(disciple.name, title, disciple.gender,
                 PortraitService.IdOrDefault(disciple.portrait, disciple.id), disciple.attrs, disciple.lines,
                 disciple.weapon, state.WeaponRankDelta(disciple.weapon),
@@ -1021,7 +1127,9 @@ namespace Wuxia
                     state.ToggleDelegate(disciple);
                     ui.Refresh(state);
                     ShowDisciple(disciple);
-                }) : null, gear: state.GearLabels(disciple.weapon, disciple), progressState: state, memberId: disciple.id);
+                }) : null, gear: state.GearLabels(disciple.weapon, disciple), progressState: state, memberId: disciple.id,
+                onSlotClick: slot => ShowArmoury(disciple.id, slot), flashSlot: ConsumeFlashSlot(),
+                prevChar: prevChar, nextChar: nextChar, counterText: counterText);
             DiscipleActions(disciple);
         }
 
@@ -1030,8 +1138,11 @@ namespace Wuxia
             var hero = state.Protagonist;
             string storyWeapon = RankSystem.Catalog.breakthroughs?.FirstOrDefault(
                 entry => entry.id == hero.weapon && entry.type == "weapon")?.name ?? hero.weapon;
+            var (prevChar, nextChar, counterText) = CharacterNav(GameState.HeroId);
             ui.ShowCharacter(hero.name, UiKit.HeroTitle(hero) == hero.name ? "" : UiKit.HeroTitle(hero), hero.gender, PortraitService.IdOrDefault(hero.portrait, hero.lookId), hero.attrs, hero.lines,
-                hero.weapon, state.WeaponRankDelta(hero.weapon), gear: state.GearLabels(storyWeapon), stats: state.HeroStats, attributeBonuses: Enumerable.Range(0, AttributeSystem.Count).Select(state.HeroAttributeBonus).ToArray(), progressState: state, memberId: GameState.HeroId);
+                hero.weapon, state.WeaponRankDelta(hero.weapon), gear: state.GearLabels(storyWeapon), stats: state.HeroStats, attributeBonuses: Enumerable.Range(0, AttributeSystem.Count).Select(state.HeroAttributeBonus).ToArray(), progressState: state, memberId: GameState.HeroId,
+                onSlotClick: slot => ShowArmoury(GameState.HeroId, slot), flashSlot: ConsumeFlashSlot(),
+                prevChar: prevChar, nextChar: nextChar, counterText: counterText);
             HeroActions(); // v1125 #10: equip, 主修, training and manuals right on the hero page
         }
 
@@ -1058,6 +1169,8 @@ namespace Wuxia
             if (choosingBuilding)
                 CancelBuild();
             candidates = null;
+            var delegateLogs = ExecuteAutoDelegateForEndTurn();
+            var branchLogs = state.ProcessBranchDelegations();
             var before = (state.Silver, state.Food, state.Reputation);
             var constructingBefore = new List<int>();
             for (int i = 0; i < state.Buildings.Length; i++)
@@ -1065,6 +1178,10 @@ namespace Wuxia
                     constructingBefore.Add(i);
             var previousMembers = state.Disciples.ToArray();
             var report = state.EndMonth();
+            if (branchLogs.Length > 0)
+                report.Lines.InsertRange(0, branchLogs);
+            if (delegateLogs.Length > 0)
+                report.Lines.InsertRange(0, delegateLogs);
             foreach (var member in previousMembers.Where(member => !state.Disciples.Contains(member)))
                 world?.RemoveDisciple(member);
             if (world != null && world.Alive)
@@ -1195,22 +1312,22 @@ namespace Wuxia
                 GameState.RandomSectName);
         }
 
+        internal void SwitchToStronghold(string nodeId)
+        {
+            if (state == null || !state.SwitchActiveStronghold(nodeId)) return;
+            var mapData = WorldMapData.Load();
+            if (world != null && world.Alive) world.Destroy();
+            courtyardReady = BootStep("courtyard", BuildCourtyard);
+            ui.CloseModal(force: true);
+            ui.Refresh(state);
+            ShowCommands();
+            ui.Message($"已切入「{mapData.NodeLabel(nodeId)}」據點庭院，可獨立興建或拆除屋舍。");
+        }
+
         private void OpenStrongholdsAndResources()
         {
-            var mapData = WorldMapData.Load();
             ui.ShowStrongholdsAndResources(state,
-                nodeId =>
-                {
-                    if (state.SwitchActiveStronghold(nodeId))
-                    {
-                        if (world != null && world.Alive) world.Destroy();
-                        courtyardReady = BootStep("courtyard", BuildCourtyard);
-                        ui.CloseModal(force: true);
-                        ui.Refresh(state);
-                        ShowCommands();
-                        ui.Message($"已切入「{mapData.NodeLabel(nodeId)}」據點庭院，可獨立興建或拆除屋舍。");
-                    }
-                },
+                SwitchToStronghold,
                 () => { if (!capturing) state.Save(); },
                 res => RaidResourceNode(res),
                 nodeId =>

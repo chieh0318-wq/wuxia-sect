@@ -46,8 +46,8 @@ namespace Wuxia
             ["uncle_schemer"] = new[] { "keen_eye", "broad_qi" },
             ["lin"] = new[] { "heavy_force", "iron_shirt" },
             ["xu"] = new[] { "patient_teacher", "trade_skill" },
-            ["friend_m"] = new[] { "needle_gap", "sure_promise", "travel_light" },
-            ["friend_f"] = new[] { "needle_gap", "sure_promise", "travel_light" },
+            ["friend_m"] = new[] { "double_duty", "jianchi", "chuandao", "sure_promise", "travel_light" },
+            ["friend_f"] = new[] { "double_duty", "feizhen", "lingxu", "yixin", "travel_light" },
             ["luo"] = new[] { "swift_feet", "inspect_iron" },
             ["du"] = new[] { "stone_body", "handy_builder" },
             ["han"] = new[] { "weighted_strike", "read_harvest" },
@@ -87,27 +87,100 @@ namespace Wuxia
 
         internal float TalentValue(string id, string key, float cap) => TalentRules.Sum(TalentsOf(id), key, cap, id == HeroId);
 
+        internal float UncappedTalentValue(string id, string key) => TalentRules.Sum(TalentsOf(id), key, float.MaxValue, id == HeroId);
+
         internal BattleCombatant ApplyBattleTalents(string id, BattleCombatant unit)
         {
-            float attackBonus = TalentValue(id, "attack", 12);
-            float attackMultiplier = 1 + TalentValue(id, "attackPct", 20) / 100f;
+            float attackBonus = UncappedTalentValue(id, "attack");
+            float attackMultiplier = 1 + TalentValue(id, "attackPct", 80) / 100f;
             unit.attack = Mathf.RoundToInt((unit.attack + attackBonus) * attackMultiplier);
             if (unit.internalAttack > 0)
                 unit.internalAttack = Mathf.RoundToInt((unit.internalAttack + attackBonus) * attackMultiplier);
-            unit.speed = Mathf.RoundToInt((unit.speed + TalentValue(id, "speed", 8)) *
-                (1 + TalentValue(id, "speedPct", 20) / 100f));
-            unit.hp = unit.maxHp += Mathf.RoundToInt(TalentValue(id, "hp", 40));
-            unit.qi = unit.maxQi = Mathf.RoundToInt(unit.maxQi * (1 + TalentValue(id, "qiPct", 20) / 100f));
+            unit.speed = Mathf.RoundToInt((unit.speed + UncappedTalentValue(id, "speed")) *
+                (1 + TalentValue(id, "speedPct", 80) / 100f));
+            unit.hp = unit.maxHp += Mathf.RoundToInt(UncappedTalentValue(id, "hp"));
+            unit.qi = unit.maxQi = Mathf.RoundToInt(unit.maxQi * (1 + TalentValue(id, "qiPct", 100) / 100f));
             // v1126e #1: 「防禦」 talents raise 外防 and 內防 alike; 外防／內防 keys raise one side.
-            int defense = Mathf.RoundToInt(TalentValue(id, "defense", 10));
-            unit.outerDefense += defense + Mathf.RoundToInt(TalentValue(id, "outerDefense", 10));
-            unit.innerDefense += defense + Mathf.RoundToInt(TalentValue(id, "innerDefense", 10));
-            unit.dodge += TalentValue(id, "dodge", 12) / 100f;
-            unit.talentHit = TalentValue(id, "hit", 12) / 100f;
-            unit.talentCrit = TalentValue(id, "crit", 12) / 100f;
-            unit.talentReduction = TalentValue(id, "reduction", 20) / 100f;
-            unit.talentBasicAttack = Mathf.RoundToInt(TalentValue(id, "basicAttack", 12));
+            int defense = Mathf.RoundToInt(UncappedTalentValue(id, "defense"));
+            unit.outerDefense += defense + Mathf.RoundToInt(UncappedTalentValue(id, "outerDefense"));
+            unit.innerDefense += defense + Mathf.RoundToInt(UncappedTalentValue(id, "innerDefense"));
+            unit.dodge += TalentValue(id, "dodge", 55) / 100f;
+            unit.talentHit = TalentValue(id, "hit", 60) / 100f;
+            unit.talentCrit = TalentValue(id, "crit", 75) / 100f;
+            unit.talentCritDmg = TalentValue(id, "critDmg", 200) / 100f;
+            unit.talentReduction = TalentValue(id, "reduction", 60) / 100f;
+            unit.talentBasicAttack = Mathf.RoundToInt(UncappedTalentValue(id, "basicAttack"));
+            unit.qiRegen += Mathf.RoundToInt(UncappedTalentValue(id, "qiRegen"));
             return unit;
+        }
+
+        internal static readonly (string key, string label, float cap, bool pct)[] BattleModifierCaps =
+        {
+            ("attackPct", "攻擊%", 80f, true),
+            ("speedPct", "先手%", 80f, true),
+            ("qiPct", "內力上限%", 100f, true),
+            ("dodge", "閃避", 55f, true),
+            ("hit", "命中", 60f, true),
+            ("crit", "暴擊率", 75f, true),
+            ("critDmg", "暴擊傷害", 200f, true),
+            ("reduction", "減傷", 60f, true)
+        };
+
+        internal float RawBattleTalentValue(string memberId, string key, string excludeTalentId = null)
+        {
+            bool hero = memberId == HeroId;
+            return TalentsOf(memberId).Where(id => id != excludeTalentId).Distinct()
+                .SelectMany(id => TalentRules.Option(id)?.modifiers ?? Array.Empty<GameEffect>())
+                .Where(e => e != null && e.key == key && (hero || !e.heroOnly))
+                .Sum(e => e.value);
+        }
+
+        internal string BattleTalentCapSummary(string memberId)
+        {
+            var parts = new List<string>();
+            foreach (var (key, label, cap, pct) in BattleModifierCaps)
+            {
+                float raw = RawBattleTalentValue(memberId, key);
+                if (raw <= 0f) continue;
+                string unit = pct ? "%" : "";
+                string full = raw >= cap ? "【已滿】" : "";
+                parts.Add($"{label} {Mathf.Min(raw, cap):0.#}{unit}／{cap:0.#}{unit}{full}");
+            }
+            return parts.Count == 0 ? null : "百分比天賦總計／上限（固定數值無上限）：" + string.Join("・", parts);
+        }
+
+        internal string TalentOverflowWarning(string memberId, string candidateId, string replacedId = null)
+        {
+            var option = TalentRules.Option(candidateId);
+            if (option?.modifiers == null || option.modifiers.Length == 0) return null;
+            bool hero = memberId == HeroId;
+            var ownedIds = TalentsOf(memberId).Where(id => id != replacedId).Distinct().ToArray();
+            var warnings = new List<string>();
+            foreach (var (key, label, cap, pct) in BattleModifierCaps)
+            {
+                float add = option.modifiers.Where(e => e != null && e.key == key && (hero || !e.heroOnly)).Sum(e => e.value);
+                if (add <= 0f) continue;
+                var contributors = new List<string>();
+                float cur = 0f;
+                foreach (string oid in ownedIds)
+                {
+                    var o = TalentRules.Option(oid);
+                    float v = o?.modifiers?.Where(e => e != null && e.key == key && (hero || !e.heroOnly)).Sum(e => e.value) ?? 0f;
+                    if (v > 0f)
+                    {
+                        cur += v;
+                        contributors.Add($"{o.name} {v:0.#}{(pct ? "%" : "")}");
+                    }
+                }
+                if (cur + add > cap + 0.01f)
+                {
+                    float over = cur + add - cap;
+                    string u = pct ? "%" : "";
+                    string src = contributors.Count > 0 ? $"［{string.Join("＋", contributors)}］" : "";
+                    warnings.Add($"{label}上限 {cap:0.#}{u}（現有 {cur:0.#}{u}{src}＋新悟 {add:0.#}{u}＝{cur + add:0.#}{u}，超出 {over:0.#}{u} 不疊加）");
+                }
+            }
+            return warnings.Count == 0 ? null : "⚠ 疊加上限提醒：" + string.Join("；", warnings);
         }
     }
 }

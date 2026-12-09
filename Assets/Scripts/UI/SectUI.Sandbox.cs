@@ -20,40 +20,101 @@ namespace Wuxia
             string activeLabel = mapData.NodeLabel(state.ActiveStrongholdId);
             string heroLabel = state.LocationStatus(GameState.HeroId);
             string partyLabel = mapData.NodeLabel(state.PartyNode);
+            var owned = state.OwnedStrongholds();
+            int shigao = state.StrongholdPopulationBonus();
             ShowCreation("據點分舵與資源點",
-                new[] { $"目前庭院：{activeLabel}　｜　掌門：{heroLabel}　｜　遠征隊位置：{partyLabel}（隊伍或轄下據點於鄰近 1 站內方可奇襲資源點）" },
+                new[] { $"目前庭院：{activeLabel}　｜　轄下共 {owned.Length} 城（石高編制 +{shigao}・全門床位 {state.Beds}）　｜　遠征隊：{partyLabel}" },
                 new[] { ("關閉", close) }, null);
 
-            // ── Section 1: Owned Strongholds (Switch Courtyard & Relocate Hero) ──
-            SectionHeader("◆ 本門轄下據點（每處皆有獨立建設庭院，可切換建設）");
-            foreach (string nodeId in state.OwnedStrongholds())
+            // ── Section 1: Owned Strongholds (Switch Courtyard, Branch Governor & Per-City Delegation) ──
+            SectionHeader("◆ 本門轄下據點（總舵維持六大專職；分城可派駐執行官並開啟單城委任自治）");
+            foreach (string nodeId in owned)
             {
-                string label = nodeId == state.StartNode ? $"{mapData.NodeLabel(nodeId)}（本門總舵）" : mapData.NodeLabel(nodeId);
+                bool isHome = nodeId == state.StartNode;
+                string label = isHome ? $"{mapData.NodeLabel(nodeId)}（本門總舵）" : mapData.NodeLabel(nodeId);
                 bool isViewing = nodeId == state.ActiveStrongholdId;
                 var rec = state.GetOrCreateStronghold(nodeId, "player");
                 int bCount = (nodeId == state.ActiveStrongholdId ? state.Buildings.Count(b => b != null) : rec.buildingIds.Count(id => !string.IsNullOrEmpty(id)));
 
-                var row = CreationRow("據點_" + nodeId, 86);
+                string govLine;
+                if (isHome)
+                {
+                    govLine = "總舵政務由六大專職與委任內政統籌";
+                }
+                else
+                {
+                    bool activeGov = state.StrongholdHasActiveGovernor(nodeId, out string govName, out float govEff);
+                    string govState = string.IsNullOrEmpty(rec.governorId)
+                        ? "執行官：未指派（須派人駐守方可委任）"
+                        : activeGov
+                            ? $"執行官：{govName}（駐守中・產出 {Mathf.RoundToInt(govEff * 100)}%）"
+                            : $"執行官：{govName}（赴任途中）";
+                    string delState = rec.autoDelegate
+                        ? $"委任：{GameState.BranchDelegatePolicies[Mathf.Clamp(rec.delegatePolicy, 0, GameState.BranchDelegatePolicies.Length - 1)].name}"
+                        : "直轄手動";
+                    govLine = $"{govState}　｜　{delState}";
+                }
+
+                var row = CreationRow("據點_" + nodeId, isHome ? 86 : 110);
                 var bg = row.gameObject.AddComponent<Image>();
                 bg.color = isViewing ? new Color(0.14f, 0.16f, 0.24f, 0.95f) : KoeiUiKit.IndigoButton;
                 KoeiUiKit.AddKoeiCorners(row, 10, 1.6f, isViewing ? KoeiUiKit.GoldBright : KoeiUiKit.GoldLine);
                 if (isViewing) UiKit.AccentStripe(row, KoeiUiKit.GoldBright, 5);
 
-                var tLbl = Label(row, label, 21, TextAnchor.MiddleLeft);
+                int rightPad = isHome ? -170 : -430;
+                var tLbl = Label(row, $"{label}　【屋舍 {bCount} 棟】", 21, TextAnchor.MiddleLeft);
                 tLbl.font = UiKit.Font("Names", font);
                 tLbl.color = isViewing ? KoeiUiKit.GoldBright : KoeiUiKit.Ivory;
-                Anchor(tLbl.rectTransform, new(0, 1), new(1, 1), new(18, -38), new(-310, -8));
+                Anchor(tLbl.rectTransform, new(0, 1), new(1, 1), new(18, -40), new(rightPad, -8));
 
-                var dLbl = Label(row, $"已建屋舍 {bCount} 棟　｜　{(isViewing ? "目前正於此處院落" : "點擊可切入此處庭院興建或拆除屋舍")}", 17, TextAnchor.MiddleLeft);
+                var dLbl = Label(row, govLine + $"\n{(isViewing ? "目前正於此處院落" : "可點擊「進入庭院」獨立建設或拆除屋舍")}", 16, TextAnchor.UpperLeft);
                 dLbl.color = KoeiUiKit.IvoryMuted;
-                Anchor(dLbl.rectTransform, Vector2.zero, Vector2.one, new(18, 8), new(-310, -38));
+                Anchor(dLbl.rectTransform, Vector2.zero, Vector2.one, new(18, 8), new(rightPad, -42));
 
                 string captured = nodeId;
                 if (!isViewing)
                 {
                     var swBtn = Button(row, "進入庭院", () => onSwitchStronghold?.Invoke(captured));
                     StyleKoeiButton(swBtn, true);
-                    Anchor(swBtn, new(1, 0.5f), new(1, 0.5f), new(-286, -22), new(-156, 22));
+                    Anchor(swBtn, new(1, 0.5f), new(1, 0.5f), new(-154, -22), new(-16, 22));
+                }
+                if (!isHome)
+                {
+                    float bx = isViewing ? -154f : -288f;
+                    var govBtn = Button(row, string.IsNullOrEmpty(rec.governorId) ? "派執行官" : "換執行官",
+                        () => ChooseGovernor(captured));
+                    StyleKoeiButton(govBtn, false);
+                    Anchor(govBtn, new(1, 0.5f), new(1, 0.5f), new(bx - 124f, -22), new(bx, 22));
+
+                    string polLabel = rec.autoDelegate
+                        ? "委任：" + GameState.BranchDelegatePolicies[Mathf.Clamp(rec.delegatePolicy, 0, GameState.BranchDelegatePolicies.Length - 1)].name
+                        : "開啟委任";
+                    var delBtn = Button(row, polLabel, () =>
+                    {
+                        if (string.IsNullOrEmpty(rec.governorId))
+                        {
+                            Message("請先為此分城指派一名「分城執行官」，有人駐守才能啟動單城委任建設。");
+                            return;
+                        }
+                        if (!rec.autoDelegate)
+                        {
+                            rec.autoDelegate = true;
+                            rec.delegatePolicy = 0;
+                        }
+                        else if (rec.delegatePolicy + 1 < GameState.BranchDelegatePolicies.Length)
+                        {
+                            rec.delegatePolicy++;
+                        }
+                        else
+                        {
+                            rec.autoDelegate = false;
+                        }
+                        onMove?.Invoke();
+                        Refresh(state);
+                        Redisplay();
+                    });
+                    StyleKoeiButton(delBtn, rec.autoDelegate);
+                    Anchor(delBtn, new(1, 0.5f), new(1, 0.5f), new(bx - 262f, -22), new(bx - 132f, 22));
                 }
                 SectionHeader("在此城");
                 var orders = CreationRow("移動_" + nodeId, 42);
@@ -74,6 +135,47 @@ namespace Wuxia
             }
 
             void Redisplay() => ShowStrongholdsAndResources(state, onSwitchStronghold, onMove, onRaidResource, onViewOnMap, close);
+
+            void ChooseGovernor(string targetNodeId)
+            {
+                var curRec = state.GetOrCreateStronghold(targetNodeId, "player");
+                ShowCreation($"指派執行官・{mapData.NodeLabel(targetNodeId)}",
+                    new[] { "分城須有執行官駐守方能自動興建與加成產出；若選擇總舵或他城門人，任命後將即刻動身赴任。" },
+                    new[] { ("返回據點", (Action)Redisplay) }, null);
+                if (!string.IsNullOrEmpty(curRec.governorId))
+                {
+                    CreationChoice("卸任目前執行官（關閉單城委任）", $"目前執行官：{state.SparName(curRec.governorId)}", null, () =>
+                    {
+                        string msg = state.AssignStrongholdGovernor(targetNodeId, null);
+                        onMove?.Invoke();
+                        Refresh(state);
+                        Redisplay();
+                        Message(msg);
+                    });
+                }
+                var candidates = state.Disciples
+                    .Where(d => d != null && !state.IsDispatched(d.id) && !state.IsMoving(d.id))
+                    .OrderByDescending(d => state.PersonNode(d.id) == targetNodeId ? 1 : 0)
+                    .ThenByDescending(d => AssignmentSystem.Attribute(state, d.id, "wit") + AssignmentSystem.Attribute(state, d.id, "cha"))
+                    .ToArray();
+                foreach (var d in candidates)
+                {
+                    bool inCity = state.PersonNode(d.id) == targetNodeId;
+                    string loc = state.LocationStatus(d.id);
+                    int wit = AssignmentSystem.Attribute(state, d.id, "wit");
+                    int cha = AssignmentSystem.Attribute(state, d.id, "cha");
+                    string desc = $"{(inCity ? "【已駐守此城・即刻履職】" : loc)}　悟性 {wit}・魅力 {cha}";
+                    string mid = d.id;
+                    CreationChoice(d.name, desc, null, () =>
+                    {
+                        string msg = state.AssignStrongholdGovernor(targetNodeId, mid);
+                        onMove?.Invoke();
+                        Refresh(state);
+                        Redisplay();
+                        Message(msg);
+                    });
+                }
+            }
 
             void ChooseDestination(string[] members)
             {

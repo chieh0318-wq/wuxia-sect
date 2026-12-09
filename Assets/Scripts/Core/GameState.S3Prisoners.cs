@@ -79,6 +79,9 @@ namespace Wuxia
                     ? $"弟子引{captive.name}至階前：「此人傷重，已卸下兵刃，等掌門發落。」"
                     : $"弟子俯身探過鼻息：「{captive.name}血染石階，已是回天乏術。」");
             }
+            foreach (var factionId in outcomes.Select(o => o.faction).Where(id => !string.IsNullOrEmpty(id)).Distinct())
+                if (EnsureFactionSuccession(factionId) is string successionNews)
+                    lines.Add(successionNews);
             return string.Join("\n", lines);
         }
 
@@ -153,7 +156,9 @@ namespace Wuxia
                     GainReputation(8, ReputationKind.Evil);
                     if (FindFaction(p.faction) is MapFaction foe && GateMoraleFor(foe) == GateMorale.Renowned)
                         GainReputation(-12, ReputationKind.Good);
-                    return ($"次日，{name}伏誅的消息傳下山去。舊門弟子素衣縞冠，立誓要討回這筆血債。", null);
+                    string execSuccession = EnsureFactionSuccession(p.faction);
+                    return ($"次日，{name}伏誅的消息傳下山去。舊門弟子素衣縞冠，立誓要討回這筆血債。"
+                        + (execSuccession != null ? "\n" + execSuccession : ""), null);
                 default:
                     if (p.appealedXun == XunStamp) return ($"{name}轉過臉去：「今旬話已說盡，改日再來罷。」", null);
                     if (gift && Silver < PrisonerGift) return ("掌事低頭道：「庫中銀兩不足，這份盤纏一時拿不出來。」", null);

@@ -1,6 +1,6 @@
 {
   "_note": "v1126c PA3 shared balance numbers (only PA3 edits numbers). Loaded by Assets/Scripts/Core/BalanceV1126c.cs. martial.tierGainPct is indexed E,D,C,B,A,A+,S,SS,SSS. techTree value/value2/value3 meanings: see GameState.TechEffectText. minHeroRank (v1126d): protagonist major grade gate for tier 4. actions[]: -1 keeps the actions.json number.",
-  "lifeSkill": { "xpPerTask": 4, "xpPerLevel": 100, "capGainPerTasks": 30, "capMaxAboveStart": 2, "_v1129X": "per-旬 turns: was xpPerTask 12 / capGainPerTasks 10 per monthly task" },
+  "lifeSkill": { "xpPerTask": 15, "xpPerLevel": 100, "tierProgressMax": [50, 75, 115, 180, 280, 450, 720, 1150, 1150], "capGainPerTasks": 30, "capMaxAboveStart": 2, "_v1150": "daily +15, construction/forging +30, progressive tier thresholds" },
   "martial":   { "progressMax": 100, "drillProgress": 14, "practiceProgress": 10, "teacherBonusPct": 25,
                  "tierGainPct": [100, 100, 100, 100, 95, 90, 85, 80, 75],
                  "tierProgressMax": [60, 90, 140, 220, 340, 500, 750, 1100, 1100],

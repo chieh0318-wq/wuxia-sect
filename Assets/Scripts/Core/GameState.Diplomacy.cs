@@ -142,6 +142,34 @@ namespace Wuxia
         internal int Attitude(MapFaction faction) =>
             Mathf.Clamp(Diplomacy.BaseAttitude(faction) + RelationShift(faction.id), -100, 100);
 
+        internal string DeclareWarBlock(MapFaction faction)
+        {
+            if (faction == null) return "對象不存在。";
+            if (faction.IsMinorPower) return "諸勢力非江湖城鎮，無須下戰書宣戰。";
+            if (!IsFactionKnown(faction.id)) return "須先打探此勢力。";
+            if (HasTie(faction.id, Diplomacy.Merged)) return "該派已併入本門。";
+            if (Attitude(faction) <= -25 &&
+                (Ties(faction.id) & (Diplomacy.Alliance | Diplomacy.Pact | Diplomacy.Trade | Diplomacy.Vassal)) == 0 &&
+                Patron?.id != faction.id)
+                return "雙方已處於敵對狀態，可直接出征攻打。";
+            if (ActionPoints < 1) return "下戰書需要 1 點行動力。";
+            return null;
+        }
+
+        internal string DeclareWar(MapFaction faction)
+        {
+            if (DeclareWarBlock(faction) is string blocked) return blocked;
+            if (!TrySpendAp(1, "declare_war:" + faction.id)) return "行動力不足。";
+            SetTie(faction, Diplomacy.Trade, false);
+            SetTie(faction, Diplomacy.Pact, false);
+            SetTie(faction, Diplomacy.Alliance, false);
+            SetTie(faction, Diplomacy.Vassal, false);
+            if (Patron?.id == faction.id) ReleasePatron();
+            int cur = Attitude(faction);
+            if (cur > -45) ShiftAttitude(faction, -45 - cur);
+            return $"【下戰書宣戰】已與{faction.Label}正式決裂交惡（態度 {Attitude(faction)}，相關盟約已解除），即刻可於地圖發動攻山！";
+        }
+
         internal void ShiftAttitude(MapFaction faction, int delta)
         {
             if (faction == null || delta == 0) return;

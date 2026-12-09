@@ -258,6 +258,8 @@ namespace Wuxia
             body.SetParent(parent, false);
             body.localPosition = Vector3.up * .006f;
             body.rotation = rotation ?? CameraController.CourtyardRotation;
+            if (rotation == null)
+                body.gameObject.AddComponent<StandeeBillboard>();
             body.gameObject.AddComponent<UnityEngine.Rendering.SortingGroup>();
 
             float width = StandeeHeight * texture.width / texture.height;
@@ -272,6 +274,15 @@ namespace Wuxia
                 new(.95f, .64f), new(.15f, .11f, .08f, .62f), -1);
             shadow.localRotation = Quaternion.Euler(90, 0, 0);
             return body;
+        }
+
+        private sealed class StandeeBillboard : MonoBehaviour
+        {
+            private void LateUpdate()
+            {
+                var cam = Camera.main;
+                if (cam != null) transform.rotation = cam.transform.rotation;
+            }
         }
 
         internal static Sprite WalkingStandee(Sprite idle)

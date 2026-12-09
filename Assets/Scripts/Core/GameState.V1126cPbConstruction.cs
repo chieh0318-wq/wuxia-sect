@@ -127,7 +127,7 @@ namespace Wuxia
             int missing = 0;
             foreach (var post in SpecialistCatalog)
             {
-                bool hasBuilding = Buildings.Any(b => b != null && BuildingSkillId(b) == post.skillId);
+                bool hasBuilding = Buildings.Where((b, slot) => b != null && !IsUnderConstruction(slot) && BuildingSkillId(b) == post.skillId).Any();
                 if (hasBuilding && string.IsNullOrEmpty(SpecialistForSkill(post.skillId)))
                     missing++;
             }
@@ -271,6 +271,12 @@ namespace Wuxia
                 upkeep += flow.Upkeep;
                 service += flow.Service;
             }
+            var branch = OtherStrongholdsBuildingMonth();
+            silver += branch.silver;
+            food += branch.food;
+            reputation += branch.reputation;
+            materials += branch.materials;
+            upkeep += branch.upkeep;
             // Qualifying manual silver already includes its final multiplier.
             return (Mathf.RoundToInt(manualSilver + silver * commerceMultiplier),
                 Mathf.RoundToInt(food * ProductionMultiplier("farming")), Mathf.RoundToInt(reputation),

@@ -12,6 +12,10 @@ namespace Wuxia
         public string ownerFaction; // "player" or faction.id
         public int scale;
         public string[] buildingIds = Array.Empty<string>();
+        /// <summary>v1168: branch governor &amp; per-city auto-delegation.</summary>
+        public string governorId = "";
+        public bool autoDelegate;
+        public int delegatePolicy;
     }
 
     [Serializable]
@@ -291,6 +295,202 @@ namespace Wuxia
                         report?.Lines.Add($"江湖動態：{a.Label}與{b.Label}因外圍資源歸屬生隙，雙方關係趨緊。");
                 }
             }
+        }
+
+        // ── v1168: Multi-Stronghold Shi-Gao Beds, Unified Economy & Branch Governors ──
+
+        internal static readonly (string name, string desc)[] BranchDelegatePolicies =
+        {
+            ("均衡發展", "廂房、農田、茶寮與作坊均衡興建"),
+            ("財源商貿", "優先興建茶寮、作坊以增銀兩"),
+            ("糧草農耕", "優先興建農田、菜圃與伙房積糧"),
+            ("修築城防", "優先興建哨塔、演武場與廂房固守")
+        };
+
+        internal int StrongholdPopulationBonus()
+        {
+            var nodes = WorldMapData.Load().Nodes;
+            int total = 0;
+            foreach (string id in OwnedStrongholds())
+            {
+                if (id == StartNode) continue;
+                total += nodes.TryGetValue(id, out var n) ? n.type switch
+                {
+                    "capital" => 6,
+                    "city" => 4,
+                    _ => 3
+                } : 3;
+            }
+            return total;
+        }
+
+        internal int OtherStrongholdQuartersCount()
+        {
+            var byId = Data.Buildings.ToDictionary(b => b.id);
+            int count = 0;
+            foreach (string nodeId in OwnedStrongholds())
+            {
+                if (nodeId == ActiveStrongholdId) continue;
+                var rec = GetOrCreateStronghold(nodeId, "player");
+                foreach (string bid in rec.buildingIds ?? Array.Empty<string>())
+                {
+                    if (!string.IsNullOrEmpty(bid) && byId.TryGetValue(bid, out var b) && b.actions.Contains("lodge"))
+                        count++;
+                }
+            }
+            return count;
+        }
+
+        internal bool StrongholdHasActiveGovernor(string nodeId, out string govName, out float efficiency)
+        {
+            govName = null;
+            efficiency = 1f;
+            if (string.IsNullOrEmpty(nodeId) || nodeId == StartNode) return false;
+            var rec = GetOrCreateStronghold(nodeId, "player");
+            if (string.IsNullOrEmpty(rec.governorId)) return false;
+            var person = Disciples.Find(d => d != null && d.id == rec.governorId);
+            if (person == null && rec.governorId != HeroId)
+            {
+                rec.governorId = "";
+                rec.autoDelegate = false;
+                return false;
+            }
+            govName = SparName(rec.governorId);
+            if (PersonNode(rec.governorId) != nodeId) return false;
+
+            int bestSkill = 0;
+            foreach (string sk in new[] { "commerce", "construction", "farming" })
+            {
+                var line = Array.Find(rec.governorId == HeroId ? Protagonist.lines : person.lines, l => l?.id == sk);
+                bestSkill = Math.Max(bestSkill, RankSystem.Index(line?.rank));
+            }
+            int wit = AssignmentSystem.Attribute(this, rec.governorId, "wit");
+            int cha = AssignmentSystem.Attribute(this, rec.governorId, "cha");
+            efficiency = Mathf.Clamp(1.05f + bestSkill * 0.04f + (wit + cha - 20) * 0.008f, 1.05f, 1.38f);
+            return true;
+        }
+
+        internal string AssignStrongholdGovernor(string nodeId, string memberId)
+        {
+            if (string.IsNullOrEmpty(nodeId) || nodeId == StartNode || !OwnedStrongholds().Contains(nodeId))
+                return "總舵無須指派分城執行官。";
+            var rec = GetOrCreateStronghold(nodeId, "player");
+            if (string.IsNullOrEmpty(memberId))
+            {
+                rec.governorId = "";
+                rec.autoDelegate = false;
+                return $"已卸任【{WarNode(nodeId)}】執行官，並關閉該城委任。";
+            }
+            foreach (var other in Story.strongholds ?? Array.Empty<StrongholdRecord>())
+                if (other != null && other != rec && other.governorId == memberId)
+                {
+                    other.governorId = "";
+                    other.autoDelegate = false;
+                }
+            rec.governorId = memberId;
+            string who = SparName(memberId);
+            if (PersonNode(memberId) == nodeId)
+                return $"已任命{who}為【{WarNode(nodeId)}】執行官（已在城內即刻履職）。";
+            if (MovePersonBlock(memberId, nodeId) == null)
+            {
+                MovePeople(new[] { memberId }, nodeId);
+                return $"已任命{who}為【{WarNode(nodeId)}】執行官，正動身前往赴任。";
+            }
+            return $"已任命{who}為【{WarNode(nodeId)}】執行官（待人員返隊後即可赴任）。";
+        }
+
+        internal (float silver, float food, float reputation, float materials, float upkeep) OtherStrongholdsBuildingMonth()
+        {
+            var byId = Data.Buildings.ToDictionary(b => b.id);
+            float silver = 0, food = 0, rep = 0, mat = 0, upkeep = 0;
+            foreach (string nodeId in OwnedStrongholds())
+            {
+                if (nodeId == ActiveStrongholdId) continue;
+                var rec = GetOrCreateStronghold(nodeId, "player");
+                float eff = StrongholdHasActiveGovernor(nodeId, out _, out float govEff) ? govEff : 0.75f;
+                foreach (string bid in rec.buildingIds ?? Array.Empty<string>())
+                {
+                    if (string.IsNullOrEmpty(bid) || !byId.TryGetValue(bid, out var b)) continue;
+                    silver += b.income.silver * eff;
+                    food += b.income.food * eff;
+                    rep += b.income.reputation;
+                    mat += b.income.materials * eff;
+                    upkeep += b.upkeep;
+                }
+            }
+            return (silver, food, rep, mat, upkeep);
+        }
+
+        internal string[] ProcessBranchDelegations()
+        {
+            var logs = new List<string>();
+            var byId = Data.Buildings.ToDictionary(b => b.id);
+            foreach (string nodeId in OwnedStrongholds())
+            {
+                if (nodeId == StartNode) continue;
+                var rec = GetOrCreateStronghold(nodeId, "player");
+                if (!rec.autoDelegate) continue;
+                if (!StrongholdHasActiveGovernor(nodeId, out string govName, out _))
+                {
+                    logs.Add(string.IsNullOrEmpty(rec.governorId)
+                        ? $"【分城委任・{WarNode(nodeId)}】尚未指派執行官，暫停自動建設。"
+                        : $"【分城委任・{WarNode(nodeId)}】執行官{govName}尚在赴任途中，待抵城後再開工。");
+                    continue;
+                }
+                AssignmentSystem.Credit(this, rec.governorId, 1);
+                int policy = Mathf.Clamp(rec.delegatePolicy, 0, BranchDelegatePolicies.Length - 1);
+                string policyName = BranchDelegatePolicies[policy].name;
+
+                string[] pool = policy switch
+                {
+                    1 => new[] { "teahouse", "workshop", "quarters", "field" },
+                    2 => new[] { "field", "vegetable", "kitchen", "quarters" },
+                    3 => new[] { "watchtower", "yard", "infirmary", "quarters", "field" },
+                    _ => new[] { "quarters", "field", "teahouse", "workshop", "vegetable", "watchtower", "kitchen", "infirmary" }
+                };
+
+                string[] activeIds = nodeId == ActiveStrongholdId
+                    ? Buildings.Select(b => b?.id ?? "").ToArray()
+                    : (rec.buildingIds ?? Array.Empty<string>());
+                int builtTotal = activeIds.Count(id => !string.IsNullOrEmpty(id));
+                int emptySlot = -1;
+                for (int s = 0; s < Math.Min(activeIds.Length, Buildings.Length); s++)
+                    if (string.IsNullOrEmpty(activeIds[s])) { emptySlot = s; break; }
+
+                BuildingData chosen = null;
+                if (emptySlot >= 0 && builtTotal < 9)
+                {
+                    chosen = pool
+                        .Select(id => byId.TryGetValue(id, out var bd) ? bd : null)
+                        .Where(bd => bd != null && bd.scale <= SectScale &&
+                            activeIds.Count(x => x == bd.id) < (bd.unique ? 1 : bd.limit > 0 ? bd.limit : 3))
+                        .OrderBy(bd => activeIds.Count(x => x == bd.id))
+                        .FirstOrDefault();
+                }
+
+                if (chosen != null)
+                {
+                    int silverCost = Mathf.Max(4, Mathf.RoundToInt(chosen.cost.silver * (1f - TechValue("craft3", n => n.value) / 100f)));
+                    int matCost = Mathf.Max(1, chosen.cost.materials > 0 ? chosen.cost.materials : Footprint(chosen) * 2);
+                    if (Silver >= silverCost + 35 && Materials >= matCost + 6)
+                    {
+                        Pay(new Cost { silver = silverCost, materials = matCost });
+                        rec.buildingIds ??= new string[Buildings.Length];
+                        if (emptySlot < rec.buildingIds.Length) rec.buildingIds[emptySlot] = chosen.id;
+                        if (nodeId == ActiveStrongholdId && emptySlot < Buildings.Length)
+                            Buildings[emptySlot] = chosen;
+                        logs.Add($"【分城委任・{WarNode(nodeId)}】執行官{govName}依「{policyName}」建成【{chosen.name}】（銀−{silverCost}・材−{matCost}）。");
+                        continue;
+                    }
+                }
+
+                int bonusSilver = policy == 1 ? 4 : 2;
+                int bonusFood = policy == 2 ? 4 : 1;
+                int bonusMat = policy == 3 ? 2 : 1;
+                Apply(new Yield { silver = bonusSilver, food = bonusFood, materials = bonusMat });
+                logs.Add($"【分城委任・{WarNode(nodeId)}】執行官{govName}督理政務（「{policyName}」），徵集銀+{bonusSilver}・糧+{bonusFood}・材+{bonusMat}。");
+            }
+            return logs.ToArray();
         }
     }
 }

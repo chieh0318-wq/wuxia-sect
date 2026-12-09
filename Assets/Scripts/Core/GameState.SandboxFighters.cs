@@ -151,6 +151,43 @@ namespace Wuxia
             return sandboxFighters.ToDictionary(entry => entry.Key, entry => FighterRank(entry.Value));
         }
 
+        internal bool AiBreakthroughRoster(MapFaction faction, bool raiseCap, string grantArtId = null)
+        {
+            if (faction == null) return false;
+            EnsureSandboxWorld();
+            var roster = FactionCombatRoster(faction);
+            bool broke = false;
+            foreach (var person in roster)
+            {
+                if (person?.lines is not { Length: > 0 }) continue;
+                var best = RankSystem.BestCombat(person.lines);
+                if (best != null) TrainLine(best, 10f);
+            }
+            if (raiseCap)
+            {
+                var star = roster.FirstOrDefault(p => p != null && RankSystem.BestCombat(p.lines) is { } b &&
+                    RankSystem.Index(b.cap) < (p.name == faction.leader ? RankSystem.Index("SSS") : RankSystem.Index("SS")));
+                if (star != null && RankSystem.BestCombat(star.lines) is { } starBest)
+                {
+                    int capIdx = RankSystem.Index(starBest.cap);
+                    starBest.cap = RankSystem.At(Math.Min(RankSystem.Index("SSS"), capIdx + 1));
+                    TrainLine(starBest, 15f);
+                    broke = true;
+                }
+            }
+            if (!string.IsNullOrEmpty(grantArtId))
+            {
+                var art = MartialArts.Find(grantArtId);
+                var lead = roster.FirstOrDefault();
+                if (art != null && art.Combat && !string.IsNullOrEmpty(art.move) && lead != null &&
+                    !(lead.signatureSkills?.Contains(grantArtId) == true))
+                {
+                    lead.signatureSkills = (lead.signatureSkills ?? Array.Empty<string>()).Append(grantArtId).ToArray();
+                }
+            }
+            return broke;
+        }
+
         private void TrainSandboxWorld()
         {
             EnsureSandboxWorld();
@@ -171,21 +208,54 @@ namespace Wuxia
             recruit.signatureSkills = fighter.signatureSkills;
         }
 
-        internal BattleRequest AssaultBattleRequest(MapFaction foe, string[] party = null, IEnumerable<WarHelper> invited = null)
+        internal BattleRequest AssaultBattleRequest(MapFaction foe, string[] party = null, IEnumerable<WarHelper> invited = null, MapNode targetNode = null)
         {
+            bool isSeat = targetNode == null || IsFactionSeat(foe, targetNode.id);
+            string curLeader = FactionLeaderName(foe);
+            string curPortrait = FactionPortrait(foe);
+            string leadName;
+            string leadPortrait;
+            bool duel = false;
+            if (isSeat)
+            {
+                bool avail = !string.IsNullOrWhiteSpace(curLeader) && GatePersonAvailable(foe.id, curLeader);
+                leadName = avail ? curLeader : GuardName(foe, 1);
+                leadPortrait = avail ? curPortrait : "npc_am02";
+                duel = avail;
+            }
+            else
+            {
+                var notables = DefenderNotables(foe)
+                    .Where(n => GatePersonAvailable(foe.id, n.name) && n.name != curLeader)
+                    .ToArray();
+                if (notables.Length > 0)
+                {
+                    var picked = notables[Math.Abs(StableFighterNumber(foe.id + ":" + targetNode.id)) % notables.Length];
+                    leadName = picked.name;
+                    leadPortrait = string.IsNullOrEmpty(picked.portrait) ? "npc_am02" : picked.portrait;
+                }
+                else
+                {
+                    int startSlot = 1 + Math.Abs(StableFighterNumber(targetNode.id)) % 4;
+                    leadName = GuardName(foe, startSlot);
+                    for (int k = 0; k < 8; k++)
+                    {
+                        string cand = GuardName(foe, startSlot + k);
+                        if (GatePersonAvailable(foe.id, cand)) { leadName = cand; break; }
+                    }
+                    leadPortrait = "npc_am02";
+                }
+            }
             var request = new BattleRequest
             {
                 encounter = BattleEncounter.Boss, ground = BattleGround.MountainGate, expeditionParty = party,
-                enemyCount = AssaultEnemyCount(foe), enemyLeadName = string.IsNullOrWhiteSpace(foe.leader) ? foe.Label + "掌門" : foe.leader,
-                enemyLeadPortrait = foe.PortraitId, leadAsStandee = true, commanderDuel = true
+                enemyCount = isSeat ? AssaultEnemyCount(foe) : Math.Max(7, Math.Min(10, AssaultEnemyCount(foe) * 2 / 3)),
+                enemyLeadName = leadName,
+                enemyLeadPortrait = leadPortrait,
+                leadAsStandee = isSeat && duel,
+                commanderDuel = duel
             };
-            FillAssaultRoster(request, foe, invited);
-            if (string.IsNullOrEmpty(foe.leader) || !GatePersonAvailable(foe.id, foe.leader))
-            {
-                request.enemyLeadName = GuardName(foe, 1);
-                request.enemyLeadPortrait = "npc_am02";
-                request.commanderDuel = false;
-            }
+            FillAssaultRoster(request, foe, invited, isSeat);
             return request;
         }
 
@@ -243,13 +313,14 @@ namespace Wuxia
         internal DiscipleData[] FactionCombatRoster(MapFaction faction)
         {
             if (faction == null) return Array.Empty<DiscipleData>();
-            bool lead = !string.IsNullOrEmpty(faction.leader) && GatePersonAvailable(faction.id, faction.leader);
+            string curLeader = FactionLeaderName(faction);
+            bool lead = !string.IsNullOrEmpty(curLeader) && GatePersonAvailable(faction.id, curLeader);
             var request = new BattleRequest
             {
                 gateFaction = faction, enemyCount = AssaultEnemyCount(faction),
-                enemyLeadName = lead ? faction.leader : GuardName(faction, 1),
-                enemyLeadPortrait = lead ? faction.PortraitId : "npc_am02",
-                defenderNotables = DefenderNotables(faction).Where(n => GatePersonAvailable(faction.id, n.name)).ToArray(),
+                enemyLeadName = lead ? curLeader : GuardName(faction, 1),
+                enemyLeadPortrait = lead ? FactionPortrait(faction) : "npc_am02",
+                defenderNotables = DefenderNotables(faction).Where(n => GatePersonAvailable(faction.id, n.name) && n.name != curLeader).ToArray(),
                 keqingFoes = KeqingFoes(faction), keqingLimit = int.MaxValue
             };
             return SandboxEncounterRoster(request);
@@ -300,7 +371,9 @@ namespace Wuxia
                 if (req.gateFaction != null)
                 {
                     int guardSlot = slot - namedCount + (actingLeader ? 1 : 0);
-                    return EncounterFighter(req, guardSlot, GuardName(req.gateFaction, guardSlot), "npc_am02");
+                    string gName = GuardName(req.gateFaction, guardSlot);
+                    if (gName == req.enemyLeadName) gName = GuardName(req.gateFaction, guardSlot + 10);
+                    return EncounterFighter(req, guardSlot, gName, "npc_am02");
                 }
                 string name = req.minionNames is { Length: > 0 } ? req.minionNames[(slot - 1) % req.minionNames.Length] : $"隨從・{slot}";
                 return EncounterFighter(req, slot, name, "npc_am02");

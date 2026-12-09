@@ -31,19 +31,21 @@ namespace Wuxia
         };
 
         /// <summary>The cloth of a faction flag, drawn inside <paramref name="rect"/> at <paramref name="size"/> px.</summary>
-        internal static void DrawFlag(RectTransform rect, FlagKind kind, string glyph, float x, float y, float size, bool beige = false)
+        internal static void DrawFlag(RectTransform rect, FlagKind kind, string glyph, float x, float y, float size, bool beige = false, Color? customCloth = null, bool isCapital = true)
         {
-            Color cloth = kind switch
+            Color cloth = customCloth ?? kind switch
             {
                 FlagKind.Outlaw => new Color(.10f, .09f, .08f),
                 FlagKind.Court => new Color(.74f, .15f, .10f),
                 FlagKind.Foreign => new Color(.56f, .38f, .16f),
                 _ => beige ? new Color(.86f, .79f, .62f) : new Color(.20f, .47f, .45f)
             };
-            Color ink = kind == FlagKind.Sect && beige ? MapUi.Ink : MapUi.Paper;
+            float lum = cloth.r * 0.299f + cloth.g * 0.587f + cloth.b * 0.114f;
+            bool lightCloth = lum > 0.62f;
+            Color ink = lightCloth ? MapUi.Ink : MapUi.Paper;
             var body = Piece("Banner", x, y, size, size * .82f, cloth);
             var edge = body.gameObject.AddComponent<Outline>();
-            edge.effectColor = new Color(.10f, .07f, .05f, .85f);
+            edge.effectColor = isCapital ? new Color(.93f, .76f, .32f, .95f) : new Color(.10f, .07f, .05f, .85f);
             edge.effectDistance = new Vector2(1, -1);
             switch (kind)
             {
@@ -53,6 +55,7 @@ namespace Wuxia
                         Piece("Tatter", x + i * size / 3f + 1, y + size * .82f, size / 3f - 2, size * (i == 1 ? .10f : .20f), cloth);
                     Blade(45);
                     Blade(-45);
+                    Glyph(Piece("OutlawField", x + size * .18f, y + size * .14f, size * .64f, size * .56f, Color.clear), glyph, MapUi.Paper, size * .46f);
                     break;
                 case FlagKind.Court:
                     // Gold border and a square official seal.
@@ -73,10 +76,14 @@ namespace Wuxia
                     break;
                 default:
                     // Round crest (a diamond-cut disc) with the sect's glyph.
-                    var crest = Piece("Crest", x + size * .2f, y + size * .1f, size * .6f, size * .6f, beige ? new Color(.20f, .47f, .45f) : MapUi.Paper);
+                    if (isCapital)
+                        Piece("GoldCap", x, y, size, 2, new Color(.93f, .76f, .32f));
+                    Color crestBg = lightCloth ? new Color(.16f, .24f, .26f) : MapUi.Paper;
+                    Color crestInk = lightCloth ? MapUi.Paper : new Color(Mathf.Max(.08f, cloth.r * .45f), Mathf.Max(.08f, cloth.g * .45f), Mathf.Max(.08f, cloth.b * .45f));
+                    var crest = Piece("Crest", x + size * .2f, y + size * .1f, size * .6f, size * .6f, crestBg);
                     crest.localRotation = Quaternion.Euler(0, 0, 45);
-                    var face = Piece("Crest face", x + size * .25f, y + size * .15f, size * .5f, size * .5f, beige ? new Color(.20f, .47f, .45f) : MapUi.Paper);
-                    Glyph(face, glyph, beige ? MapUi.Paper : new Color(.12f, .30f, .28f), size * .5f);
+                    var face = Piece("Crest face", x + size * .25f, y + size * .15f, size * .5f, size * .5f, crestBg);
+                    Glyph(face, glyph, crestInk, size * .5f);
                     break;
             }
 
@@ -106,6 +113,23 @@ namespace Wuxia
             }
         }
 
+        internal static void DrawMinorSeal(RectTransform rect, string glyph, float x, float y, float size, Color? tint = null)
+        {
+            Color bg = tint ?? new Color(.30f, .24f, .18f, .95f);
+            var body = MapUi.Panel(rect, "MinorSeal", x, y, size, size, bg);
+            body.GetComponent<Image>().raycastTarget = false;
+            var edge = body.gameObject.AddComponent<Outline>();
+            edge.effectColor = new Color(.92f, .76f, .34f, .92f);
+            edge.effectDistance = new Vector2(1.2f, -1.2f);
+            if (!string.IsNullOrEmpty(glyph))
+            {
+                var label = MapUi.Text(body, glyph, 0, 0, size, size, Mathf.RoundToInt(size * .62f), MapUi.Paper, TextAnchor.MiddleCenter, "Names");
+                label.resizeTextForBestFit = false;
+                label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                label.verticalOverflow = VerticalWrapMode.Overflow;
+            }
+        }
+
         private static bool Beige(MapFaction faction) => faction.type is "clan" or "merchant";
 
         /// <summary>Map-corner legend: one aligned row per sign (node types, then the four flag kinds, the party).</summary>
@@ -119,9 +143,8 @@ namespace Wuxia
                 ("山門　門派名山", r => NodeIcon(r, "sect")),
                 ("關隘　險要雄關", r => NodeIcon(r, "pass")),
                 ("綠林山匪", r => DrawFlag(r, FlagKind.Outlaw, "", 4, 2, 20)),
-                ("朝廷・方鎮", r => DrawFlag(r, FlagKind.Court, "", 4, 2, 20)),
-                ("武林門派・幫會", r => DrawFlag(r, FlagKind.Sect, "", 4, 2, 20)),
-                ("外族", r => DrawFlag(r, FlagKind.Foreign, "", 4, 2, 20)),
+                ("武林・幫會（依派色）", r => DrawFlag(r, FlagKind.Sect, "", 4, 2, 20)),
+                ("諸勢力（可跨過）", r => DrawMinorSeal(r, "官", 4, 2, 18)),
                 ("行　我方隊伍", r =>
                 {
                     var token = MapUi.Panel(r, "Party", 5, 2, 20, 20, MapUi.Red);
@@ -225,7 +248,8 @@ namespace Wuxia
         private string FlagTip(MapFaction faction)
         {
             bool known = host != null && host.IsFactionKnown(faction.id);
-            return $"{faction.Label}\n{KindName(faction)}" +
+            string role = faction.IsMinorPower ? "諸勢力（非城鎮・征伐可跨過）" : $"{KindName(faction)}・{faction.AiStyleLabel}";
+            return $"{faction.Label}\n{role}" +
                 (known && host != null ? $"・{faction.RelationWith(host.RelationShift(faction.id))}" : "・虛實未明");
         }
 

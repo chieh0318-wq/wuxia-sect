@@ -30,6 +30,7 @@ namespace Wuxia
 
             void Draw()
             {
+                AudioManager.Music("siege");
                 for (int i = board.childCount - 1; i >= 0; i--)
                 {
                     var old = board.GetChild(i);

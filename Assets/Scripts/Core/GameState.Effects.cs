@@ -100,7 +100,7 @@ namespace Wuxia
                         break;
                     // v1124 C15–C18: realm / hall rewards.
                     case "item": LegacySystem.AddInventory(Story, effect.@ref, value); break;
-                    case "gear": EquipOrStore(MakeGear(effect.@ref, value)); break;
+                    case "gear": StoreFreshGear(MakeGear(effect.@ref, value, weaponKind: effect.@ref == "武器" ? "random" : null)); break;
                     case "progress": StudyLine(effect.@ref, effect.value, worker); break;
                     case "injury":
                         if (value > 0) Injure(value);
@@ -108,7 +108,13 @@ namespace Wuxia
                         break;
                     case "heal": for (int i = 0; i < Mathf.Max(1, value); i++) RecoverInjuries(); break;
                     case "discipleProgress":
-                        foreach (var pupil in Disciples) PracticeMartial(pupil.id, effect.value);
+                        float dPts = effect.value <= 5f ? effect.value * BalanceV1126c.Martial.drillProgress : effect.value;
+                        foreach (var pupil in Disciples)
+                        {
+                            PracticeMartial(pupil.id, dPts);
+                            var studyLine = CurrentStudyLine(pupil.id) ?? RankSystem.BestCombat(pupil.lines);
+                            if (studyLine != null) AdvanceDiscipleSkillLevel(pupil.id, studyLine.id, dPts);
+                        }
                         break;
                     default: Debug.LogWarning($"[Effects] Unknown key {effect.key}"); break;
                 }
@@ -164,9 +170,17 @@ namespace Wuxia
         {
             int rank = member == null ? 0 : AssignmentSystem.RankOf(this, member.id).Ability;
             return AttributeSystem.Normalize(member?.attrs).Select(AttributeSystem.Allocated)
-                .Select((value, index) => Mathf.Max(1, value + rank +
-                    (member?.attributeBonuses?.ElementAtOrDefault(index) ?? 0) +
-                    GearAttributeBonus(member?.gear, index))).ToArray();
+                .Select((value, index) =>
+                {
+                    string key = AttributeSystem.Keys[index];
+                    int artBonus = (member?.learnedArts ?? Array.Empty<string>()).Distinct()
+                        .Select(MartialArts.Find)
+                        .Where(art => art?.attribute == key)
+                        .Sum(art => art.attributeBonus);
+                    return Mathf.Max(1, value + rank +
+                        (member?.attributeBonuses?.ElementAtOrDefault(index) ?? 0) +
+                        GearAttributeBonus(member?.gear, index) + artBonus);
+                }).ToArray();
         }
 
         public void RefillAp() => ActionPoints = ApMax;

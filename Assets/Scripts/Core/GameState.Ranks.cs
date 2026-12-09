@@ -60,8 +60,12 @@ namespace Wuxia
             float experience = fixedGain ?? TrainingGain(worker, line, art);
             string practice = PracticeMartialLine(worker, line, experience);
             if (art != null) AddManualExperience(worker, art, experience);
-            if (!hero) return practice;
-            string skillNotice = AdvanceHeroSkillLevel(line.id, experience);
+            if (!hero)
+            {
+                string discipleNotice = AdvanceDiscipleSkillLevel(worker, line.id, experience, art?.id);
+                return string.IsNullOrEmpty(discipleNotice) ? practice : $"{practice}　{discipleNotice}";
+            }
+            string skillNotice = AdvanceHeroSkillLevel(line.id, experience, art?.id);
             Protagonist.martialTraining++;
             int monthKey = Year * 12 + Month;
             if (Protagonist.lastTrainingMonth != monthKey)
@@ -77,24 +81,53 @@ namespace Wuxia
         /// v1129: training also levels the protagonist's learned 1–10 skills in that category and builds gradual potential cap.
         /// Reaching Level 10 unlocks the skill's full mastery attribute/sect rewards.
         /// </summary>
-        private string AdvanceHeroSkillLevel(string category, float experience)
+        private string AdvanceHeroSkillLevel(string category, float experience, string preferredArtId = null)
         {
             if (experience <= 0f || string.IsNullOrEmpty(category)) return "";
-            if (Protagonist.skillLevels == null || Protagonist.skillLevels.Length == 0)
-                Protagonist.skillLevels = SkillMastery.InitCreationLevels(Protagonist.skills);
+            EnsureAllSkillLevels();
             var line = Array.Find(Protagonist.lines ?? Array.Empty<SkillLine>(), l => l?.id == category);
             if (line != null && RankSystem.Index(line.cap) < RankSystem.Index(RankSystem.NormalMaxCap))
                 RankSystem.AddCapProgress(line, experience * BalanceV1126c.Martial.capXpPerExp, RankSystem.Index(RankSystem.NormalMaxCap));
 
-            var target = Protagonist.skillLevels
+            var target = (Protagonist.skillLevels ?? Array.Empty<SkillProgress>())
                 .Where(s => s != null && s.level < SkillMastery.MaxLevel)
-                .Select(s => (prog: s, opt: SkillMastery.Find(s.id)))
-                .Where(x => x.opt != null && x.opt.category == category)
-                .OrderByDescending(x => x.opt.cost)
+                .Select(s => (prog: s, opt: SkillMastery.Find(s.id), art: MartialArts.Find(s.id)))
+                .Where(x => (x.opt?.category ?? x.art?.category) == category && (x.opt != null || x.art != null))
+                .OrderByDescending(x => x.prog.id == preferredArtId ? 1 : 0)
+                .ThenByDescending(x => x.opt?.cost ?? (RankSystem.Index(x.art?.tier) >= RankSystem.Index("A") ? 3 : 1))
                 .FirstOrDefault();
-            if (target.prog == null) return "";
+            if (target.prog == null)
+            {
+                bool anyMax = (Protagonist.skillLevels ?? Array.Empty<SkillProgress>())
+                    .Any(s => s != null && s.level >= SkillMastery.MaxLevel &&
+                        ((SkillMastery.Find(s.id)?.category ?? MartialArts.Find(s.id)?.category) == category));
+                return anyMax ? "（該系招式皆已十重圓滿）" : "";
+            }
 
-            return AdvanceSkillLevel(target.prog, target.opt, experience);
+            return AdvanceSkillLevel(target.prog, target.opt, experience, HeroId, target.art);
+        }
+
+        private string AdvanceDiscipleSkillLevel(string worker, string category, float experience, string preferredArtId = null)
+        {
+            if (experience <= 0f || string.IsNullOrEmpty(category) || string.IsNullOrEmpty(worker)) return "";
+            var member = Disciples.Find(d => d.id == worker);
+            if (member == null) return "";
+            EnsureAllSkillLevels();
+            var target = (member.skillLevels ?? Array.Empty<SkillProgress>())
+                .Where(s => s != null && s.level < SkillMastery.MaxLevel)
+                .Select(s => (prog: s, opt: SkillMastery.Find(s.id), art: MartialArts.Find(s.id)))
+                .Where(x => (x.opt?.category ?? x.art?.category) == category && (x.opt != null || x.art != null))
+                .OrderByDescending(x => x.prog.id == preferredArtId ? 1 : 0)
+                .ThenByDescending(x => x.opt?.cost ?? (RankSystem.Index(x.art?.tier) >= RankSystem.Index("A") ? 3 : 1))
+                .FirstOrDefault();
+            if (target.prog == null)
+            {
+                bool anyMax = (member.skillLevels ?? Array.Empty<SkillProgress>())
+                    .Any(s => s != null && s.level >= SkillMastery.MaxLevel &&
+                        ((SkillMastery.Find(s.id)?.category ?? MartialArts.Find(s.id)?.category) == category));
+                return anyMax ? "（該系招式皆已十重圓滿）" : "";
+            }
+            return AdvanceSkillLevel(target.prog, target.opt, experience, worker, target.art);
         }
 
         internal ManualPractice ManualExperience(string worker, MartialArt art) =>
@@ -111,15 +144,17 @@ namespace Wuxia
             record.experience += experience;
         }
 
-        private string AdvanceSkillLevel(SkillProgress prog, CreationOption opt, float experience, string worker = HeroId)
+        private string AdvanceSkillLevel(SkillProgress prog, CreationOption opt, float experience, string worker = HeroId, MartialArt art = null)
         {
-            if (prog == null || opt == null || prog.level >= SkillMastery.MaxLevel || experience <= 0f) return "";
+            if (prog == null || (opt == null && art == null) || prog.level >= SkillMastery.MaxLevel || experience <= 0f) return "";
+            int cost = opt?.cost ?? (RankSystem.Index(art?.tier) >= RankSystem.Index("A") ? 3 : RankSystem.Index(art?.tier) >= RankSystem.Index("B") ? 2 : 1);
+            string artName = opt?.name ?? art?.name ?? prog.id;
             int before = prog.level;
             // v1129: experience is already ~35-60 per session; scale cleanly (~1.1x) so 1-10 leveling spans multiple turns.
             prog.xp += experience * BalanceV1126c.Martial.skillXpPerExp;
             while (prog.level < SkillMastery.MaxLevel)
             {
-                int need = SkillMastery.XpForNextLevel(prog.level, opt.cost);
+                int need = SkillMastery.XpForNextLevel(prog.level, cost);
                 if (prog.xp < need) break;
                 prog.xp -= need;
                 prog.level++;
@@ -130,17 +165,20 @@ namespace Wuxia
                 if (!prog.mastered)
                 {
                     prog.mastered = true;
-                    ApplySkillMasteryEffects(worker, opt);
-                    string reward = string.Join("・", (opt.effects ?? Array.Empty<GameEffect>()).Select(e => EffectText.Describe(e)).Where(s => s.Length > 0));
-                    return $"【{opt.name}】修至十重圓滿！" + (reward.Length > 0 ? $"獲得滿級獎勵：{reward}" : "");
+                    if (opt != null) ApplySkillMasteryEffects(worker, opt);
+                    string reward = opt == null ? "" : string.Join("・", (opt.effects ?? Array.Empty<GameEffect>()).Select(e => EffectText.Describe(e)).Where(s => s.Length > 0));
+                    return $"【{artName}】修至十重圓滿！" + (reward.Length > 0 ? $"獲得滿級獎勵：{reward}" : "");
                 }
             }
-            return prog.level > before ? $"【{opt.name}】精進至第 {prog.level}／{SkillMastery.MaxLevel} 級" : "";
+            if (prog.level > before)
+                return $"【{artName}】精進至第 {prog.level}／{SkillMastery.MaxLevel} 級";
+            int nextNeed = SkillMastery.XpForNextLevel(prog.level, cost);
+            return $"【{artName}】第 {prog.level}／{SkillMastery.MaxLevel} 級（熟練 {Mathf.FloorToInt(prog.xp)}／{nextNeed}）";
         }
 
         internal float TrainingGain(string worker, SkillLine line, MartialArt art)
         {
-            if (!CanAdvance(line)) return 0;
+            if (!CanAdvance(line) && !CanTrainLineFurther(worker, line, art)) return 0;
             bool hero = worker == HeroId;
             var lines = MemberLines(worker);
             // v1129 X: × TurnScale (研讀／修習 can run every 旬).
@@ -187,7 +225,7 @@ namespace Wuxia
 
         internal static float TrainLine(SkillLine line, float experience)
         {
-            if (line == null || RankSystem.Index(line.rank) >= RankSystem.Index(line.cap))
+            if (line == null || experience <= 0f)
                 return 0;
             float gained = 0;
             // Each tier needs ProgressMaxFor(tier) points; higher tiers require substantially more XP.
@@ -203,6 +241,7 @@ namespace Wuxia
                 {
                     line.progress += gain;
                     gained += gain;
+                    left = 0;
                     break;
                 }
                 gained += need;
@@ -210,8 +249,19 @@ namespace Wuxia
                 line.progress = 0;
                 RankSystem.Shift(line, 1, false);
             }
-            if (RankSystem.Index(line.rank) >= RankSystem.Index(line.cap))
-                line.progress = Mathf.Min(line.progress, ProgressMaxFor(line) - 1);
+            if (left > 0)
+            {
+                if (RankSystem.Index(line.rank) < RankSystem.Count - 1)
+                {
+                    float banked = left * ProgressFor(line, 1);
+                    line.progress += banked;
+                    gained += banked;
+                }
+                else
+                {
+                    line.progress = Mathf.Min(line.progress, ProgressMaxFor(line) - 1);
+                }
+            }
             return gained;
         }
 
@@ -230,7 +280,7 @@ namespace Wuxia
                 if (worker == HeroId)
                     Protagonist.breakthroughs = (Protagonist.breakthroughs ?? Array.Empty<string>()).Append(id).ToArray();
             }
-            string rare = TryRareInsight(worker, entry.name, id == "mentor_master_return" ? "mentor" : null);
+            string rare = TryRareInsight(worker, entry.name, id == "mentor_master_return" ? "mentor" : null, rewardTier: entry.capDelta >= 2 ? 3 : 2);
             return $"突破：{entry.name}　{xp}" + RecordArt(BreakthroughArt(entry, worker), worker) +
                 (string.IsNullOrEmpty(rare) ? "" : "　" + rare);
         }
@@ -309,12 +359,16 @@ namespace Wuxia
                 int curCap = RankSystem.Index(target.cap);
                 int delta = entry?.capDelta ?? 1;
                 if (curCap < normalMax)
+                {
                     target.cap = RankSystem.At(Mathf.Min(normalMax, curCap + delta));
+                    RankSystem.FlushProgress(target);
+                }
                 if (step.breakthrough == "duel_milestone_3") TrainLine(target, 15f);
                 else if (step.breakthrough == "conquest_milestone_10") TrainLine(target, 18f);
                 else if (step.breakthrough == "duel_milestone_6") TrainLine(target, 25f);
                 hero.breakthroughs = hero.breakthroughs.Append(step.breakthrough).ToArray();
-                string insight = TryRareInsight(HeroId, entry?.name ?? "武學精進", step.breakthrough == "mentor_master_return" ? "mentor" : null);
+                string insight = TryRareInsight(HeroId, entry?.name ?? "武學精進", step.breakthrough == "mentor_master_return" ? "mentor" : null,
+                    rewardTier: RankSystem.Index(target.rank) >= RankSystem.Index("A+") ? 3 : 2);
                 return $"突破：{entry?.name ?? "武學精進"}　{target.rank}／{target.cap}" + RecordArt(entry?.art) +
                     (string.IsNullOrEmpty(insight) ? "" : "　" + insight);
             }
@@ -326,6 +380,61 @@ namespace Wuxia
             Protagonist.injury = Mathf.Max(0, Protagonist.injury - hero - extra);
             foreach (var member in Disciples)
                 member.injury = Mathf.Max(0, member.injury - amount - extra);
+        }
+
+        internal static string AutoTitle(DiscipleData d)
+        {
+            if (d == null) return "門下弟子";
+            switch (d.id)
+            {
+                case "spec_fugitive": return "飛石孤雛";
+                case "spec_monk": return "掃階行者";
+                case "spec_noble": return "出逃名媛";
+                case "spec_blade": return "安西刀客";
+                case "spec_doctor": return "青囊醫手";
+                case "spec_smith": return "千錘神匠";
+                case "spec_scholar": return "青衫狂士";
+            }
+
+            string bestLine = d.lines?
+                .Where(line => line != null && !string.IsNullOrEmpty(line.id) && RankSystem.Index(line.rank) >= 0)
+                .OrderByDescending(line => RankSystem.Index(line.rank))
+                .Select(line => line.id)
+                .FirstOrDefault();
+
+            string[] pool = bestLine switch
+            {
+                "sword" => new[] { "青鋒少俠", "快劍新秀", "山門劍客", "寒鋒弟子" },
+                "blade" => new[] { "橫刀悍客", "鐵膽刀手", "破風刀客", "冷刃壯士" },
+                "fist" => new[] { "鐵掌新銳", "開碑拳手", "剛勁武徒", "赤拳好漢" },
+                "polearm" => new[] { "銀槍衛士", "長矛驍客", "鐵槍新銳", "折衝槍手" },
+                "hidden" => new[] { "飛針巧手", "流影暗手", "追風飛石", "玄翎奇徒" },
+                "neigong" or "qinggong" => new[] { "踏雪輕俠", "清氣修士", "飛簷巧徒", "吐納門生" },
+                "medicine" or "alchemy" => new[] { "百草藥童", "懸壺靈手", "丹爐學士", "青囊醫徒" },
+                "forging" or "construction" => new[] { "爐火鐵匠", "百工巧匠", "精鋼鑄手", "營造妙手" },
+                "farming" => new[] { "青禾耕士", "山疇農手", "勤墾門人", "田舍巧手" },
+                "commerce" => new[] { "算盤才俊", "行商妙手", "籌策管事", "通商雅客" },
+                "teaching" or "music" => new[] { "書劍雅士", "清音琴客", "講武助教", "文雅劍生" },
+                _ => new[] { "山門新銳", "江湖客徒", "俠義門生", "青衿弟子" }
+            };
+
+            string key = d.id ?? d.name ?? "";
+            int hash = 17;
+            foreach (char ch in key) hash = unchecked(hash * 31 + ch);
+            return pool[Math.Abs(hash) % pool.Length];
+        }
+
+        internal static string DisplayTitle(GameState state, DiscipleData d)
+        {
+            if (d == null) return "門下弟子";
+            string t = string.IsNullOrWhiteSpace(d.title) ? AutoTitle(d) : d.title;
+            if (state != null && t is "外門弟子" or "記名弟子" or "入門弟子" or "雜役" or "雜役弟子")
+            {
+                int grade = AssignmentSystem.Grade(state, d.id);
+                if (grade >= 2) return AssignmentSystem.RankOf(state, d.id).Name;
+                if (t is "入門弟子" or "記名弟子" or "雜役" or "雜役弟子") return AutoTitle(d);
+            }
+            return t;
         }
     }
 }

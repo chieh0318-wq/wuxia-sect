@@ -85,6 +85,7 @@ namespace Wuxia
             member.learnedArts = (member.learnedArts ?? Array.Empty<string>()).Append(art.id).ToArray();
             RankSystem.Shift(line, 1, true);
             RankSystem.Shift(line, 1, false);
+            if (!RankSystem.IsCombat(art.category)) FlushLifeBank(member.id, art.category);
             return $"{member.name}習得《{art.name}》";
         }
 
@@ -104,11 +105,13 @@ namespace Wuxia
             {
                 if (KnowsArt(art.id)) return false;
                 Protagonist.arts = (Protagonist.arts ?? Array.Empty<string>()).Append(art.id).ToArray();
+                EnsureAllSkillLevels();
                 return true;
             }
             var member = Disciples.Find(d => d.id == worker);
             if (member == null || ArtsOf(member).Contains(art)) return false;
             member.learnedArts = (member.learnedArts ?? Array.Empty<string>()).Append(art.id).ToArray();
+            EnsureAllSkillLevels();
             return true;
         }
 
@@ -126,8 +129,9 @@ namespace Wuxia
             RankSystem.Shift(line, 1, true);
             if (RankSystem.Index(line.rank) < RankSystem.Index(line.cap))
                 RankSystem.Shift(line, 1, false);
-            else
+            else if (RankSystem.IsCombat(art.category))
                 line.progress += 1f;
+            if (!RankSystem.IsCombat(art.category)) FlushLifeBank(worker, art.category);
             return $"習得《{art.name}》：{EffectText.LineName(art.category)} {line.rank}／{line.cap}";
         }
     }

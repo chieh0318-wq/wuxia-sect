@@ -33,10 +33,30 @@ namespace Wuxia
                 (!string.IsNullOrEmpty(option.exclusive) && option.exclusive == previous.exclusive) ||
                 (hero && !string.IsNullOrEmpty(option.heroExclusive) && option.heroExclusive == previous.heroExclusive));
 
+        /// <summary>
+        /// v1168 (裕傑 12/10 「同類取最大」): the talents' combined value for one modifier key. Several talents with the same
+        /// key no longer add up — only the largest positive one counts; negative values (none authored yet) keep adding.
+        /// The existing cap still applies. Named Sum for its many callers.
+        /// </summary>
         internal static float Sum(IEnumerable<string> ids, string key, float cap, bool hero) => Mathf.Min(cap,
-            ids.Distinct().SelectMany(id => Options.TryGetValue(id, out var option) ?
-                option.modifiers ?? Array.Empty<GameEffect>() : Array.Empty<GameEffect>())
-                .Where(effect => effect.key == key && (hero || !effect.heroOnly)).Sum(effect => effect.value));
+            Combine(ids.Distinct().Select(id => Value(Option(id), key, hero))));
+
+        /// <summary>One talent's own value for a modifier key (its modifiers with that key added together).</summary>
+        internal static float Value(CreationOption option, string key, bool hero) =>
+            (option?.modifiers ?? Array.Empty<GameEffect>())
+                .Where(effect => effect != null && effect.key == key && (hero || !effect.heroOnly)).Sum(effect => effect.value);
+
+        /// <summary>Same-key talents: the largest positive value plus every negative value (v1168).</summary>
+        internal static float Combine(IEnumerable<float> values)
+        {
+            float best = 0f, negative = 0f;
+            foreach (float value in values)
+            {
+                if (value > best) best = value;
+                else if (value < 0f) negative += value;
+            }
+            return best + negative;
+        }
 
         internal static readonly string[] Innate = { "late_bloomer", "perfect_recall", "handy_builder" };
 
@@ -129,10 +149,8 @@ namespace Wuxia
         internal float RawBattleTalentValue(string memberId, string key, string excludeTalentId = null)
         {
             bool hero = memberId == HeroId;
-            return TalentsOf(memberId).Where(id => id != excludeTalentId).Distinct()
-                .SelectMany(id => TalentRules.Option(id)?.modifiers ?? Array.Empty<GameEffect>())
-                .Where(e => e != null && e.key == key && (hero || !e.heroOnly))
-                .Sum(e => e.value);
+            return TalentRules.Combine(TalentsOf(memberId).Where(id => id != excludeTalentId).Distinct()
+                .Select(id => TalentRules.Value(TalentRules.Option(id), key, hero)));
         }
 
         internal string BattleTalentCapSummary(string memberId)
@@ -146,7 +164,7 @@ namespace Wuxia
                 string full = raw >= cap ? "【已滿】" : "";
                 parts.Add($"{label} {Mathf.Min(raw, cap):0.#}{unit}／{cap:0.#}{unit}{full}");
             }
-            return parts.Count == 0 ? null : "百分比天賦總計／上限（固定數值無上限）：" + string.Join("・", parts);
+            return parts.Count == 0 ? null : "百分比天賦（同類取最大）／上限（固定數值無上限）：" + string.Join("・", parts);
         }
 
         internal string TalentOverflowWarning(string memberId, string candidateId, string replacedId = null)
@@ -158,29 +176,19 @@ namespace Wuxia
             var warnings = new List<string>();
             foreach (var (key, label, cap, pct) in BattleModifierCaps)
             {
-                float add = option.modifiers.Where(e => e != null && e.key == key && (hero || !e.heroOnly)).Sum(e => e.value);
+                float add = TalentRules.Value(option, key, hero);
                 if (add <= 0f) continue;
-                var contributors = new List<string>();
-                float cur = 0f;
-                foreach (string oid in ownedIds)
-                {
-                    var o = TalentRules.Option(oid);
-                    float v = o?.modifiers?.Where(e => e != null && e.key == key && (hero || !e.heroOnly)).Sum(e => e.value) ?? 0f;
-                    if (v > 0f)
-                    {
-                        cur += v;
-                        contributors.Add($"{o.name} {v:0.#}{(pct ? "%" : "")}");
-                    }
-                }
-                if (cur + add > cap + 0.01f)
-                {
-                    float over = cur + add - cap;
-                    string u = pct ? "%" : "";
-                    string src = contributors.Count > 0 ? $"［{string.Join("＋", contributors)}］" : "";
-                    warnings.Add($"{label}上限 {cap:0.#}{u}（現有 {cur:0.#}{u}{src}＋新悟 {add:0.#}{u}＝{cur + add:0.#}{u}，超出 {over:0.#}{u} 不疊加）");
-                }
+                string u = pct ? "%" : "";
+                // v1168: same-key talents take the largest value, they never add up.
+                var best = ownedIds.Select(TalentRules.Option).Where(o => o != null)
+                    .Select(o => (o.name, v: TalentRules.Value(o, key, hero))).Where(e => e.v > 0f)
+                    .OrderByDescending(e => e.v).FirstOrDefault();
+                if (best.v >= add - 0.01f)
+                    warnings.Add($"{label}已有 {best.v:0.#}{u}（{best.name}），新悟 {add:0.#}{u} 不疊加");
+                else if (add > cap + 0.01f)
+                    warnings.Add($"{label}上限 {cap:0.#}{u}（新悟 {add:0.#}{u}，超出 {add - cap:0.#}{u} 不計）");
             }
-            return warnings.Count == 0 ? null : "⚠ 疊加上限提醒：" + string.Join("；", warnings);
+            return warnings.Count == 0 ? null : "⚠ 同類天賦只取最大：" + string.Join("；", warnings);
         }
     }
 }

@@ -495,10 +495,11 @@ namespace Wuxia
             string studyNote = (trainPct != 0 || majorStudyPct != 0)
                 ? $"含天賦／溢出對主修（{EffectText.LineName(MajorId)}）修習加成：{majorStudyPct:+0;-0;0}%{(trainPct != 0 ? $"・全門修練 {trainPct:+0;-0;0}%" : "")}"
                 : null;
-            var modEffects = talentList.Concat(skillList).SelectMany(o => o.modifiers ?? Array.Empty<GameEffect>()).Where(e => e != null).ToArray();
-            float hitBonus = Mathf.Min(12f, modEffects.Where(e => e.key == "hit").Sum(e => e.value)) / 100f;
-            float dodgeBonus = Mathf.Min(12f, modEffects.Where(e => e.key == "dodge").Sum(e => e.value)) / 100f;
-            float critBonus = Mathf.Min(12f, modEffects.Where(e => e.key == "crit").Sum(e => e.value)) / 100f;
+            // v1168: same-key talents take the largest value (TalentRules.Combine); creation skills carry no modifiers.
+            float Picked(string key) => TalentRules.Combine(talentList.Concat(skillList).Select(o => TalentRules.Value(o, key, true)));
+            float hitBonus = Mathf.Min(12f, Picked("hit")) / 100f;
+            float dodgeBonus = Mathf.Min(12f, Picked("dodge")) / 100f;
+            float critBonus = Mathf.Min(12f, Picked("crit")) / 100f;
             float insightBonus = allEffects.Where(e => e.key == "insightChance").Sum(e => e.value);
 
             var skillIdArr = skillList.Select(o => o.id).ToArray();

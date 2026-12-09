@@ -39,7 +39,7 @@ namespace Wuxia
             foreach (var (key, label, cap, pct) in GameState.BattleModifierCaps)
                 if (option.modifiers.Any(m => m != null && m.key == key && m.value > 0f))
                     caps.Add($"{label} {cap:0.#}{(pct ? "%" : "")}");
-            return caps.Count == 0 ? null : $"同類天賦疊加上限：{string.Join("・", caps)}（戰鬥常駐）";
+            return caps.Count == 0 ? null : $"同類天賦只取最大、不疊加；上限：{string.Join("・", caps)}（戰鬥常駐）";
         }
 
         /// <summary>「【氣海如淵】常見天賦」, then the effect lines.</summary>

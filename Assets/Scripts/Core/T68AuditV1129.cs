@@ -39,6 +39,7 @@ namespace Wuxia
                 TalentSample(data);
                 MinorPowerArts(data);
                 Unattackable(data);
+                ExchangePrices(data);
                 Debug.Log("T68 PASS");
             }
             finally { UnityEngine.Random.state = random; }
@@ -337,6 +338,31 @@ namespace Wuxia
                 Check(!state.LeagueCandidatesAgainstPlayer(true).Contains(id), $"{id}: never in a 包圍網");
                 Check(state.FactionWorld.realms.First(r => r.id == id).holdings.Length == 0, $"{id}: AI realm holds nothing");
             }
+        }
+
+        // ── 5. manual exchange prices (unchanged) and SS purchasable ───────────────────────────────────────────────
+
+        private static void ExchangePrices(GameData data)
+        {
+            var state = new GameState(data);
+            state.SeedFactionWorld();
+            var map = WorldMapData.Load();
+            var huayue = map.Factions.Single(f => f.id == "huayue");
+            MartialArt Of(string tier) => MartialArts.All.First(a => a.tier == tier && !GameState.IsMinorPowerArt(a.id));
+            Check(state.ManualExchangeSilver(Of("SS"), huayue, true) == 120 && state.ManualExchangeSilver(Of("S"), huayue, true) == 80 &&
+                  state.ManualExchangeSilver(Of("A"), huayue, true) == 40 && state.ManualExchangeSilver(Of("SS"), huayue, false) == 360,
+                "price table SS 120 / S 80 / other 40, no copy ×3");
+            var ss = RealmContent.Data.treasures.SelectMany(t => t.rewards ?? Array.Empty<GameEffect>())
+                .Where(e => e?.key == "art").Select(e => MartialArts.Find(e.@ref)).First(a => a != null && a.tier == "SS");
+            state.FactionWorld.realms.First(r => r.id == "huayue").capturedManuals = new[] { ss.id };
+            state.SetFactionKnown("huayue");
+            state.ShiftAttitude(huayue, 40 - state.Attitude(huayue));
+            Check(state.ManualExchangeBlock(huayue) == null, "友善 40 opens the exchange");
+            state.ShiftAttitude(huayue, 65 - state.Attitude(huayue));
+            state.Apply(new Yield { silver = 1000 });
+            int silver = state.Silver;
+            string result = state.ExchangeAiManual(huayue, ss.id);
+            Check(Count(state, ss.id) == 1 && state.Silver == silver - 360, $"SS can be bought (厚禮 360): {result}");
         }
 
         private static string[] Stock(GameState state) => (state.Story.inventory ?? Array.Empty<StoryValue>())

@@ -131,7 +131,9 @@ namespace Wuxia
             Temple("c2_shengmo"), Temple("c2_miaohong"),
         };
 
-        internal static Row[] Pool(string roadId) => Rows.Where(row => row.channel == MigrateRoadId(roadId) && MartialArts.Find(row.art) != null).ToArray();
+        // v1168: 諸勢力 arts (破廟《不良人緝捕術》of 河南府) are left out of every pool.
+        internal static Row[] Pool(string roadId) => Rows.Where(row => row.channel == MigrateRoadId(roadId) && MartialArts.Find(row.art) != null &&
+            !GameState.IsMinorPowerArt(row.art)).ToArray();
     }
 
     public sealed partial class GameState
@@ -154,7 +156,7 @@ namespace Wuxia
         internal string StoreOrConvertManual(string artId, string worker, IEnumerable<string> members)
         {
             var art = MartialArts.Find(artId);
-            if (art == null) return "";
+            if (art == null || IsMinorPowerArt(art.id)) return ""; // v1168: no copy, no duplicate shares
             if (!SectObtainedManual(artId)) return StoreRealmManual(artId);
             return DuplicateManualXp(art, worker, members);
         }

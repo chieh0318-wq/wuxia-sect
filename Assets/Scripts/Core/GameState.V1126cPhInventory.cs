@@ -23,7 +23,8 @@ namespace Wuxia
         internal string StoreRealmManual(string artId)
         {
             var art = MartialArts.Find(artId);
-            if (art == null) return "";
+            // v1168: 諸勢力 arts never reach 本門's warehouse, whatever the source.
+            if (art == null || IsMinorPowerArt(art.id)) return "";
             LegacySystem.AddInventory(Story, StoredManualPrefix + artId, 1);
             return $"《{art.name}》秘笈 ×1 收入庫房。";
         }

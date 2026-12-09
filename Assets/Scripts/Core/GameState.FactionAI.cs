@@ -615,7 +615,7 @@ namespace Wuxia
             var realm = Realm(factionId);
             if (realm?.capturedManuals == null || realm.capturedManuals.Length == 0) return Array.Empty<MartialArt>();
             return realm.capturedManuals.Distinct().Select(MartialArts.Find)
-                .Where(a => a != null && !SectObtainedManual(a.id)).ToArray();
+                .Where(a => a != null && !SectObtainedManual(a.id) && !IsMinorPowerArt(a.id)).ToArray(); // v1168: 諸勢力 arts never trade
         }
 
         internal string AiCapturedManualSummary(MapFaction faction)

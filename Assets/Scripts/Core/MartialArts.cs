@@ -94,6 +94,7 @@ namespace Wuxia
         internal string RecordArt(string id, string worker = HeroId)
         {
             var art = MartialArts.Find(id);
+            if (art == null || IsMinorPowerArt(art.id)) return ""; // v1168: 諸勢力 arts are never taught to 本門
             return RecordRewardArt(art, worker) ? $"，習得《{art.name}》" : "";
         }
 
@@ -118,12 +119,13 @@ namespace Wuxia
         /// v1124 C14/C13: learns an art in play (奇遇、任務獎勵等直接習得).
         /// v1168 (裕傑 12/10): a manual gives XP only — the line's cap／rank are never shifted directly any more; the
         /// line gains the same on-claim 潛力 XP as a warehouse claim of that tier (<see cref="ManualClaimXp"/> 80／120／180).
-        /// Returns a result line, or "" when the art is unknown or already learned.
+        /// 諸勢力 arts (<see cref="IsMinorPowerArt"/>) are never taught to 本門.
+        /// Returns a result line, or "" when the art is unknown, already learned or a 諸勢力 art.
         /// </summary>
         internal string LearnArt(string id, string worker = HeroId)
         {
             var art = MartialArts.Find(id);
-            if (!RecordRewardArt(art, worker)) return "";
+            if (art == null || IsMinorPowerArt(art.id) || !RecordRewardArt(art, worker)) return "";
             var line = RewardLine(art.category, worker);
             if (line == null) return $"習得《{art.name}》";
             string xp = ApplyManualClaimXp(worker, line, art);

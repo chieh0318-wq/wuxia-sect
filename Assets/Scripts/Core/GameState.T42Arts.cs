@@ -26,9 +26,14 @@ namespace Wuxia
         internal static IEnumerable<(MapFaction faction, MartialArt[] arts)> FactionUltimates() =>
             FactionArtSets().Select(entry => (entry.faction, entry.ss));
 
-        /// <summary>Each faction with an SS 鎮派絕學: its SS arts and its full authored martialArts set (SS included).</summary>
+        /// <summary>
+        /// Each faction with an SS 鎮派絕學: its SS arts and its full authored martialArts set (SS included).
+        /// v1168: 諸勢力 (<see cref="MapFaction.IsMinorPower"/>: 朝廷・軍鎮・外族) never issue arts to the player — taking the
+        /// city their seat sits in only issues the 江湖 holder's own arts.
+        /// </summary>
         internal static IEnumerable<(MapFaction faction, MartialArt[] ss, MartialArt[] all)> FactionArtSets() =>
             WorldMapData.Load().Factions
+                .Where(faction => !faction.IsMinorPower)
                 .Select(faction =>
                 {
                     var all = (faction.martialArts ?? Array.Empty<string>()).Select(MartialArts.Find)
@@ -36,6 +41,31 @@ namespace Wuxia
                     return (faction, ss: all.Where(art => art.source == "faction" && art.tier == "SS" && art.Combat).ToArray(), all);
                 })
                 .Where(entry => entry.ss.Length > 0);
+
+        private static HashSet<string> minorPowerArts;
+
+        /// <summary>
+        /// v1168 (裕傑 12/10 「諸勢力武學永不給玩家」): a 勢力絕學 (source "faction") that only 諸勢力 list in factions.json
+        /// (e.g. 安西都護府《大漠陌刀陣》, 吐蕃《鐵甲騎陣》). No source gives it to 本門 — conquest, 附庸, exchange, loot,
+        /// realm treasures, rewards, temple pool, duplicate shares. NPCs keep using it; copies old saves already hold stay.
+        /// General arts a 諸勢力 also lists (創角冊、秘笈、奇遇 such as 陌刀斬馬式) are not affected.
+        /// </summary>
+        internal static bool IsMinorPowerArt(string artId)
+        {
+            if (minorPowerArts == null)
+            {
+                var factions = WorldMapData.Load().Factions;
+                HashSet<string> Listed(bool minor) => factions.Where(f => f.IsMinorPower == minor)
+                    .SelectMany(f => f.martialArts ?? Array.Empty<string>()).Select(MartialArts.Find)
+                    .Where(art => art != null).Select(art => art.id).ToHashSet();
+                var minor = Listed(true);
+                minor.ExceptWith(Listed(false));
+                minor.RemoveWhere(id => MartialArts.Find(id)?.source != "faction");
+                minorPowerArts = minor;
+            }
+            var found = MartialArts.Find(artId);
+            return found != null && minorPowerArts.Contains(found.id);
+        }
 
         /// <summary>本門 took the faction's seat (its own start node never counts: an exile may shelter at 華山 / 洛陽).</summary>
         internal bool ConqueredSeat(MapFaction faction) =>
@@ -108,7 +138,7 @@ namespace Wuxia
             var lootIds = new List<string>();
             if (onlyNodeId == null)
             {
-                lootIds.AddRange(realm.capturedManuals.Distinct());
+                lootIds.AddRange(realm.capturedManuals.Distinct().Where(id => !IsMinorPowerArt(id)));
             }
             else if (realm.claimedTreasures != null)
             {
@@ -117,7 +147,7 @@ namespace Wuxia
                 foreach (var s in matchingSites)
                 {
                     string artId = s.rewards?.FirstOrDefault(e => e?.key == "art" && !string.IsNullOrEmpty(e.@ref))?.@ref;
-                    if (!string.IsNullOrEmpty(artId) && realm.capturedManuals.Contains(artId))
+                    if (!string.IsNullOrEmpty(artId) && realm.capturedManuals.Contains(artId) && !IsMinorPowerArt(artId))
                         lootIds.Add(artId);
                 }
             }
@@ -200,7 +230,8 @@ namespace Wuxia
             if (ManualExchangeBlock(faction) is string blocked) return blocked;
             var realm = Realm(faction.id);
             var targetArt = MartialArts.Find(targetArtId);
-            if (realm?.capturedManuals == null || targetArt == null || !realm.capturedManuals.Contains(targetArtId))
+            if (realm?.capturedManuals == null || targetArt == null || !realm.capturedManuals.Contains(targetArtId) ||
+                IsMinorPowerArt(targetArtId))
                 return "對方庫中已無此秘笈。";
             bool withManual = !string.IsNullOrEmpty(offerArtId);
             if (!withManual && Attitude(faction) < 65 && !HasTie(faction.id, Diplomacy.Alliance))

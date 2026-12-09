@@ -45,9 +45,9 @@ namespace Wuxia
                 {
                     bool activeGov = state.StrongholdHasActiveGovernor(nodeId, out string govName, out float govEff);
                     string govState = string.IsNullOrEmpty(rec.governorId)
-                        ? "執行官：未指派（須派人駐守方可委任）"
+                        ? "執行官：未指派（須先指派執行官方可委任）"
                         : activeGov
-                            ? $"執行官：{govName}（駐守中・產出 {Mathf.RoundToInt(govEff * 100)}%）"
+                            ? $"執行官：{govName}（在城內・產出 {Mathf.RoundToInt(govEff * 100)}%）"
                             : $"執行官：{govName}（赴任途中）";
                     string delState = rec.autoDelegate
                         ? $"委任：{GameState.BranchDelegatePolicies[Mathf.Clamp(rec.delegatePolicy, 0, GameState.BranchDelegatePolicies.Length - 1)].name}"
@@ -93,7 +93,7 @@ namespace Wuxia
                     {
                         if (string.IsNullOrEmpty(rec.governorId))
                         {
-                            Message("請先為此分城指派一名「分城執行官」，有人駐守才能啟動單城委任建設。");
+                            Message("請先為此分城指派一名「分城執行官」；開啟委任後，執行官人在城內時才會自動建設。");
                             return;
                         }
                         if (!rec.autoDelegate)
@@ -140,7 +140,7 @@ namespace Wuxia
             {
                 var curRec = state.GetOrCreateStronghold(targetNodeId, "player");
                 ShowCreation($"指派執行官・{mapData.NodeLabel(targetNodeId)}",
-                    new[] { "分城須有執行官駐守方能自動興建與加成產出；若選擇總舵或他城門人，任命後將即刻動身赴任。" },
+                    new[] { "分城執行官須人在城內，方能自動興建與加成產出；若選擇總舵或他城門人，任命後將即刻動身赴任。" },
                     new[] { ("返回據點", (Action)Redisplay) }, null);
                 if (!string.IsNullOrEmpty(curRec.governorId))
                 {
@@ -164,7 +164,7 @@ namespace Wuxia
                     string loc = state.LocationStatus(d.id);
                     int wit = AssignmentSystem.Attribute(state, d.id, "wit");
                     int cha = AssignmentSystem.Attribute(state, d.id, "cha");
-                    string desc = $"{(inCity ? "【已駐守此城・即刻履職】" : loc)}　悟性 {wit}・魅力 {cha}";
+                    string desc = $"{(inCity ? "【人在此城・即刻履職】" : loc)}　悟性 {wit}・魅力 {cha}";
                     string mid = d.id;
                     CreationChoice(d.name, desc, null, () =>
                     {

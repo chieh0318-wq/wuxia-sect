@@ -112,7 +112,7 @@ namespace Wuxia
                 "craft1" => $"有藥廬時每月銀 +{V(n.value)}，施藥義診另得聲望 +{V(n.value2)}，月結時多療傷一次",
                 "craft2" => $"每座兵器坊每月銀 +{V(n.value)}，鍛造精品／神兵機率 ×{V(n.value2)}",
                 "craft3" => $"興建與擴建屋舍耗銀 −{V(n.value)}%，每座弟子廂房床位 +{V(n.value2)}",
-                "craft4" => $"主角全生活技藝上限 +2 階（至多 SSS），建築銀糧 +{V(n.value)}%，每月行動力上限 +{V(n.value2)}",
+                "craft4" => $"主角全生活技藝上限 +2 階（至多 SSS），建築銀糧 +{V(n.value)}%，每旬行動力上限 +{V(n.value2)}",
                 _ => ""
             };
         }

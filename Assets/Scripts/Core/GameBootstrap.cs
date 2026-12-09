@@ -1366,7 +1366,7 @@ namespace Wuxia
                     if (won)
                     {
                         state.WinResourceRaid(res, parentFac);
-                        ui.Message($"奇襲大勝！奪下「{res.name}」，每旬自動進貢且免派人駐守，並削弱 {parentFac?.Label ?? "敵派"} 勢力實力！");
+                        ui.Message($"奇襲大勝！奪下「{res.name}」，每旬自動進貢，無須派人留在當地，並削弱 {parentFac?.Label ?? "敵派"} 勢力實力！");
                     }
                     else
                     {

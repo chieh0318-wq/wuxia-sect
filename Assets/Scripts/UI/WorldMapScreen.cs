@@ -892,7 +892,7 @@ namespace Wuxia
                 MapUi.Text(panel, known ? $"首領　{fLeader}" : "首領　尚待打探", 140, 168, 266, 26, 19, MapUi.Ink);
                 string relation = faction.RelationWith(host.RelationShift(faction.id));
                 MapUi.Text(panel, $"關係　{relation}", 140, 194, 150, 26, 19,
-                    relation == "敵對" ? MapUi.Red : relation == "友好" ? MapUi.Jade : MapUi.Ink);
+                    relation == "敵對" ? MapUi.Red : relation == "友善" ? MapUi.Jade : MapUi.Ink);
                 var talks = MapUi.Button(panel, "外交", 300, 190, 106, 32, () => OpenDiplomacy(faction), MapUi.Red, 18);
                 talks.name = "據點外交";
                 talks.interactable = host is GameState;
@@ -918,7 +918,7 @@ namespace Wuxia
                     ? cityGame.Buildings.Count(b => b != null)
                     : cityGame.GetOrCreateStronghold(node.id, "player").buildingIds.Count(id => !string.IsNullOrEmpty(id));
                 Stat(20, "據點定位", node.id == cityGame.StartNode ? "本門總舵" : "轄下分城");
-                Stat(150, "城內駐守", incomingCount > 0 ? $"{garrisonCount}+{incomingCount}人" : $"{garrisonCount}人");
+                Stat(150, "城內", incomingCount > 0 ? $"{garrisonCount}+{incomingCount}人" : $"{garrisonCount}人");
                 Stat(280, "城內建築", $"{builtCount}棟");
             }
             else if (faction != null)
@@ -983,8 +983,8 @@ namespace Wuxia
             {
                 var stationed = cityGame.PeopleAt(node.id).Select(cityGame.SparName).ToArray();
                 cityDetailLine = stationed.Length > 0
-                    ? "駐守門人：" + string.Join("、", stationed.Take(4)) + (stationed.Length > 4 ? $" 等{stationed.Length}人" : "")
-                    : "駐守門人：目前空城（可自總舵調派駐守）";
+                    ? "城內門人：" + string.Join("、", stationed.Take(4)) + (stationed.Length > 4 ? $" 等{stationed.Length}人" : "")
+                    : "城內門人：目前空城（可自總舵調派門人前來）";
             }
             else if (faction != null && known && cityGame != null)
             {

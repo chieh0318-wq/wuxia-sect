@@ -41,7 +41,7 @@
       "brief": "多結識幾家勢力，交一個朋友，江湖上才有我們說話的份。",
       "steps": [
         { "text": "結識勢力", "metric": "knownFactions", "target": 8 },
-        { "text": "友好勢力", "metric": "friendlyFactions", "target": 1 },
+        { "text": "友善勢力", "metric": "friendlyFactions", "target": 1 },
         { "text": "江湖聲望", "metric": "reputation", "target": 35 }
       ]
     },

@@ -85,7 +85,7 @@ namespace Wuxia
             return score >= 25 ? "friendly" : score <= -25 ? "hostile" : "neutral";
         }
         public string RelationWith(int shift) => RelationLabel(StanceWith(shift));
-        private static string RelationLabel(string value) => value == "friendly" ? "友好" : value == "hostile" ? "敵對" : "中立";
+        private static string RelationLabel(string value) => value == "friendly" ? "友善" : value == "hostile" ? "敵對" : "中立";
         public bool IsMinorPower => type is "court" or "military" or "foreign";
         public bool Court => special || IsMinorPower;
         // Retained for EconCheckV1129S2.

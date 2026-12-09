@@ -196,7 +196,7 @@ namespace Wuxia
             if (!IsFactionKnown(faction.id)) return "尚未打探此勢力。";
             if (AiTradeableManuals(faction.id).Length == 0) return "對方目前無本門尚未收藏之秘笈可交換。";
             if (Attitude(faction) < 40 && !HasTie(faction.id, Diplomacy.Alliance | Diplomacy.Pact | Diplomacy.Vassal))
-                return "須態度達友好（40）以上或結為同盟，方可商議秘笈交換。";
+                return "須態度達友善（40）以上或結為同盟，方可商議秘笈交換。";
             if (ActionPoints < 1) return "秘笈交換需要 1 點行動力。";
             return null;
         }

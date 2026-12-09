@@ -143,7 +143,7 @@ namespace Wuxia
             layout.spacing = 6;
             layout.childControlWidth = layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
-            foreach (var (stance, label) in new[] { ("hostile", "敵對"), ("", "中立"), ("friendly", "友好") })
+            foreach (var (stance, label) in new[] { ("hostile", "敵對"), ("", "中立"), ("friendly", "友善") })
             {
                 var chip = Label(row, "● " + label, 19, TextAnchor.MiddleCenter);
                 chip.color = RelationColor(stance);

@@ -114,7 +114,7 @@ namespace Wuxia
                 MapUi.Text(seizedPanel, "秘寶去向", 104, 118, 300, 28, 18, MapUi.Red);
                 MapUi.Text(seizedPanel, $"已被 {aiHolder.Label} 奪得", 104, 148, 302, 42, 24, MapUi.Ink, TextAnchor.MiddleLeft, "Names");
                 var sMsg = MapUi.Text(seizedPanel,
-                    $"{aiHolder.Label}已先行派高手探入此秘境並取走「{site.treasure}」。\n\n・武力征服：攻破{aiHolder.Label}總壇或所屬城池即可將秘笈全數繳獲。\n・友好路線：與該派交好達友好（40）以上或結盟後，可於外交「秘笈交換」中以抄本或厚禮換取。",
+                    $"{aiHolder.Label}已先行派高手探入此秘境並取走「{site.treasure}」。\n\n・武力征服：攻破{aiHolder.Label}總壇或所屬城池即可將秘笈全數繳獲。\n・友好路線：與該派交好達友善（40）以上或結盟後，可於外交「秘笈交換」中以抄本或厚禮換取。",
                     20, 212, 386, 220, 18, MapUi.Ink, TextAnchor.UpperLeft, "Narration");
                 sMsg.horizontalOverflow = HorizontalWrapMode.Wrap;
                 cardActions.Add(MapUi.Button(seizedPanel, "前往外交（秘笈交換）", 20, 610, 196, 48, () => OpenDiplomacy(aiHolder), MapUi.Red, 16));

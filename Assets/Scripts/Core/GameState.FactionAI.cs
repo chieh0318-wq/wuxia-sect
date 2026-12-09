@@ -234,7 +234,7 @@ namespace Wuxia
                         world.annexations++;
                         world.accords = world.accords.Where(a => !Involves(a, defender.id)).ToArray();
                     }
-                    news.Add(Bulletin(attacker.id, $"{WarNode(war.target)}易主，由{NameOf(attacker.id)}駐守。"));
+                    news.Add(Bulletin(attacker.id, $"{WarNode(war.target)}易主，歸{NameOf(attacker.id)}所有。"));
                 }
                 else
                     news.Add(Bulletin(defender.id, $"{NameOf(defender.id)}守住{WarNode(war.target)}。"));

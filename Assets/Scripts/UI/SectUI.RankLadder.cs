@@ -6,7 +6,7 @@ namespace Wuxia
     public sealed partial class SectUI
     {
         internal static string RankBenefits(AssignmentSystem.Rank rank) =>
-            $"俸祿 {rank.MonthlyStipend} 銀／月　修練 {rank.TrainingPct:+0;-0;0}%　教學 {rank.TeachingPct:+0;-0;0}%";
+            $"俸祿 {rank.MonthlyStipend} 銀／月（分三旬發放）　修練 {rank.TrainingPct:+0;-0;0}%　教學 {rank.TeachingPct:+0;-0;0}%";
 
         internal void ShowRankLadder(GameState state, Action back)
         {

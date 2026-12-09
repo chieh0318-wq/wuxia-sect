@@ -647,7 +647,7 @@ namespace Wuxia
                 if (s.ActionPoints < 2) { Why("attackAp"); return false; }
                 if (s.BeginAssault(node, f, party, null) != null) return false;
                 float diff = s.AssaultDifficulty(f);
-                var request = s.AssaultBattleRequest(f, party);
+                var request = s.AssaultBattleRequest(f, party, targetNode: node);
                 var (team, foes) = BattleSetup.Create(s, request, Catalog);
                 bool won = BattleSimV1126eCore.Fight(team, foes, Catalog, UnityEngine.Random.Range(0, int.MaxValue),
                     captives => s.TakeGatePrisoners(captives)).won;

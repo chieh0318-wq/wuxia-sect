@@ -11,7 +11,7 @@ namespace Wuxia
         private static readonly (string line, string a, string s, string ss)[] Paths =
         {
             ("fist", "lanhua_fuxue", "yinglong_zhang", "jiuyao_luoxing"),
-            ("blade", "tiedan_dao", "art_a11c105b", "pojun_zhanyue"),
+            ("blade", "tiedan_dao", "sect_jinyang_biao_kaishan", "pojun_zhanyue"),
             ("sword", "hangu_ziqi", "longquan_qixing", "art_3a375b88"),
             ("hidden", "meihua_zhen", "qianshou_biao", "liuguang_xingyu"),
             ("qinggong", "shuishang_piao", "tiyun_zong", "xinghe_tayue"),
@@ -71,6 +71,7 @@ namespace Wuxia
         {
             var state = new GameState(data);
             var line = new SkillLine { id = category, rank = "D", cap = "C" };
+            bool combat = RankSystem.IsCombat(category);
             if (reader == GameState.HeroId)
                 state.Protagonist.lines = new[] { line };
             else
@@ -88,11 +89,11 @@ namespace Wuxia
             else state.ResolveRoad(GameState.PoolChoice(b, 0), true, reader);
             foreach (string id in low.Select(row => row.art).Append(bId))
                 Check(state.AssignStoredManual(reader, id).StartsWith("習得") && line.rank == "D", $"{id} gives XP only");
-            Check(line.cap == "A", $"{category} {reader} builds A potential before practice");
+            Check(line.cap == (combat ? "A" : "B"), $"{category} {reader} builds potential before practice");
 
             void Practice()
             {
-                if (!RankSystem.IsCombat(category)) state.PracticeWork(reader, category);
+                if (!combat) state.PracticeWork(reader, category);
                 else if (reader != GameState.HeroId && !GameState.CanAdvance(line))
                     state.PracticeMartial(reader, BalanceV1126c.Martial.drillProgress);
                 else state.TrainMartial(reader, low[0].art);
@@ -107,6 +108,9 @@ namespace Wuxia
                 string before = line.rank;
                 if (RankSystem.Index(before) < RankSystem.Index(gate))
                     Check(state.StoredManualBlock(reader, id)?.Contains($"需達 {gate}") == true, $"{id} requires {gate}");
+                // A disciple's solo practice raises combat potential only through A+. Model further earned cap XP.
+                if (combat && reader != GameState.HeroId && tier == "SS")
+                    RankSystem.AddCapProgress(line, 1000, RankSystem.Index("SS"));
                 for (int i = 0; i < 1000 && (RankSystem.Index(line.rank) < RankSystem.Index(gate) ||
                     (tier == "A" && RankSystem.Index(line.cap) < RankSystem.Index("A+"))); i++)
                     Practice();
@@ -114,12 +118,18 @@ namespace Wuxia
                     Check(RankSystem.Index(line.cap) >= RankSystem.Index("A+"), $"{category} {reader} built A+ potential");
                 int prior = RankSystem.Index(line.rank);
                 Check(prior >= RankSystem.Index(gate), $"{category} {reader} can reach {gate} ({line.rank}/{line.cap})");
-                Check(state.AssignStoredManual(reader, id).StartsWith("習得") && Count(state, id) == 0 &&
-                    RankSystem.Index(line.rank) == prior + 1, $"{category} {reader} claimed {id} and moved to {line.rank}");
+                var expected = JsonUtility.FromJson<SkillLine>(JsonUtility.ToJson(line));
+                int xp = GameState.ManualClaimXp(tier);
+                if (combat) RankSystem.AddCapProgress(expected, xp, RankSystem.Index("SS"));
+                else RankSystem.AddLifeCapProgress(expected, xp);
+                var result = state.AssignStoredManual(reader, id);
+                Check(result.StartsWith("習得") && Count(state, id) == 0 && line.cap == expected.cap &&
+                    Mathf.Approximately(line.capProgress, expected.capProgress) && (!combat || line.rank == expected.rank),
+                    $"{category} {reader} claimed {id} for {xp} XP ({line.rank}/{line.cap}): {result}");
             }
-            Check(RankSystem.Index(line.rank) >= RankSystem.Index("SS"), $"{category} {reader} reaches SS ({line.rank}/{line.cap})");
-            for (int i = 0; i < 1000 && line.rank != "SSS"; i++) Practice();
-            Check(line.rank == "SSS", $"{category} {reader} can train to actual SSS ({line.rank}/{line.cap})");
+            string peak = combat ? "SS" : "SSS";
+            for (int i = 0; i < 1000 && line.rank != peak; i++) Practice();
+            Check(line.rank == peak && line.cap == peak, $"{category} {reader} can train to {peak} ({line.rank}/{line.cap})");
         }
 
         private static void Obtain(GameState state, string id, string reader)
@@ -141,12 +151,25 @@ namespace Wuxia
                 return;
             }
 
-            var faction = GameState.FactionArtSets().Single(set => set.all.Any(art => art.id == id));
-            if (faction.ss.Any(art => art.id == id))
-                state.Tie(faction.faction.id, true).status |= Diplomacy.Vassal;
-            else
-                state.Story.heldNodes = state.Story.heldNodes.Append(faction.faction.seat).ToArray();
-            state.GrantFactionUltimates();
+            var faction = GameState.FactionArtSets().FirstOrDefault(set => set.all.Any(art => art.id == id));
+            if (faction.faction != null)
+            {
+                if (faction.ss.Any(art => art.id == id))
+                    state.Tie(faction.faction.id, true).status |= Diplomacy.Vassal;
+                else
+                    state.Story.heldNodes = (state.Story.heldNodes ?? Array.Empty<string>()).Append(faction.faction.seat).ToArray();
+                state.GrantFactionUltimates();
+                return;
+            }
+
+            // Some former fixed rewards moved to repeatable exploration. Use the real reward pool with the audit seed.
+            int tier = MartialArts.Find(id).tier switch { "S" => 1, "SS" => 2, _ => 0 };
+            var realm = SecretRealms.All.First(entry => entry.tier == tier);
+            var rewards = new GameState(state.Data);
+            for (int attempt = 0; attempt < 200 && Count(rewards, id) == 0; attempt++)
+                SecretRealms.Claim(rewards, new RealmRun { realm = realm, score = realm.stages.Length }, gearRoll: 1);
+            Check(Count(rewards, id) == 1, $"{id} appears in the tier {tier} realm pool");
+            state.StoreRealmManual(id);
         }
 
         private static void VerifyProductionManual(string id)
@@ -155,10 +178,8 @@ namespace Wuxia
             Check(!art.Combat && string.IsNullOrEmpty(art.move) && SkillMastery.Find(id) == null &&
                 !string.IsNullOrEmpty(art.desc) && !art.desc.Contains("待裕傑定") &&
                 MartialArts.All.Count(other => other.id == id || other.name == art.name) == 1 &&
-                GameState.TechTree.All(node => node.name != art.name) &&
-                RealmContent.Data.treasures.Any(site =>
-                    site.rewards.Any(effect => effect.key == "art" && effect.@ref == id && effect.retroactiveManual) &&
-                    art.how.Contains(site.name)), $"{id}: fixed reward, unique name, documented production effect");
+                GameState.TechTree.All(node => node.name != art.name) && !string.IsNullOrEmpty(art.how),
+                $"{id}: unique name and documented production effect");
         }
 
         private static void OldSave(GameData data)

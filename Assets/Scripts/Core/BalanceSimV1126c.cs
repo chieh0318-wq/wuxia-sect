@@ -45,6 +45,7 @@ namespace Wuxia
             public readonly List<string> news = new();
             public readonly List<string> realmSnapshots = new();
             public int assaults, assaultWins, defWin, defLoss, realmWins, realmLosses;
+            public readonly List<(string faction, string node, bool seat, bool won)> assaultResults = new();
             public readonly List<string> personalGrowth = new(); public float diffSum;
             // v1129 S2C: how leagues ended (last sample) and how many were aimed at AI realms
             public int leagueTime, leagueDwindle, leagueRepel, leagueAi, leagueJoined;
@@ -134,6 +135,7 @@ namespace Wuxia
                     try { current.months = Play(data, years, playTalentChoices); }
                     catch (Exception error) { Debug.LogError($"[BalanceSim] {style} seed {seed}: {error}"); continue; }
                     runs.Add(current);
+                    Debug.Log($"[BalanceSim] {style} seed {seed}: {current.months.Length} months");
                     for (int m = 0; m < current.months.Length; m++)
                     {
                         var s = current.months[m];
@@ -180,6 +182,16 @@ namespace Wuxia
                     + $"守城／來犯：勝 {runs.Sum(r => r.defWin)}／敗 {runs.Sum(r => r.defLoss)}；"
                     + $"AI 宣戰 {runs.Sum(r => r.months.LastOrDefault()?.aiWars ?? 0)} 次、交戰 {runs.Sum(r => r.months.LastOrDefault()?.aiResolved ?? 0)} 次、易主 {runs.Sum(r => r.months.LastOrDefault()?.aiWins ?? 0)} 次；"
                     + $"秘境年度試戰：勝 {runs.Sum(r => r.realmWins)}／敗 {runs.Sum(r => r.realmLosses)}。");
+                var assaults = runs.SelectMany(r => r.assaultResults).ToArray();
+                if (assaults.Length > 0)
+                {
+                    md.AppendLine();
+                    md.AppendLine("| 攻山目標 | 勝 | 敗 |");
+                    md.AppendLine("|---|---:|---:|");
+                    foreach (var g in assaults.GroupBy(a => (a.seat, a.faction, a.node))
+                        .OrderBy(g => g.Key.seat).ThenBy(g => g.Key.faction).ThenBy(g => g.Key.node))
+                        md.AppendLine($"| {(g.Key.seat ? "本部" : "外據點")} {g.Key.faction}/{g.Key.node} | {g.Count(a => a.won)} | {g.Count(a => !a.won)} |");
+                }
                 md.AppendLine();
                 foreach (var run in runs) md.AppendLine("- " + string.Join("；", run.personalGrowth));
                 md.AppendLine();
@@ -647,11 +659,13 @@ namespace Wuxia
                 if (s.ActionPoints < 2) { Why("attackAp"); return false; }
                 if (s.BeginAssault(node, f, party, null) != null) return false;
                 float diff = s.AssaultDifficulty(f);
+                bool seat = s.IsFactionSeat(f, node.id);
                 var request = s.AssaultBattleRequest(f, party, targetNode: node);
                 var (team, foes) = BattleSetup.Create(s, request, Catalog);
                 bool won = BattleSimV1126eCore.Fight(team, foes, Catalog, UnityEngine.Random.Range(0, int.MaxValue),
                     captives => s.TakeGatePrisoners(captives)).won;
                 current.assaults++;
+                current.assaultResults.Add((f.id, node.id, seat, won));
                 current.diffSum += diff;
                 // Same outcome literals as GameBootstrap.StartOffensiveCampaign (victory / defeat).
                 if (won)

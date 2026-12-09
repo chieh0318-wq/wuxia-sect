@@ -234,8 +234,8 @@ namespace Wuxia
                 IsMinorPowerArt(targetArtId))
                 return "對方庫中已無此秘笈。";
             bool withManual = !string.IsNullOrEmpty(offerArtId);
-            if (!withManual && Attitude(faction) < 65 && !HasTie(faction.id, Diplomacy.Alliance))
-                return "無對應秘笈互抄時，須態度達 65 以上或結為同盟方可以厚禮拓印。";
+            if (!withManual && Attitude(faction) < 40 && !HasTie(faction.id, Diplomacy.Alliance))
+                return "無對應秘笈互抄時，須態度達友善（40） 以上或結為同盟方可以厚禮拓印。";
             int cost = ManualExchangeSilver(targetArt, faction, withManual);
             if (Silver < cost) return $"銀兩不足（需 {cost} 兩）。";
             if (!TrySpendAp(1, "manual_exchange:" + targetArtId)) return "行動力不足。";

@@ -400,8 +400,8 @@ namespace Wuxia
                     {
                         MapUi.Text(card, "尚無相近品階秘笈可互抄，可用厚禮拓印。", 12, 44, 358, 28, 15, MapUi.Ink);
                     }
-                    bool canGift = exBlock == null && (state.Attitude(selected) >= 65 || state.HasTie(selected.id, Diplomacy.Alliance)) && state.Silver >= giftCost;
-                    var giftBtn = MapUi.Button(card, $"厚禮拓印（銀{giftCost}・行1・需親密65/同盟）", 12, 84, 358, 34, () =>
+                    bool canGift = exBlock == null && (state.Attitude(selected) >= 40 || state.HasTie(selected.id, Diplomacy.Alliance)) && state.Silver >= giftCost;
+                    var giftBtn = MapUi.Button(card, $"厚禮拓印（銀{giftCost}・行1・需友善40/同盟）", 12, 84, 358, 34, () =>
                     {
                         ApplyResult(state.ExchangeAiManual(selected, capturedArt.id, null));
                     }, null, 14);

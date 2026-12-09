@@ -359,11 +359,10 @@ namespace Wuxia
             state.SetFactionKnown("huayue");
             state.ShiftAttitude(huayue, 40 - state.Attitude(huayue));
             Check(state.ManualExchangeBlock(huayue) == null, "友善 40 opens the exchange");
-            state.ShiftAttitude(huayue, 65 - state.Attitude(huayue));
             state.Apply(new Yield { silver = 1000 });
             int silver = state.Silver;
             string result = state.ExchangeAiManual(huayue, ss.id);
-            Check(Count(state, ss.id) == 1 && state.Silver == silver - 360, $"SS can be bought (厚禮 360): {result}");
+            Check(Count(state, ss.id) == 1 && state.Silver == silver - 360, $"SS can be bought at 友善 40 (厚禮 360): {result}");
         }
 
         // ── 8. 福緣 never changes the realm tier ────────────────────────────────────────────────────────────────────

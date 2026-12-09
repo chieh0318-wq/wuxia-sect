@@ -40,6 +40,7 @@ namespace Wuxia
                 MinorPowerArts(data);
                 Unattackable(data);
                 ExchangePrices(data);
+                LuckKeepsRealmTier(data);
                 Debug.Log("T68 PASS");
             }
             finally { UnityEngine.Random.state = random; }
@@ -363,6 +364,21 @@ namespace Wuxia
             int silver = state.Silver;
             string result = state.ExchangeAiManual(huayue, ss.id);
             Check(Count(state, ss.id) == 1 && state.Silver == silver - 360, $"SS can be bought (厚禮 360): {result}");
+        }
+
+        // ── 8. 福緣 never changes the realm tier ────────────────────────────────────────────────────────────────────
+
+        private static void LuckKeepsRealmTier(GameData data)
+        {
+            int[] Tiers(int luck)
+            {
+                var state = new GameState(data);
+                state.Protagonist.attrs[AttributeSystem.Index("luk")] = luck;
+                UnityEngine.Random.InitState(4120);
+                return Enumerable.Range(0, 200).Select(_ => SecretRealms.Pick(state).tier).ToArray();
+            }
+            var low = Tiers(5);
+            Check(low.SequenceEqual(Tiers(20)) && low.SequenceEqual(Tiers(30)), "realm tier draws are identical at luck 5 / 20 / 30");
         }
 
         private static string[] Stock(GameState state) => (state.Story.inventory ?? Array.Empty<StoryValue>())

@@ -38,6 +38,7 @@ namespace Wuxia
                 Talents(data);
                 TalentSample(data);
                 MinorPowerArts(data);
+                Unattackable(data);
                 Debug.Log("T68 PASS");
             }
             finally { UnityEngine.Random.state = random; }
@@ -311,6 +312,31 @@ namespace Wuxia
             blade.cap = "SS";
             Check(old.AssignStoredManual(Hero, "art_0dd80a42").StartsWith("習得") && old.KnowsArt("art_0dd80a42"),
                 "a copy already in an old warehouse can still be read (no revocation)");
+        }
+
+        // ── 4. the five former frontier powers ──────────────────────────────────────────────────────────────────────
+
+        private static void Unattackable(GameData data)
+        {
+            var map = WorldMapData.Load();
+            var state = new GameState(data);
+            state.SeedFactionWorld();
+            state.RegisterHomeTerritory();
+            foreach (string id in new[] { "heishan", "tubo", "huihe", "tuqishi", "nanzhao" })
+            {
+                var f = map.Factions.Single(x => x.id == id);
+                state.SetFactionKnown(id);
+                state.ShiftAttitude(f, -80 - state.Attitude(f));
+                Check(f.IsMinorPower && (f.territory ?? Array.Empty<string>()).Length == 0, $"{id} is a 諸勢力 without territory");
+                Check(state.CampaignBlock(map.Nodes[f.seat], f)?.Contains("諸勢力") == true, $"{id}: 攻城／攻山 blocked");
+                Check(state.DeclareWarBlock(f)?.Contains("諸勢力") == true, $"{id}: 下戰書 blocked");
+                foreach (string action in new[] { "intimidate", "vassal", "merge", "alliance" })
+                    Check(state.DiploBlock(GameState.DiploActionById(action), f) != null, $"{id}: {action} blocked");
+                Check(map.Nodes.Values.All(n => !state.FactionControllers(n).Any(c => c.id == id)), $"{id}: controls no node");
+                Check(GameState.RegionalResources.All(r => state.ResourceHolder(r) != id), $"{id}: holds no resource point");
+                Check(!state.LeagueCandidatesAgainstPlayer(true).Contains(id), $"{id}: never in a 包圍網");
+                Check(state.FactionWorld.realms.First(r => r.id == id).holdings.Length == 0, $"{id}: AI realm holds nothing");
+            }
         }
 
         private static string[] Stock(GameState state) => (state.Story.inventory ?? Array.Empty<StoryValue>())

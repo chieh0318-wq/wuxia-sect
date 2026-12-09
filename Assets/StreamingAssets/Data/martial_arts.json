@@ -2698,6 +2698,448 @@
       "desc": "持冊者在講堂授課時，弟子獲得的授課經驗增加 15%。",
       "holders": [],
       "move": ""
+    },
+    {
+      "id": "sect_tianshan_jian_zhemei",
+      "name": "天山折梅劍",
+      "category": "sword",
+      "tier": "SS",
+      "source": "faction",
+      "how": "天山寒鋒門門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "掌門　郭寒川"
+      ],
+      "move": "mv_sect_tianshan_jian_zhemei",
+      "techniques": [
+        "mv_sect_tianshan_jian_zhemei_variant"
+      ],
+      "attribute": "str",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_tianshan_jian_changfeng",
+      "name": "碎葉長風步",
+      "category": "qinggong",
+      "tier": "S",
+      "source": "faction",
+      "how": "天山寒鋒門門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "掌門　郭寒川"
+      ],
+      "move": "mv_sect_tianshan_jian_changfeng",
+      "techniques": [
+        "mv_sect_tianshan_jian_changfeng_variant"
+      ],
+      "attribute": "agi",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_tianshan_jian_xuanbing",
+      "name": "雪嶺玄冰勁",
+      "category": "neigong",
+      "tier": "S",
+      "source": "faction",
+      "how": "天山寒鋒門門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "掌門　郭寒川"
+      ],
+      "move": "mv_sect_tianshan_jian_xuanbing",
+      "techniques": [
+        "mv_sect_tianshan_jian_xuanbing_variant"
+      ],
+      "attribute": "qi",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_xiyu_huotan_lundao",
+      "name": "祆火輪刀",
+      "category": "blade",
+      "tier": "SS",
+      "source": "faction",
+      "how": "高昌祆火壇門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "薩寶　康阿羅"
+      ],
+      "move": "mv_sect_xiyu_huotan_lundao",
+      "techniques": [
+        "mv_sect_xiyu_huotan_lundao_variant"
+      ],
+      "attribute": "str",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_xiyu_huotan_lieyan",
+      "name": "龜茲烈焰掌",
+      "category": "fist",
+      "tier": "S",
+      "source": "faction",
+      "how": "高昌祆火壇門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "薩寶　康阿羅"
+      ],
+      "move": "mv_sect_xiyu_huotan_lieyan",
+      "techniques": [
+        "mv_sect_xiyu_huotan_lieyan_variant"
+      ]
+    },
+    {
+      "id": "sect_xiyu_huotan_tahuo",
+      "name": "沙海踏火步",
+      "category": "qinggong",
+      "tier": "S",
+      "source": "faction",
+      "how": "高昌祆火壇門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "薩寶　康阿羅"
+      ],
+      "move": "mv_sect_xiyu_huotan_tahuo",
+      "techniques": [
+        "mv_sect_xiyu_huotan_tahuo_variant"
+      ],
+      "attribute": "agi",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_kunlun_guan_qixing",
+      "name": "玉虛七星劍",
+      "category": "sword",
+      "tier": "SS",
+      "source": "faction",
+      "how": "于闐玉虛觀門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "觀主　李守一"
+      ],
+      "move": "mv_sect_kunlun_guan_qixing",
+      "techniques": [
+        "mv_sect_kunlun_guan_qixing_variant"
+      ],
+      "attribute": "str",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_kunlun_guan_peiyuan",
+      "name": "崑崙培元功",
+      "category": "neigong",
+      "tier": "S",
+      "source": "faction",
+      "how": "于闐玉虛觀門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "觀主　李守一"
+      ],
+      "move": "mv_sect_kunlun_guan_peiyuan",
+      "techniques": [
+        "mv_sect_kunlun_guan_peiyuan_variant"
+      ],
+      "attribute": "qi",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_yinshan_lang_wandao",
+      "name": "蒼狼彎刀",
+      "category": "blade",
+      "tier": "SS",
+      "source": "faction",
+      "how": "陰山蒼狼幫門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "大當家　阿跌延"
+      ],
+      "move": "mv_sect_yinshan_lang_wandao",
+      "techniques": [
+        "mv_sect_yinshan_lang_wandao_variant"
+      ],
+      "attribute": "str",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_yinshan_lang_tieqi",
+      "name": "塞北鐵騎槍",
+      "category": "polearm",
+      "tier": "S",
+      "source": "faction",
+      "how": "陰山蒼狼幫門派秘笈",
+      "slot": "ultimate",
+      "desc": "",
+      "holders": [
+        "大當家　阿跌延"
+      ],
+      "move": "mv_sect_yinshan_lang_tieqi",
+      "techniques": [
+        "mv_sect_yinshan_lang_tieqi_variant"
+      ]
+    },
+    {
+      "id": "sect_yinshan_lang_shuofeng",
+      "name": "朔風縱躍術",
+      "category": "qinggong",
+      "tier": "S",
+      "source": "faction",
+      "how": "陰山蒼狼幫門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "大當家　阿跌延"
+      ],
+      "move": "mv_sect_yinshan_lang_shuofeng",
+      "techniques": [
+        "mv_sect_yinshan_lang_shuofeng_variant"
+      ],
+      "attribute": "agi",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_mobei_ying_yingzhua",
+      "name": "大漠鷹爪手",
+      "category": "fist",
+      "tier": "SS",
+      "source": "faction",
+      "how": "瀚海鷹揚門門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "門主　契苾思力"
+      ],
+      "move": "mv_sect_mobei_ying_yingzhua",
+      "techniques": [
+        "mv_sect_mobei_ying_yingzhua_variant"
+      ],
+      "attribute": "str",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_mobei_ying_changgong",
+      "name": "瀚海長弓箭法",
+      "category": "hidden",
+      "tier": "S",
+      "source": "faction",
+      "how": "瀚海鷹揚門門派秘笈",
+      "slot": "ultimate",
+      "desc": "",
+      "holders": [
+        "門主　契苾思力"
+      ],
+      "move": "mv_sect_mobei_ying_changgong",
+      "techniques": [
+        "mv_sect_mobei_ying_changgong_variant"
+      ]
+    },
+    {
+      "id": "sect_youyan_tie_zhongjian",
+      "name": "燕山重劍",
+      "category": "sword",
+      "tier": "SS",
+      "source": "faction",
+      "how": "幽燕鐵劍門門派秘笈",
+      "slot": "ultimate",
+      "desc": "",
+      "holders": [
+        "掌門　盧重岳"
+      ],
+      "move": "mv_sect_youyan_tie_zhongjian",
+      "techniques": [
+        "mv_sect_youyan_tie_zhongjian_variant"
+      ],
+      "attribute": "str",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_youyan_tie_tiebushan",
+      "name": "幽州鐵布衫",
+      "category": "neigong",
+      "tier": "S",
+      "source": "faction",
+      "how": "幽燕鐵劍門門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "掌門　盧重岳"
+      ],
+      "move": "mv_sect_youyan_tie_tiebushan",
+      "techniques": [
+        "mv_sect_youyan_tie_tiebushan_variant"
+      ],
+      "attribute": "qi",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_jinyang_biao_hubiao",
+      "name": "長風護鏢槍",
+      "category": "polearm",
+      "tier": "SS",
+      "source": "faction",
+      "how": "晉陽長風鏢局門派秘笈",
+      "slot": "ultimate",
+      "desc": "",
+      "holders": [
+        "總鏢頭　溫景行"
+      ],
+      "move": "mv_sect_jinyang_biao_hubiao",
+      "techniques": [
+        "mv_sect_jinyang_biao_hubiao_variant"
+      ]
+    },
+    {
+      "id": "sect_jinyang_biao_kaishan",
+      "name": "晉陽開山刀",
+      "category": "blade",
+      "tier": "S",
+      "source": "faction",
+      "how": "晉陽長風鏢局門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "總鏢頭　溫景行"
+      ],
+      "move": "mv_sect_jinyang_biao_kaishan",
+      "techniques": [
+        "mv_sect_jinyang_biao_kaishan_variant"
+      ]
+    },
+    {
+      "id": "sect_bianliang_bang_diangao",
+      "name": "漕船點篙棍",
+      "category": "polearm",
+      "tier": "SS",
+      "source": "faction",
+      "how": "汴梁漕幫門派秘笈",
+      "slot": "ultimate",
+      "desc": "",
+      "holders": [
+        "幫主　杜老篙"
+      ],
+      "move": "mv_sect_bianliang_bang_diangao",
+      "techniques": [
+        "mv_sect_bianliang_bang_diangao_variant"
+      ]
+    },
+    {
+      "id": "sect_bianliang_bang_qinna",
+      "name": "汴水擒拿手",
+      "category": "fist",
+      "tier": "S",
+      "source": "faction",
+      "how": "汴梁漕幫門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "幫主　杜老篙"
+      ],
+      "move": "mv_sect_bianliang_bang_qinna",
+      "techniques": [
+        "mv_sect_bianliang_bang_qinna_variant"
+      ]
+    },
+    {
+      "id": "sect_shuzhong_tang_tougu",
+      "name": "蜀中透骨針",
+      "category": "hidden",
+      "tier": "SS",
+      "source": "faction",
+      "how": "蜀中唐門門派秘笈",
+      "slot": "ultimate",
+      "desc": "",
+      "holders": [
+        "家主　唐知遠"
+      ],
+      "move": "mv_sect_shuzhong_tang_tougu",
+      "techniques": [
+        "mv_sect_shuzhong_tang_tougu_variant"
+      ],
+      "attribute": "agi",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_shuzhong_tang_qianji",
+      "name": "錦官千機步",
+      "category": "qinggong",
+      "tier": "S",
+      "source": "faction",
+      "how": "蜀中唐門門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "家主　唐知遠"
+      ],
+      "move": "mv_sect_shuzhong_tang_qianji",
+      "techniques": [
+        "mv_sect_shuzhong_tang_qianji_variant"
+      ],
+      "attribute": "agi",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_shuzhong_tang_huadu",
+      "name": "化毒心法",
+      "category": "neigong",
+      "tier": "S",
+      "source": "faction",
+      "how": "蜀中唐門門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "家主　唐知遠"
+      ],
+      "move": "mv_sect_shuzhong_tang_huadu",
+      "techniques": [
+        "mv_sect_shuzhong_tang_huadu_variant"
+      ],
+      "attribute": "qi",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_lingnan_gu_zhuye",
+      "name": "蒼山竹葉劍",
+      "category": "sword",
+      "tier": "SS",
+      "source": "faction",
+      "how": "蒼山青竹幫門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "幫主　段青蘿"
+      ],
+      "move": "mv_sect_lingnan_gu_zhuye",
+      "techniques": [
+        "mv_sect_lingnan_gu_zhuye_variant"
+      ],
+      "attribute": "str",
+      "attributeBonus": 1
+    },
+    {
+      "id": "sect_lingnan_gu_bidu",
+      "name": "瘴林避毒功",
+      "category": "neigong",
+      "tier": "S",
+      "source": "faction",
+      "how": "蒼山青竹幫門派秘笈",
+      "slot": "skill",
+      "desc": "",
+      "holders": [
+        "幫主　段青蘿"
+      ],
+      "move": "mv_sect_lingnan_gu_bidu",
+      "techniques": [
+        "mv_sect_lingnan_gu_bidu_variant"
+      ],
+      "attribute": "qi",
+      "attributeBonus": 1
     }
   ]
 }

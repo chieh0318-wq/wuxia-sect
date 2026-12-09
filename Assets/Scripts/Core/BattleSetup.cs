@@ -369,8 +369,12 @@ namespace Wuxia
             var starterMoves = catalog == null ? Array.Empty<string>() : (d.skillLevels ?? Array.Empty<SkillProgress>())
                 .Select(entry => MartialArts.Find(entry?.id)?.move)
                 .Where(id => !string.IsNullOrEmpty(id) && catalog.Skills.ContainsKey(id)).Distinct().Take(6).ToArray();
-            var allMoves = (starterMoves.Length == 0 ? bookMoves : bookMoves.Skip(Mathf.Max(0, bookMoves.Length - (6 - starterMoves.Length))))
-                .Concat(starterMoves).Concat(baseMoves).Distinct().Take(6).ToArray();
+            // Keep the faction fighter's signature in the usable list even when the generic rank moves fill it.
+            var personalMoves = d.id?.StartsWith("faction:", StringComparison.Ordinal) == true
+                ? baseMoves.Where(id => id.StartsWith("mv_sect_", StringComparison.Ordinal)).Take(2).Concat(starterMoves).Distinct().Take(6).ToArray()
+                : starterMoves;
+            var allMoves = (personalMoves.Length == 0 ? bookMoves : bookMoves.Skip(Mathf.Max(0, bookMoves.Length - (6 - personalMoves.Length))))
+                .Concat(personalMoves).Concat(baseMoves).Distinct().Take(6).ToArray();
             float loyalty = GameState.LoyaltyFactor(d.loyalty);
             return state.ApplyBattleTalents(d.id, new BattleCombatant
             {

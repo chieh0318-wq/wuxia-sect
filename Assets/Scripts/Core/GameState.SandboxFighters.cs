@@ -22,6 +22,10 @@ namespace Wuxia
             string[] arts = (character?.signatureSkills ?? Array.Empty<string>())
                 .Concat(faction?.martialArts ?? Array.Empty<string>()).Distinct().ToArray();
             var known = arts.Select(MartialArts.Find).Where(a => a != null && a.Combat).ToArray();
+            var sectArts = known.Where(a => a.id.StartsWith("sect_", StringComparison.Ordinal)).ToArray();
+            var signature = leader ? sectArts.FirstOrDefault()
+                : notable != null ? sectArts.Skip(1).FirstOrDefault() : null;
+            if (signature != null) preferredLine = signature.category;
             if (known.Length > 0 && preferredLine == null)
                 preferredLine = known[StableFighterNumber(key) % known.Length].category;
             var lines = leader ? faction.leaderLines?.Where(l => l != null).Select(l =>
@@ -41,8 +45,15 @@ namespace Wuxia
                 int low = faction == null || faction.Outlaw || faction.type == "merchant" ? 0 : 1;
                 rank = RankSystem.At(Math.Clamp(head - 3 + StableFighterNumber(key) % 3, low, low + 2));
             }
-            return SandboxFighter(key, name, portrait ?? (leader ? faction.PortraitId : character?.portrait ?? character?.id),
+            var fighter = SandboxFighter(key, name, portrait ?? (leader ? faction.PortraitId : character?.portrait ?? character?.id),
                 gender ?? character?.gender, rank, cap, preferredLine, arts, lines, leader ? faction.leaderWeapon : null, character?.attrs);
+            // Existing saves cache the old generic moves. Add the authored move without reseeding ranks or learned arts.
+            if (signature != null && !fighter.signatureSkills.Contains(signature.id))
+            {
+                fighter.signatureSkills = fighter.signatureSkills.Prepend(signature.id).ToArray();
+                sandboxFightersAdded = true;
+            }
+            return fighter;
         }
 
         internal DiscipleData EncounterFighter(BattleRequest req, int slot, string name, string portrait)

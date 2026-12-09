@@ -175,6 +175,16 @@ namespace Wuxia
             ("shaolin", "songshan", new[] { "art_dc7742b0", "art_13bfabcf" }, new[] { "luohan_quan" }),
             ("wulong", "wudang", new[] { "art_d3c1ef15" }, new[] { "art_c5721511" }),
             ("yeyu", "luoyang", new[] { "art_54eded59" }, new[] { "art_b388822f" }),
+            ("tianshan_jian", "tianshan", new[] { "sect_tianshan_jian_zhemei" }, new[] { "sect_tianshan_jian_changfeng", "sect_tianshan_jian_xuanbing" }),
+            ("xiyu_huotan", "gaochang", new[] { "sect_xiyu_huotan_lundao" }, new[] { "sect_xiyu_huotan_lieyan", "sect_xiyu_huotan_tahuo" }),
+            ("kunlun_guan", "yutian", new[] { "sect_kunlun_guan_qixing" }, new[] { "sect_kunlun_guan_peiyuan" }),
+            ("yinshan_lang", "yinshan", new[] { "sect_yinshan_lang_wandao" }, new[] { "sect_yinshan_lang_tieqi", "sect_yinshan_lang_shuofeng" }),
+            ("mobei_ying", "chanyu", new[] { "sect_mobei_ying_yingzhua" }, new[] { "sect_mobei_ying_changgong" }),
+            ("youyan_tie", "youzhou", new[] { "sect_youyan_tie_zhongjian" }, new[] { "sect_youyan_tie_tiebushan" }),
+            ("jinyang_biao", "taiyuan", new[] { "sect_jinyang_biao_hubiao" }, new[] { "sect_jinyang_biao_kaishan" }),
+            ("bianliang_bang", "bianzhou", new[] { "sect_bianliang_bang_diangao" }, new[] { "sect_bianliang_bang_qinna" }),
+            ("shuzhong_tang", "chengdu", new[] { "sect_shuzhong_tang_tougu" }, new[] { "sect_shuzhong_tang_qianji", "sect_shuzhong_tang_huadu" }),
+            ("lingnan_gu", "taihe", new[] { "sect_lingnan_gu_zhuye" }, new[] { "sect_lingnan_gu_bidu" }),
         };
 
         private static readonly string[] EveryFactionArt = FactionSs.SelectMany(e => e.arts.Concat(e.rest)).ToArray();
@@ -221,7 +231,7 @@ namespace Wuxia
                     set.faction.seat == entry.seat && set.ss.Select(art => art.id).SequenceEqual(entry.arts) &&
                     set.all.Select(art => art.id).OrderBy(id => id).SequenceEqual(entry.arts.Concat(entry.rest).OrderBy(id => id)) &&
                     set.all.Length == (set.faction.martialArts ?? Array.Empty<string>()).Length),
-                "the four obtainable factions with an SS 鎮派絕學, their seats, SS arts and full live martialArts lists");
+                "the fourteen obtainable factions with an SS 鎮派絕學, their seats, SS arts and full live martialArts lists");
             Check(MartialArts.All.Where(art => art.source == "faction" && art.tier == "SS").All(art =>
                 GameState.IsMinorPowerArt(art.id) || sets.Values.Any(entry => entry.ss.Contains(art))), "every eligible faction SS art has a path");
             MapFaction F(string id) => sets[id].faction;

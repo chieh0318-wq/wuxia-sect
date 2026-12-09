@@ -38,6 +38,7 @@ namespace Wuxia
                 Talents(data);
                 TalentSample(data);
                 MinorPowerArts(data);
+                NewSectArts(data);
                 Unattackable(data);
                 ExchangePrices(data);
                 LuckKeepsRealmTier(data);
@@ -248,6 +249,65 @@ namespace Wuxia
         }
 
         // ── 3. 諸勢力 arts ──────────────────────────────────────────────────────────────────────────────────────────
+
+        private static void NewSectArts(GameData data)
+        {
+            string[] ids = { "tianshan_jian", "xiyu_huotan", "kunlun_guan", "yinshan_lang", "mobei_ying",
+                "youyan_tie", "jinyang_biao", "bianliang_bang", "shuzhong_tang", "lingnan_gu" };
+            var factions = ids.Select(id => WorldMapData.Load().Factions.Single(f => f.id == id)).ToArray();
+            var catalog = new BattleCatalog();
+            var moves = catalog.Skills.Keys.ToHashSet();
+            Check(factions.SelectMany(f => f.martialArts).Distinct().Count() == 24, "V1168T lists 24 unique names");
+            foreach (var faction in factions)
+            {
+                var arts = faction.martialArts.Select(MartialArts.Find).ToArray();
+                Check(arts.All(a => a != null && a.source == "faction" && moves.Contains(a.move) &&
+                    a.techniques.All(moves.Contains) && !GameState.IsMinorPowerArt(a.id)), faction.id + ": catalog and battle moves");
+                Check(arts[0].tier == "SS" && arts.Skip(1).All(a => a.tier == "S"), faction.id + ": one SS and remaining S");
+                var state = new GameState(data);
+                state.SeedFactionWorld();
+                var roster = state.FactionCombatRoster(faction);
+                for (int i = 0; i < 2; i++)
+                {
+                    string name = i == 0 ? faction.leader : faction.notables[0].name;
+                    var person = roster.Single(p => p.name == name);
+                    Check(BattleSetup.Member(state, person, catalog, false).knownMoves.Contains(arts[i].move),
+                        faction.id + ": signature move selected for " + name);
+                }
+                state.Tie(faction.id, true).status |= Diplomacy.Vassal;
+                state.GrantFactionUltimates();
+                Check(Count(state, arts[0].id) == 1 && arts.Skip(1).All(a => Count(state, a.id) == 0),
+                    faction.id + ": vassal gets SS only");
+                state.Story.heldNodes = (state.Story.heldNodes ?? Array.Empty<string>()).Append(faction.seat).ToArray();
+                state.GrantFactionUltimates();
+                Check(arts.All(a => Count(state, a.id) == 1), faction.id + ": conquest adds all remaining manuals");
+                var direct = new GameState(data);
+                direct.Story.heldNodes = new[] { faction.seat };
+                direct.GrantFactionUltimates();
+                Check(arts.All(a => Count(direct, a.id) == 1), faction.id + ": direct conquest grants the full set");
+            }
+
+            var old = new GameState(data);
+            var example = factions[0];
+            var leader = old.FactionFighter(example, example.leader);
+            leader.signatureSkills = new[] { "longquan_qixing" };
+            old.Tie(example.id, true).status |= Diplomacy.Vassal;
+            string oldRank = old.FighterRank(leader);
+            string path = Path.Combine(Directory.GetCurrentDirectory(), "Temp", "v1168t_legacy_roster_" + Guid.NewGuid() + ".json");
+            try
+            {
+                Check(old.Save(path), "V1168T write legacy roster");
+                var loaded = GameState.LoadSave(data, path);
+                Check(loaded != null && loaded.HasTie(example.id, Diplomacy.Vassal), "V1168T preserves faction status");
+                var restored = loaded.FactionFighter(example, example.leader);
+                var signature = MartialArts.Find(example.martialArts[0]);
+                Check(loaded.FighterRank(restored) == oldRank && restored.signatureSkills.Contains("longquan_qixing") &&
+                    restored.signatureSkills.Contains(signature.id) && Count(loaded, signature.id) == 1,
+                    "V1168T legacy roster keeps rank and moves, gains signature and vassal manual");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+            Debug.Log("V1168T PASS: 24 arts, 10 faction rosters and grants, legacy save");
+        }
 
         private static void MinorPowerArts(GameData data)
         {

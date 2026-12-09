@@ -83,15 +83,18 @@ namespace Wuxia
                     continue;
                 }
                 var (icon, tone) = ReportStyleDark(raw);
-                int height = raw.Length > 42 ? 64 : 46;
-                var row = MapUi.Panel(rows, "條", 4, y, 936, height,
+                const int minimumHeight = 46;
+                var row = MapUi.Panel(rows, "條", 4, y, 936, minimumHeight,
                     rowIdx++ % 2 == 0 ? KoeiUiKit.IndigoRowAlt : new Color(0, 0, 0, 0));
+                var text = MapUi.Text(row, raw, 56, 8, 870, minimumHeight - 16, 20, tone, TextAnchor.UpperLeft);
+                text.lineSpacing = 1.15f;
+                int height = Mathf.Max(minimumHeight, Mathf.CeilToInt(text.preferredHeight) + 16);
+                row.sizeDelta = new Vector2(936, height);
+                text.rectTransform.sizeDelta = new Vector2(870, height - 16);
                 var mark = MapUi.Rect(row, icon, 14, (height - 30) / 2f, 30, 30).gameObject.AddComponent<RawImage>();
                 mark.texture = UiKit.Icon(icon);
                 mark.enabled = mark.texture != null;
                 mark.raycastTarget = false;
-                var text = MapUi.Text(row, raw.Replace(' ', ' '), 56, 0, 870, height, 20, tone, TextAnchor.MiddleLeft);
-                text.resizeTextForBestFit = false;
                 y += height + 4;
             }
             rows.sizeDelta = new Vector2(944, y + 12);

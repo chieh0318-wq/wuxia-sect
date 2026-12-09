@@ -547,7 +547,7 @@ namespace Wuxia
                 body.verticalOverflow = VerticalWrapMode.Truncate;
                 body.lineSpacing = .94f;
             }
-            body.color = CardText;
+            body.color = UiKit.WarmPaper;
             body.supportRichText = true;
             body.resizeTextForBestFit = false;
             if (rarity != null && icon != null)

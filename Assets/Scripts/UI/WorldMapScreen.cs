@@ -798,7 +798,7 @@ namespace Wuxia
             foreach (var (node,plate,label,point) in labels.OrderBy(entry => entry.node.id == host?.PartyNode ? -1 : LabelPriority(entry.node)))
             {
                 plate.localScale = Vector3.one/zoom;
-                float width = Mathf.Clamp(label.text.Length * (label.fontSize + 1) + 16, 48, 180);
+                float width = Mathf.Clamp(Mathf.Ceil(label.preferredWidth) + 20, 48, 210);
                 plate.sizeDelta = new Vector2(width,30);
                 Vector2 marker = point*zoom+offset;
                 float icon = IconWidthFor(node) * iconScale;

@@ -35,7 +35,7 @@ namespace Wuxia
                     ? $"{tag} {info.heroName}　・　{info.dateText}"
                     : $"{tag} （空存檔格）";
                 string detail = info.exists
-                    ? $"銀兩 {info.silver}　｜　糧食 {info.food}　｜　門人 {info.disciples}　｜　存檔時間：{info.savedAt}"
+                    ? $"銀兩 {info.silver}　｜　糧食 {info.food}　｜　門人 {info.disciples}\n存檔時間 {info.savedAt}"
                     : (isAuto ? "每旬結算後會自動寫入此槽。" : "尚未儲存進度，可隨時存入。");
 
                 var tLbl = Label(row, head, 21, TextAnchor.MiddleLeft);
@@ -47,6 +47,15 @@ namespace Wuxia
                 dLbl.color = info.exists ? KoeiUiKit.Ivory : KoeiUiKit.GoldMuted;
                 Anchor(dLbl.rectTransform, Vector2.zero, Vector2.one, new(18, 8), new(-270, -42));
 
+                void Confirm(string action, string effect, Action<int> commit)
+                {
+                    if (commit == null) return;
+                    void ReturnToSlots() => ShowSaveSlots(saveMode, readSlot, onPick, onDelete, back);
+                    ShowModal(action, new[] { head, effect },
+                        new (string, Action)[] { ("取消", ReturnToSlots), ("確認" + action, () => commit(captured)) },
+                        closed: ReturnToSlots);
+                }
+
                 if (saveMode)
                 {
                     if (isAuto)
@@ -57,12 +66,16 @@ namespace Wuxia
                     }
                     else
                     {
-                        var saveBtn = Button(row, info.exists ? "覆蓋存檔" : "存入此格", () => onPick?.Invoke(captured));
+                        var saveBtn = Button(row, info.exists ? "覆蓋存檔" : "存入此格", () =>
+                        {
+                            if (info.exists) Confirm("覆蓋存檔", "原有進度將由目前進度取代。", onPick);
+                            else onPick?.Invoke(captured);
+                        });
                         StyleKoeiButton(saveBtn, true);
                         Anchor(saveBtn, new(1, 0.5f), new(1, 0.5f), new(-246, -24), new(-116, 24));
                         if (info.exists)
                         {
-                            var delBtn = Button(row, "刪除", () => onDelete?.Invoke(captured));
+                            var delBtn = Button(row, "刪除", () => Confirm("刪除存檔", "此格的已存進度將被刪除。", onDelete));
                             StyleKoeiButton(delBtn, false);
                             Anchor(delBtn, new(1, 0.5f), new(1, 0.5f), new(-106, -24), new(-14, 24));
                         }
@@ -75,7 +88,7 @@ namespace Wuxia
                         var loadBtn = Button(row, "讀取此檔", () => onPick?.Invoke(captured));
                         StyleKoeiButton(loadBtn, true);
                         Anchor(loadBtn, new(1, 0.5f), new(1, 0.5f), new(-246, -24), new(-116, 24));
-                        var delBtn = Button(row, "刪除", () => onDelete?.Invoke(captured));
+                        var delBtn = Button(row, "刪除", () => Confirm("刪除存檔", "此格的已存進度將被刪除。", onDelete));
                         StyleKoeiButton(delBtn, false);
                         Anchor(delBtn, new(1, 0.5f), new(1, 0.5f), new(-106, -24), new(-14, 24));
                     }

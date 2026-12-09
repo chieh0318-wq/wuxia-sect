@@ -241,7 +241,7 @@ namespace Wuxia
             var button = MapUi.Button(parent, "", 2, 1, width - 4, height - 2,
                 row.toggle ?? (() => { }), row.selected ? MapUi.Red : null);
             button.interactable = row.toggle != null;
-            if (row.acted) DimActedRow((RectTransform)button.transform);
+            if (row.acted) MarkActedRow((RectTransform)button.transform);
             float x = 0;
             for (int column = 0; column < row.cells.Length; column++)
             {

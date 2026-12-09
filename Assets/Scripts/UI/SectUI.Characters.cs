@@ -437,17 +437,17 @@ namespace Wuxia
                     if (tags.Length > 0)
                     {
                         var status = Label(card, tags, 18, TextAnchor.MiddleRight);
-                        status.color = UiKit.HeaderGold;
+                        status.color = used ? UiKit.HeaderGold : CardMuted;
                         Anchor(status.rectTransform, Vector2.up, Vector2.one, new(114, -118), new(-12, -90));
                     }
-                    if (used) DimActedRow(card);
+                    if (used) MarkActedRow(card);
                 }
             }
         }
 
-        private const string ActedTag = "已行動";
+        private const string ActedTag = "本旬已行動";
 
-        private static void DimActedRow(RectTransform row) => row.gameObject.AddComponent<CanvasGroup>().alpha = .65f;
+        private static void MarkActedRow(RectTransform row) => UiKit.AccentStripe(row, UiKit.HeaderGold, 4);
 
         private string rosterHeading;
 
@@ -814,8 +814,8 @@ namespace Wuxia
                     // Col 12: top production skill(s)
                     CellText(12, r.lifeSummary ?? "—", sortIndex == 12 ? UiKit.HeaderGold : new Color(.78f, .88f, .74f), 14, padLeft: 6);
                     // Col 13: status
-                    CellText(13, r.statusText ?? "", r.acted ? CardMuted : CardGold, 14);
-                    if (r.acted) DimActedRow(rowBtn);
+                    CellText(13, r.statusText ?? "", r.acted ? UiKit.HeaderGold : CardGold, 16, bold: r.acted);
+                    if (r.acted) MarkActedRow(rowBtn);
 
                     void CellText(int col, string text, Color color, int size, bool bold = false, int padLeft = 2, string fontName = null)
                     {

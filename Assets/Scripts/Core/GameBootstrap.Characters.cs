@@ -209,7 +209,7 @@ namespace Wuxia
             string lifeSummary = topLife.Length > 0 ? string.Join(" ", topLife) : "—";
             bool acted = (hero || disciple != null) && AssignmentSystem.Remaining(state, person.id) == 0;
             string statusText = hero || disciple != null
-                ? (acted ? $"{state.LocationStatus(person.id)}・已行動" : state.LocationStatus(person.id))
+                ? (acted ? $"{state.LocationStatus(person.id)}・本旬已行動" : state.LocationStatus(person.id))
                 : (person.title ?? "江湖人士");
             var tIds = state.TalentsOf(hero ? GameState.HeroId : person.id);
             string talentNames = tIds.Length == 0 ? "無"

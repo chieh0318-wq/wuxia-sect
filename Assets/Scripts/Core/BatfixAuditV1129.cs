@@ -268,8 +268,8 @@ namespace Wuxia
             void CheckRow(Button row, bool acted)
             {
                 bool hasTag = row.GetComponentsInChildren<Text>().Any(t => t.text.Contains("已行動"));
-                bool dimmed = row.TryGetComponent<CanvasGroup>(out var group) && group.alpha < 1f;
-                Check(hasTag == acted && dimmed == acted, row.name + " acted tag and dim");
+                bool marked = row.transform.Find("本旬已行動標記") != null;
+                Check(hasTag == acted && marked == acted, row.name + " acted tag and visible stripe");
             }
         }
 

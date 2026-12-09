@@ -447,7 +447,7 @@ namespace Wuxia
 
         private const string ActedTag = "本旬已行動";
 
-        private static void MarkActedRow(RectTransform row) => UiKit.AccentStripe(row, UiKit.HeaderGold, 4);
+        private static void MarkActedRow(RectTransform row) => UiKit.AccentStripe(row, UiKit.HeaderGold, 4).name = "本旬已行動標記";
 
         private string rosterHeading;
 

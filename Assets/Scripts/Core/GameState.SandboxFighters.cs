@@ -283,8 +283,9 @@ namespace Wuxia
         {
             if (faction.id is "huayue" or "shaolin")
                 return new[] { "S", "A+", "A", "A", "A", "B", "A", "A+", "B", "A" }[(slot - 1) % 10];
-            if ((faction.id == "yeyu" && slot == 3) || (faction.id == "heisong" && slot == 4)) return "S";
+            if (faction.id == "yeyu" && slot == 3) return "S";
             if (faction.id == "yeyu" && slot == 4) return "A+";
+            if (faction.id == "heisong" && slot == 4) return "A";
             if (faction.type == "sect" && faction.disciples >= 300)
                 return new[] { "A+", "A", "B", "B", "A", "C" }[(slot - 1) % 6];
             if (faction.type is "court" or "military" or "foreign")
@@ -292,7 +293,7 @@ namespace Wuxia
             if (faction.type is "merchant" or "clan")
                 return new[] { "B", "A", "C", "B", "D", "C" }[(slot - 1) % 6];
             if (faction.Outlaw)
-                return new[] { "C", "B", "C", "B", "D", "E" }[(slot - 1) % 6];
+                return new[] { "D", "C", "D", "C", "D", "E" }[(slot - 1) % 6];
             return new[] { "B", "A", "C", "B", "C", "D" }[(slot - 1) % 6];
         }
 

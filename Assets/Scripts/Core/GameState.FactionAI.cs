@@ -723,7 +723,7 @@ namespace Wuxia
             return opportunity;
         }
 
-        /// <summary>v1129 T44B: attacker ÷ defender strength ≥ AttackStrengthRatioMin (0.85).</summary>
+        /// <summary>v1129 T44B: attacker ÷ defender strength ≥ AttackStrengthRatioMin.</summary>
         internal static bool StrengthGatePasses(RaidOpportunity opportunity) =>
             opportunity.powerRatio >= SiegeTuning.AttackStrengthRatioMin;
 

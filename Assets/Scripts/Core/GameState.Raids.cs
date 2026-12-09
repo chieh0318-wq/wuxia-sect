@@ -35,10 +35,10 @@ namespace Wuxia
 
         /// <summary>
         /// v1129 S2C 守方優勢: built gate works always help in the 門派戰役 (before, walls and towers only counted through
-        /// 「預先佈防」). +2 defence per 城牆, +1 per 哨塔 at the home gate, max 8; also on a surprise attack.
+        /// 「預先佈防」). +6 defence per 城牆, +5 per 哨塔 at the home gate, max 16; also on a surprise attack.
         /// </summary>
         internal int GateWorks(SectRaid raid) => raid != null && raid.target == StartNode
-            ? Mathf.Min(8, 2 * WarWorks("wall") + WarWorks("watchtower")) : 0;
+            ? Mathf.Min(16, 6 * WarWorks("wall") + 5 * WarWorks("watchtower")) : 0;
 
         /// <summary>
         /// v1129 S2C 守方全員上場: the assigned 守將 first, then every other able member at home (not dispatched, not the

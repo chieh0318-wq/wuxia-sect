@@ -70,7 +70,7 @@ namespace Wuxia
         /// v1129 T44B: after the opportunity roll a realm sends its 最後通牒 only when its marching roster grade ÷ our able
         /// roster grade (<see cref="RaidOpportunity.powerRatio"/>) is at least this. Replaces the exact would-win replay.
         /// </summary>
-        internal const float AttackStrengthRatioMin = .85f;
+        internal const float AttackStrengthRatioMin = .72f;
     }
 
     /// <summary>
@@ -146,7 +146,7 @@ namespace Wuxia
         // The target may be the player OR an AI realm that is the strongest or is expanding by force; the player may join
         // a league against an AI realm. Fame never cancels a league.
         // AiLeagueFirstHeld / AiLeagueStepHeld: AI-vs-AI leagues only (unchanged S2C rule, per-target held-node steps).
-        internal const int AiLeagueFirstHeld = 5, AiLeagueStepHeld = 6, LeagueMonths = 12, LeagueWaveMonths = 3,
+        internal const int AiLeagueFirstHeld = 7, AiLeagueStepHeld = 6, LeagueMonths = 12, LeagueWaveMonths = 3,
             LeagueRepelToBreak = 3, LeagueShakenMonths = 12, LeagueMaxMembers = 4, LeagueReachDays = 45;
         /// <summary>v1129 S2C: an AI realm that took a holding by war within this many months counts as 「用武力擴張」.</summary>
         internal const int LeagueForceMonths = 12;
@@ -246,7 +246,7 @@ namespace Wuxia
         };
 
         internal int AssaultEnemyCount(MapFaction foe) => Math.Max(
-            11 + Mathf.Clamp(EffectiveFactionStrength(foe) / 22, 0, 5), 1 + DefenderNotables(foe).Length + 3);
+            8 + Mathf.Clamp(EffectiveFactionStrength(foe) / 22, 0, 5), 1 + DefenderNotables(foe).Length + 3);
 
         /// <summary>v1129 S: a conquered node leaves every AI realm (it used to stay in their holdings and income).</summary>
         internal void OnPlayerConquered(string nodeId)

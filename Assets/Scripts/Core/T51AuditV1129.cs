@@ -52,7 +52,7 @@ namespace Wuxia
                 Check(GameState.ManualShareXp == 40 && GameState.ShareRulesStatus == "已確認", "share rules confirmed");
                 Check(T48ManualSources.SelectedPriceTier == T48ManualSources.PriceTier.Mid &&
                     T48ManualSources.PriceCMid == 12 && T48ManualSources.PriceBMid == 18 &&
-                    Mathf.Approximately(SiegeTuning.AttackStrengthRatioMin, .85f), "Mid and attack ratio 0.85");
+                    Mathf.Approximately(SiegeTuning.AttackStrengthRatioMin, .72f), "Mid and attack ratio 0.72");
                 Debug.Log("T51 PASS");
             }
             finally { UnityEngine.Random.state = random; }

@@ -51,18 +51,15 @@ namespace Wuxia
                 auditAdvance: (move, target) => commands.Add((move, target)));
             var screen = root.Find("TurnBattle");
             var panel = screen.Find("Commands");
-            var first = panel.Find("Action_skill");
-            var fourth = panel.Find("Action_moveSlot4");
-            var heal = panel.Find("Action_ultimate");
-            var description = panel.Find("ActionDescription").GetComponent<Text>();
             inspect("skill");
+            var first = FindMoveCard(panel, "清角破音");
+            var fourth = FindMoveCard(panel, "廣陵絕響");
+            var description = panel.Find("ActionDescription").GetComponent<Text>();
+            inspect(first.name.Substring("Action_".Length));
             Check(first.Find("Title").GetComponent<Text>().text == "清角破音〔群體〕", "first music move");
             Check(fourth.Find("Title").GetComponent<Text>().text == "廣陵絕響〔群體〕", "fourth music move");
-            Check(Regex.IsMatch(fourth.Find("Effect").GetComponent<Text>().text, @"^總傷害 \d+–\d+$"), "AoE card numeric range");
-            Check(heal.Find("Title").GetComponent<Text>().text == "清心普善咒〔群體〕" &&
-                panel.Find("Action_interrupt/Title").GetComponent<Text>().text.EndsWith("〔單體〕"), "heal and interrupt scopes");
-            string recovery = heal.Find("Effect").GetComponent<Text>().text;
-            Check(Regex.IsMatch(recovery, @"可回復 [1-9]\d*.*已滿"), "full health recovery preview");
+            Check(Regex.IsMatch(fourth.Find("Effect").GetComponent<Text>().text, @"^總傷害 \d+–\d+(?: |$)"), "AoE card numeric range");
+            Check(panel.Find("Action_interrupt/Title").GetComponent<Text>().text.EndsWith("〔單體〕"), "interrupt scope");
 
             var pointer = new PointerEventData(events) { button = PointerEventData.InputButton.Left, clickCount = 1 };
             ExecuteEvents.Execute(first.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
@@ -94,11 +91,17 @@ namespace Wuxia
                 enemy.name == "Unit_" + commands[1].target.name, "enemy double-click dispatches at that enemy");
             confirm.onClick.Invoke();
             Check(commands.Count == 3 && commands[2] == commands[1], "confirm remains available");
+            panel.Find("MoveCategory_1").GetComponent<Button>().onClick.Invoke();
+            var heal = FindMoveCard(panel, "清心普善咒");
+            Check(heal.Find("Title").GetComponent<Text>().text == "清心普善咒〔群體〕", "heal scope");
+            string recovery = heal.Find("Effect").GetComponent<Text>().text;
+            Check(Regex.IsMatch(recovery, @"可回復 [1-9]\d*.*已滿"), "full health recovery preview");
             var healButton = heal.GetComponent<Button>();
             healButton.onClick.Invoke();
             Check(commands.Count == 3, "first heal click only selects");
             healButton.onClick.Invoke();
             Check(commands.Count == 4 && commands[3].move.EndsWith("_music_lv4"), "auto-target heal double-click");
+            panel.Find("MoveCategory_0").GetComponent<Button>().onClick.Invoke();
             var interrupt = panel.Find("Action_interrupt").GetComponent<Button>();
             interrupt.onClick.Invoke();
             interrupt.onClick.Invoke();
@@ -106,6 +109,11 @@ namespace Wuxia
                 "double-click rejects the same unavailable command as confirm");
             Debug.Log("DBLCLICK PASS");
         }
+
+        internal static Transform FindMoveCard(Transform panel, string name) =>
+            panel.Cast<Transform>().Single(child => child.gameObject.activeSelf &&
+                child.name.StartsWith("Action_", StringComparison.Ordinal) &&
+                child.Find("Title")?.GetComponent<Text>().text.StartsWith(name + "〔", StringComparison.Ordinal) == true);
 
         private static void AllyClicks(SectUI ui, Transform root, GameData data)
         {
@@ -124,7 +132,9 @@ namespace Wuxia
             var buttons = screen.GetComponentsInChildren<Button>().Where(b => b.name.StartsWith("Unit_")).ToArray();
             var friendly = buttons.Single(b => b.name == "Unit_" + ally.name);
             var enemy = buttons.First(b => b != friendly && b.name != "Unit_" + state.Protagonist.name);
-            inspect("skill"); // 金創急救
+            var panel = screen.Find("Commands");
+            panel.Find("MoveCategory_1").GetComponent<Button>().onClick.Invoke();
+            inspect(FindMoveCard(panel, "金創急救").name.Substring("Action_".Length));
             enemy.onClick.Invoke();
             enemy.onClick.Invoke();
             Check(commands.Count == 0, "enemy double-click cannot spend a heal");
@@ -137,7 +147,8 @@ namespace Wuxia
             friendly.onClick.Invoke();
             friendly.onClick.Invoke();
             Check(commands.Count == 1, "ally double-click cannot dispatch an attack");
-            inspect("moveSlot3"); // 甘霖普濟
+            panel.Find("MoveCategory_1").GetComponent<Button>().onClick.Invoke();
+            inspect(FindMoveCard(panel, "甘霖普濟").name.Substring("Action_".Length));
             friendly.onClick.Invoke();
             friendly.onClick.Invoke();
             Check(commands.Count == 2 && commands[1].move.EndsWith("_medicine_lv7"), "ally double-click dispatches group heal");

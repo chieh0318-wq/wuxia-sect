@@ -32,7 +32,7 @@ namespace Wuxia
             Split(data);
             Prices(data);
             OldSave(data);
-            Check(Mathf.Approximately(SiegeTuning.AttackStrengthRatioMin, .85f), "attack strength gate stays 0.85");
+            Check(Mathf.Approximately(SiegeTuning.AttackStrengthRatioMin, .72f), "attack strength gate is 0.72");
             Debug.Log("T49 PASS");
         }
 
@@ -77,7 +77,8 @@ namespace Wuxia
         private static SkillLine XpOnly(SkillLine line, int xp, string ceiling)
         {
             var copy = new SkillLine { id = line.id, rank = line.rank, cap = line.cap, progress = line.progress, capProgress = line.capProgress };
-            RankSystem.AddCapProgress(copy, xp, RankSystem.Index(ceiling));
+            if (RankSystem.IsCombat(line.id)) RankSystem.AddCapProgress(copy, xp, RankSystem.Index(ceiling));
+            else RankSystem.AddLifeCapProgress(copy, xp);
             return copy;
         }
 
@@ -96,6 +97,11 @@ namespace Wuxia
 
         private static void NewArts()
         {
+            var elements = new Dictionary<string, string>
+            {
+                ["fist"] = "木", ["blade"] = "木", ["sword"] = "土", ["hidden"] = "土",
+                ["qinggong"] = "土", ["neigong"] = "土", ["polearm"] = "木", ["music"] = "木"
+            };
             var catalog = new BattleCatalog();
             var intro = T48ManualSources.IntroC.Select(MartialArts.Find).ToArray();
             Check(intro.All(art => art != null) && intro.Length == 15, "15 C 入門冊 exist");
@@ -131,7 +137,7 @@ namespace Wuxia
                     var benchMove = catalog.Skills[bench.move];
                     catalog.Skills.TryGetValue(art.move ?? "", out var move);
                     Check(art.slot == "skill" && move != null && move.label == art.name &&
-                        Mathf.Approximately(move.power, power) && move.qi == qi && move.status == benchMove.status && move.element == benchMove.element &&
+                        Mathf.Approximately(move.power, power) && move.qi == qi && move.status == benchMove.status && move.element == elements[line] &&
                         move.inner == benchMove.inner && move.all == benchMove.all && catalog.Statuses.ContainsKey(move.status) &&
                         (art.techniques ?? Array.Empty<string>()).Length == 0,
                         $"{art.name} move {power:0.##}/{qi} {move?.status} = B {b.power:0.##}/{b.qi} − step {step.power:0.##}/{step.qi}{(a.HasValue ? "" : "（無技能槽 A，用全遊戲 B→A 級距）")}");
@@ -160,7 +166,7 @@ namespace Wuxia
                     state.StoreRealmManual(id);
                     Check(state.StoredManualBlock(member, id) == null, $"{art.name} needs no rank ({member})");
                     string result = state.AssignStoredManual(member, id);
-                    Check(result == $"習得《{art.name}》（{EffectText.LineName(art.category)}潛力 +80；低階秘笈只加經驗，潛力上限與品級不變）" &&
+                    Check(result.StartsWith($"習得《{art.name}》") && result.Contains("上限經驗 +80") &&
                         Same(line, expected) && Count(state, id) == 0, $"{art.name} claim = XP 80 only ({member}): {result}");
                 }
             }
@@ -241,7 +247,7 @@ namespace Wuxia
                 if (owned) state.StoreRealmManual(id);
                 Check(Count(state, id) == 1, $"{art.name} bought into the warehouse");
                 string result = state.AssignStoredManual(A, id);
-                Check(result.Contains("低階秘笈只加經驗") && Count(state, id) == 0, $"{art.name} claimable: {result}");
+                Check(result.Contains("上限經驗 +80") && Count(state, id) == 0, $"{art.name} claimable: {result}");
             }
         }
 
@@ -261,9 +267,11 @@ namespace Wuxia
                 Check(art?.tier == "B" && !wired.Contains(id) && !string.IsNullOrEmpty(reason), $"{art?.name} stays unwired: {reason}");
                 Debug.Log($"T49 EXCLUDED {art.name}|{id}|{reason}");
             }
-            var unsourced = MartialArts.All.Where(art => art.tier == "B" && !wired.Contains(art.id) &&
+            var unsourced = MartialArts.All.Where(art => art.tier == "B" && art.source != "creation" &&
+                !GameState.IsMinorPowerArt(art.id) && !wired.Contains(art.id) &&
                 !GameState.FactionArtSets().Any(set => set.all.Any(entry => entry.id == art.id))).ToArray();
-            Check(unsourced.All(art => T48ManualSources.Excluded.Any(entry => entry.art == art.id)), "every B left without a source is on the excluded list");
+            var unexpected = unsourced.Where(art => !T48ManualSources.Excluded.Any(entry => entry.art == art.id)).ToArray();
+            Check(unexpected.Length == 0, "every B left without a source is on the excluded list: " + string.Join("、", unexpected.Select(a => a.id)));
             Debug.Log($"T49 B NO SOURCE|{string.Join("、", unsourced.Select(art => art.name))}");
         }
 
@@ -359,7 +367,7 @@ namespace Wuxia
                 Check(previous.Save(path), "write fixture");
                 var loaded = GameState.LoadSave(data, path);
                 Check(loaded != null && loaded.KnowsArt("pingsha_luoyan") && Count(loaded, "tiexian_quan") == 1 && Count(loaded, "c_changquan") == 1, "save loads with C stock");
-                Check(loaded.AssignStoredManual(Hero, "c_changquan").Contains("低階秘笈只加經驗"), "loaded C stock claims as XP only");
+                Check(loaded.AssignStoredManual(Hero, "c_changquan").Contains("上限經驗 +80"), "loaded C stock claims as XP only");
             }
             finally { File.Delete(path); }
         }

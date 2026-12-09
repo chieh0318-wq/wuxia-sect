@@ -289,6 +289,7 @@ namespace Wuxia
 
             var old = new GameState(data);
             var example = factions[0];
+            var signature = MartialArts.Find(example.martialArts[0]);
             var leader = old.FactionFighter(example, example.leader);
             leader.signatureSkills = new[] { "longquan_qixing" };
             old.Tie(example.id, true).status |= Diplomacy.Vassal;
@@ -300,12 +301,33 @@ namespace Wuxia
                 var loaded = GameState.LoadSave(data, path);
                 Check(loaded != null && loaded.HasTie(example.id, Diplomacy.Vassal), "V1168T preserves faction status");
                 var restored = loaded.FactionFighter(example, example.leader);
-                var signature = MartialArts.Find(example.martialArts[0]);
                 Check(loaded.FighterRank(restored) == oldRank && restored.signatureSkills.Contains("longquan_qixing") &&
                     restored.signatureSkills.Contains(signature.id) && Count(loaded, signature.id) == 1,
                     "V1168T legacy roster keeps rank and moves, gains signature and vassal manual");
             }
             finally { if (File.Exists(path)) File.Delete(path); }
+
+            // An art already in an AI 探索 stash uses the existing trade and duplicate paths.
+            var exchange = new GameState(data);
+            exchange.SeedFactionWorld();
+            exchange.SetFactionKnown(example.id);
+            exchange.ShiftAttitude(example, 40 - exchange.Attitude(example));
+            exchange.Apply(new Yield { silver = 1000 });
+            exchange.FactionWorld.realms.Single(r => r.id == example.id).capturedManuals = new[] { signature.id };
+            int silver = exchange.Silver;
+            Check(exchange.AiTradeableManuals(example.id).Contains(signature), "V1168T art can be traded from AI stash");
+            exchange.ExchangeAiManual(example, signature.id);
+            Check(Count(exchange, signature.id) == 1 && exchange.Silver == silver - 360, "V1168T purchase at attitude 40");
+            bool live = GameState.ShareUiLive;
+            try
+            {
+                GameState.ShareUiLive = true;
+                exchange.Tie(example.id, true).status |= Diplomacy.Vassal;
+                exchange.GrantFactionUltimates();
+                Check(Count(exchange, signature.id) == 1 && exchange.PendingShareBags.Length == 1,
+                    "V1168T duplicate becomes shares");
+            }
+            finally { GameState.ShareUiLive = live; }
             Debug.Log("V1168T PASS: 24 arts, 10 faction rosters and grants, legacy save");
         }
 

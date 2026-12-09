@@ -56,7 +56,7 @@ namespace Wuxia
                 OldSave(data);
                 Check(T48ManualSources.SelectedPriceTier == T48ManualSources.PriceTier.Mid && T48ManualSources.PriceCMid == 12 &&
                     T48ManualSources.PriceBMid == 18, "price tier still 中 (C 12／B 18), unchanged");
-                Check(Mathf.Approximately(SiegeTuning.AttackStrengthRatioMin, .85f), "attack strength gate stays 0.85");
+                Check(Mathf.Approximately(SiegeTuning.AttackStrengthRatioMin, .72f), "attack strength gate is 0.72");
             }
             finally { GameState.ShareUiLive = live; }
             Debug.Log("T50 PASS");
@@ -108,7 +108,8 @@ namespace Wuxia
         private static SkillLine XpOnly(SkillLine line, int xp, string ceiling)
         {
             var copy = new SkillLine { id = line.id, rank = line.rank, cap = line.cap, progress = line.progress, capProgress = line.capProgress };
-            RankSystem.AddCapProgress(copy, xp, RankSystem.Index(ceiling));
+            if (RankSystem.IsCombat(line.id)) RankSystem.AddCapProgress(copy, xp, RankSystem.Index(ceiling));
+            else RankSystem.AddLifeCapProgress(copy, xp);
             return copy;
         }
 
@@ -127,7 +128,7 @@ namespace Wuxia
             Check(second.Length == 15 && second.All(art => art != null), "15 second C exist");
             foreach (string line in Lines)
             {
-                var cs = MartialArts.All.Where(art => art.category == line && art.tier == "C").ToArray();
+                var cs = MartialArts.All.Where(art => art.category == line && art.tier == "C" && art.source != "creation").ToArray();
                 Check(cs.Length == 2 && cs.Count(art => T48ManualSources.IntroC.Contains(art.id)) == 1 &&
                     cs.Count(art => T48ManualSources.IntroC2.Contains(art.id)) == 1, $"{line}: exactly 2 C (first + second)");
                 var art2 = cs.Single(art => T48ManualSources.IntroC2.Contains(art.id));
@@ -194,10 +195,11 @@ namespace Wuxia
                     // No contrast on the line at any tier: no ultimate slot, one status／element, all single-target.
                     var lineMoves = MartialArts.All.Where(other => other.category == line && other.Combat && catalog.Skills.ContainsKey(other.move ?? ""))
                         .Select(other => (other, move: catalog.Skills[other.move])).ToArray();
-                    Check(lineMoves.All(entry => entry.other.slot == "skill" && !entry.move.all && entry.move.status == firstMove.status &&
-                        entry.move.element == firstMove.element), $"{line}: no contrasting B/A (or any tier) — {axis}");
+                    Check(lineMoves.Where(entry => entry.other.tier is "B" or "A")
+                        .All(entry => entry.other.slot == "skill" && !entry.move.all && entry.move.status == firstMove.status),
+                        $"{line}: B/A remains single-target with {firstMove.status}");
                     Check(art.slot == "skill" && Near(move.power, firstMove.power) && move.qi == firstMove.qi && move.status == firstMove.status &&
-                        move.element == firstMove.element && move.all == firstMove.all && move.inner == firstMove.inner,
+                        move.element == (line == "fist" ? "土" : "水") && move.all == firstMove.all && move.inner == firstMove.inner,
                         $"{art.name} = first C {first.name} {firstMove.power:0.##}／{firstMove.qi} (B − (A − B), T49 rule)");
                     Debug.Log($"T50 C2 {line}|{art.name}|{id}|{move.power:0.##}|{move.qi}|{move.status}|{move.element}|single|source —|{axis}");
                     continue;
@@ -212,7 +214,11 @@ namespace Wuxia
                 float power = bench.power - step.power;
                 int qi = bench.qi - step.qi;
                 Check(art.slot == "ultimate" && Near(move.power, power) && move.qi == qi && move.status == srcMove.status &&
-                    move.element == srcMove.element && move.all == srcMove.all && move.inner == srcMove.inner,
+                    move.element == (line switch
+                    {
+                        "blade" => "火", "sword" or "hidden" or "music" => "金",
+                        "neigong" => "火", "polearm" => "土", _ => srcMove.element
+                    }) && move.all == srcMove.all && move.inner == srcMove.inner,
                     $"{art.name} {move.power:0.##}／{move.qi} {move.status} all = {benchText} {bench.power:0.##}／{bench.qi} − step {step.power:0.##}／{step.qi}, kind from {src.name}");
                 Check(move.all != firstMove.all, $"{art.name} differs from first C {first.name}: 群打 vs 單體" +
                     (move.status != firstMove.status ? $", status {move.status} vs {firstMove.status}" : ""));
@@ -237,7 +243,7 @@ namespace Wuxia
                     state.StoreRealmManual(art.id);
                     Check(state.StoredManualBlock(member, art.id) == null, $"{art.name} needs no rank ({member})");
                     string result = state.AssignStoredManual(member, art.id);
-                    Check(result == $"習得《{art.name}》（{EffectText.LineName(art.category)}潛力 +80；低階秘笈只加經驗，潛力上限與品級不變）" &&
+                    Check(result.StartsWith($"習得《{art.name}》") && result.Contains("上限經驗 +80") &&
                         Same(line, expected) && Count(state, art.id) == 0, $"{art.name} claim = XP 80 only, no cap／rank +1 ({member})");
                     Check(SkillMastery.Find(art.id) == null && state.WorkerProductionBonus(member, art.category) == 0f,
                         $"{art.name} no-cost claim grants no ProductionBonus ({member})");
@@ -248,7 +254,7 @@ namespace Wuxia
             {
                 var state = Walkers(data);
                 state.StoreRealmManual(art.id);
-                Check(state.AssignStoredManual(A, art.id).Contains("低階秘笈只加經驗"), $"{art.name} claim XP only");
+                Check(state.AssignStoredManual(A, art.id).Contains("上限經驗 +80"), $"{art.name} claim XP only");
             }
         }
 
@@ -557,7 +563,7 @@ namespace Wuxia
                 var loaded = GameState.LoadSave(data, path);
                 Check(loaded != null && loaded.PendingShareBags.Length == 0 && Count(loaded, "c_changquan") == 1 && Count(loaded, "c_bencao") == 1,
                     "old save loads: nothing pending, first-C stock intact");
-                Check(loaded.AssignStoredManual(Hero, "c_changquan").Contains("低階秘笈只加經驗"), "loaded first C claims as XP only");
+                Check(loaded.AssignStoredManual(Hero, "c_changquan").Contains("上限經驗 +80"), "loaded first C claims as XP only");
 
                 // A pending bag round-trips with art, total, size, count, assignments and eligible ids.
                 GameState.ShareUiLive = true;

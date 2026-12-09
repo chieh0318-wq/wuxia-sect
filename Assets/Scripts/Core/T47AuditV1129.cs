@@ -117,11 +117,11 @@ namespace Wuxia
             state.Disciples.AddRange(state.Story.personLocations.Select(location =>
                 new DiscipleData { id = location.member, lines = Array.Empty<SkillLine>() }));
             state.Disciples.Add(new DiscipleData { id = "outside", lines = Array.Empty<SkillLine>() });
-            var below = state.AtTargetForAttackGate(new RaidOpportunity { attack = 84 }, town);
-            var at = state.AtTargetForAttackGate(new RaidOpportunity { attack = 85 }, town);
+            var below = state.AtTargetForAttackGate(new RaidOpportunity { attack = 71 }, town);
+            var at = state.AtTargetForAttackGate(new RaidOpportunity { attack = 72 }, town);
             Check(below.defence == 100 && at.defence == 100 && !GameState.StrengthGatePasses(below) &&
-                GameState.StrengthGatePasses(at), "target excludes distant home roster and uses inclusive 0.85");
-            Check(state.AtTargetForAttackGate(new RaidOpportunity { attack = 84 }, state.StartNode).defence == 1,
+                GameState.StrengthGatePasses(at), "target excludes distant home roster and uses inclusive 0.72");
+            Check(state.AtTargetForAttackGate(new RaidOpportunity { attack = 71 }, state.StartNode).defence == 1,
                 "same attacking roster against the other town uses its own defence");
         }
 

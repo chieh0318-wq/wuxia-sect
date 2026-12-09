@@ -29,7 +29,7 @@ namespace Wuxia
             Tables();
             Gaps();
             OldSave(data);
-            Check(Mathf.Approximately(SiegeTuning.AttackStrengthRatioMin, .85f), "attack strength gate stays 0.85");
+            Check(Mathf.Approximately(SiegeTuning.AttackStrengthRatioMin, .72f), "attack strength gate is 0.72");
             Debug.Log("T48 PASS");
         }
 
@@ -74,7 +74,8 @@ namespace Wuxia
         private static SkillLine XpOnly(SkillLine line, int xp)
         {
             var copy = new SkillLine { id = line.id, rank = line.rank, cap = line.cap, progress = line.progress, capProgress = line.capProgress };
-            RankSystem.AddCapProgress(copy, xp, RankSystem.Index(RankSystem.NormalMaxCap));
+            if (RankSystem.IsCombat(line.id)) RankSystem.AddCapProgress(copy, xp, RankSystem.Index(RankSystem.NormalMaxCap));
+            else RankSystem.AddLifeCapProgress(copy, xp);
             return copy;
         }
 
@@ -103,7 +104,7 @@ namespace Wuxia
                         state.StoreRealmManual(art.id);
                         Check(state.StoredManualBlock(member, art.id) == null, $"{tier} needs no rank ({member})");
                         string result = state.AssignStoredManual(member, art.id);
-                        Check(result == $"習得《{art.name}》（刀潛力 +80；低階秘笈只加經驗，潛力上限與品級不變）" &&
+                        Check(result == $"習得《{art.name}》（刀上限經驗 +80，上限升至 D）" &&
                             Same(line, expected) && Count(state, art.id) == 0 &&
                             (member == Hero ? state.KnowsArt(art.id) : state.ArtsOf(state.Disciples.Find(d => d.id == member)).Contains(art)),
                             $"{tier} claim is XP only ({member}): {result}");
@@ -121,7 +122,7 @@ namespace Wuxia
             var fist = LineOf(real, Walker, "fist");
             var before = XpOnly(fist, 80);
             real.StoreRealmManual("tiexian_quan");
-            Check(real.AssignStoredManual(Walker, "tiexian_quan").Contains("低階秘笈只加經驗") && Same(fist, before), "鐵線拳 claim XP only");
+            Check(real.AssignStoredManual(Walker, "tiexian_quan").Contains("上限經驗 +80") && Same(fist, before), "鐵線拳 claim XP only");
             real.StoreRealmManual("jinchuang");
             Check(real.AssignStoredManual(Walker, "jinchuang") == "習得《金創接骨術》" &&
                 real.Disciples.Find(d => d.id == Walker).lines.All(line => line.id != "medicine"), "lineless production B records only");
@@ -131,7 +132,7 @@ namespace Wuxia
             var medLine = LineOf(medic, Walker, "medicine");
             var medExpected = XpOnly(medLine, 80);
             medic.StoreRealmManual("jinchuang");
-            Check(medic.AssignStoredManual(Walker, "jinchuang").Contains("醫術潛力 +80") && Same(medLine, medExpected),
+            Check(medic.AssignStoredManual(Walker, "jinchuang").Contains("上限經驗 +80") && Same(medLine, medExpected),
                 "production B with line: XP only, no +1");
             var noLine = WithWalkers(data);
             noLine.Disciples.Find(d => d.id == Walker).lines = new[] { new SkillLine { id = "sword", rank = "E", cap = "E" } };
@@ -163,10 +164,11 @@ namespace Wuxia
                         $"{tier} below threshold stays in the warehouse");
                     line.rank = line.cap = RankSystem.At(threshold);
                     line.capProgress = 0;
+                    var expected = XpOnly(line, xp);
                     string result = state.AssignStoredManual(Hero, art.id);
-                    Check(result.StartsWith($"習得《{art.name}》") && !result.Contains("低階") && Count(state, art.id) == 0 &&
-                        RankSystem.Index(line.rank) == threshold + 1 && RankSystem.Index(line.cap) >= threshold + 1,
-                        $"{tier} at threshold: rank +1／cap +1 and XP ({result})");
+                    Check(result.StartsWith($"習得《{art.name}》") && result.Contains($"上限經驗 +{xp}") &&
+                        Count(state, art.id) == 0 && Same(line, expected),
+                        $"{tier} at threshold: XP only ({result})");
                 }
             }
             finally { art.tier = original; }
@@ -338,7 +340,7 @@ namespace Wuxia
             {
                 var b = MartialArts.All.Where(art => art.category == line && art.tier == "B").ToArray();
                 var sourced = b.Where(art => sources.Contains(art.id)).Select(art => art.name).ToArray();
-                var c = MartialArts.All.Where(art => art.category == line && art.tier == "C").ToArray();
+                var c = MartialArts.All.Where(art => art.category == line && art.tier == "C" && art.source != "creation").ToArray();
                 Debug.Log($"T48 GAP {line}|B有來源={string.Join("、", sourced)}|B無來源={string.Join("、", b.Where(art => !sources.Contains(art.id)).Select(art => art.name))}" +
                     $"|C={string.Join("、", c.Select(art => art.name + (sources.Contains(art.id) ? "" : "（無來源）")))}");
                 Check(sourced.Length > 0, $"{line} has an ordinary B source after T48");
@@ -359,7 +361,7 @@ namespace Wuxia
                 Check(previous.Save(path), "write old-stock fixture");
                 var loaded = GameState.LoadSave(data, path);
                 Check(loaded != null && loaded.KnowsArt("pingsha_luoyan") && Count(loaded, "tiexian_quan") == 1, "old save loads");
-                Check(loaded.AssignStoredManual(Hero, "tiexian_quan").Contains("低階秘笈只加經驗") &&
+                Check(loaded.AssignStoredManual(Hero, "tiexian_quan").Contains("上限經驗 +80") &&
                     loaded.AssignStoredManual(Hero, "lanhua_fuxue") == "拳掌需達 B（目前 E），秘笈仍存庫房。", "old stock uses the new rules");
             }
             finally { File.Delete(path); }

@@ -47,8 +47,8 @@ namespace Wuxia
             Check(result.StartsWith($"習得《{art.name}》") && Count(state, art.id) == 0 &&
                 (hero ? state.KnowsArt(art.id) : state.ArtsOf(member).Contains(art)), $"{label}: learned and consumed");
             Check(state.MemberLines(id).SequenceEqual(lines), $"{label}: line list unchanged");
-            Check(hasLine ? lines[0].rank == "A+" && lines[0].cap == "A+" && lines[0].capProgress == 180 &&
-                    result.Contains("潛力 +180") :
+            Check(hasLine ? lines[0].rank == "A" && lines[0].cap == "A" && lines[0].capProgress == 180 &&
+                    result.Contains("上限經驗 +180") :
                     JsonUtility.ToJson(lines[0]) == before && result == $"習得《{art.name}》",
                 $"{label}: matching line bonus or exact no-line result");
             state.StoreRealmManual(art.id);
@@ -72,9 +72,9 @@ namespace Wuxia
                 $"此人未習{EffectText.LineName("blade")}，秘笈仍存庫房。" &&
                 !state.KnowsArt("pojun_zhanyue") && Count(state, "pojun_zhanyue") == 1, "combat line remains required");
             state.Protagonist.lines = new[] { new SkillLine { id = "alchemy", rank = "SS", cap = "SS" } };
-            Check(state.AssignStoredManual(Hero, "taiyi_huandan") == "習得《太乙還丹術》" &&
-                state.Protagonist.lines[0].cap == "SSS" && state.Protagonist.lines[0].capProgress == 0,
-                "existing direct cap shift remains, zero applied cap XP is omitted");
+            Check(state.AssignStoredManual(Hero, "taiyi_huandan").Contains("上限經驗 +180") &&
+                state.Protagonist.lines[0].cap == "SS" && state.Protagonist.lines[0].capProgress == 180,
+                "SS life line gains manual XP without a direct cap shift");
         }
 
         private static void OldSave(GameData data, MartialArt[] production)

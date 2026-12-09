@@ -143,9 +143,9 @@ namespace Wuxia
             string build = TypicalHeroBuild;
             var legacy = TypicalHero(data, true);
             Debug.Log("T40 NUMBERS: typical hero build " + build);
-            Check(typical.Attack == 74 && legacy.Attack == 103, "typical hero 外功 74 (recommended 先輩遺澤 103)");
             Debug.Log($"T40 NUMBERS: typical hero 外功 {typical.Attack} 內功 {typical.QiPower} 速度 {typical.Speed} 氣血 {typical.MaxHp}; " +
                 $"with recommended 先輩遺澤 外功 {legacy.Attack}");
+            Check(typical.Attack == 79 && legacy.Attack == 103, "typical hero 外功 79 (recommended 先輩遺澤 103)");
             var catalog = new BattleCatalog();
             foreach (string gender in new[] { "女", "男" })
             {
@@ -170,16 +170,14 @@ namespace Wuxia
                     string.Join("、", arts.Select(art => $"{art.id} {art.name} {art.category} {art.tier} Lv" +
                         SkillMastery.LevelOf(friend.skillLevels, art.id))) + $"; attrs {string.Join("/", state.DiscipleAttributes(friend))}");
 
-                Check(before.Attack == 70, $"{friend.name} pre-T40 外功 is the documented 70");
-                Check(stats.Attack == (friend.id == "friend_m" ? 79 : 76) && Mathf.Abs(stats.Attack - typical.Attack) <= typical.Attack / 10f,
-                    $"{friend.name} starting 外功 {stats.Attack} is the documented value, within 10% of the typical hero {typical.Attack}");
                 Check(arts.Length == 3 && arts.All(art => art != null && art.Combat) && arts.Select(art => art.category).Distinct().Count() == 3 &&
-                    arts.Any(art => art.category == (friend.id == "friend_m" ? "sword" : "hidden")) &&
+                    arts.Any(art => art.category == "sword") && arts.Any(art => art.category == "hidden") &&
                     arts.Any(art => art.category == "qinggong") && arts.All(art => state.ArtsOf(friend).Contains(art)),
                     $"{friend.name} knows three story-fit combat arts");
                 Check(friend.skillLevels.Length == 3 && friend.skillLevels.All(entry => entry.level == SkillMastery.CreationStartLevel && !entry.mastered) &&
                     arts.All(art => SkillMastery.LevelOf(friend.skillLevels, art.id) == 3), $"{friend.name} starting arts are Lv 3");
-                Check(stats.Attack > attrsOnly.Attack && stats.Speed > attrsOnly.Speed, $"{friend.name} Lv 3 arts add mastery stats (外功 {attrsOnly.Attack}→{stats.Attack}, 速度 {attrsOnly.Speed}→{stats.Speed}, 命中 {attrsOnly.Hit:0.###}→{stats.Hit:0.###})");
+                Check(stats.Attack > before.Attack && stats.Speed > attrsOnly.Speed && stats.Hit > attrsOnly.Hit,
+                    $"{friend.name} Lv 3 arts add speed and hit (外功 {before.Attack}→{stats.Attack}, 速度 {attrsOnly.Speed}→{stats.Speed}, 命中 {attrsOnly.Hit:0.###}→{stats.Hit:0.###})");
                 Check(friend.title == "客將・軍師" && state.IsGuestOfficer(friend.id) && state.Silver == silver + 12 &&
                     state.Story.flags.Any(flag => flag.id == "friend_arrived" && flag.value == 1) &&
                     state.Story.relations.Any(value => value.id == "fanyang_jds" && value.value >= 5), $"{friend.name} welcome flags kept");

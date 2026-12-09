@@ -93,8 +93,8 @@ namespace Wuxia
                 Check(generated.All(p => RankSystem.Index(GameState.FighterCap(p)) <= RankSystem.Index("S")),
                     $"{id} generated guards have bounded personal caps");
             }
-            Check(Roster("heisong").Any(p => p.name.Contains("門人") && state.FighterRank(p) == "S") &&
-                !Roster("taishan_xiangma").Any(p => RankSystem.Index(state.FighterRank(p)) >= RankSystem.Index("S")),
+            Check(Roster("heisong").Any(p => p.name.Contains("門人") && state.FighterRank(p) == "A") &&
+                !Roster("taishan_xiangma").Any(p => RankSystem.Index(state.FighterRank(p)) >= RankSystem.Index("A")),
                 "黑松寨有特出高手，泰山響馬維持較低平均");
 
             string save = Path.Combine(Path.GetTempPath(), "wuxia-s7-" + Guid.NewGuid() + ".json");
@@ -103,7 +103,8 @@ namespace Wuxia
                 File.WriteAllText(save, "{\"version\":1,\"year\":1,\"month\":1,\"buildings\":[],\"disciples\":[{\"id\":\"legacy_novice\",\"name\":\"舊檔門人\",\"title\":\"雜役\"}],\"story\":{\"sectRaid\":{\"faction\":\"funiu\",\"troops\":99999}}}");
                 var loaded = GameState.LoadSave(data, save);
                 Check(loaded?.Story.sectRaid != null, "legacy save with old raid field loads");
-                Check(loaded.Disciples.Single(d => d.id == "legacy_novice").title == "記名弟子" &&
+                var legacyNovice = loaded.Disciples.Single(d => d.id == "legacy_novice");
+                Check(legacyNovice.title == GameState.AutoTitle(legacyNovice) && legacyNovice.title != "雜役" &&
                     AssignmentSystem.Grade(loaded, "legacy_novice") == 0, "S7B legacy novice title renamed on load");
                 var raid = loaded.Story.sectRaid;
                 var people = loaded.RaidRoster(raid).Select(p => p.id).ToArray();

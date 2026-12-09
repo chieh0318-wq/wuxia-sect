@@ -81,8 +81,8 @@ namespace Wuxia
             var model = Move(catalog, "mv_jiuyao_luoxing");
             var modelVariant = Move(catalog, "mv_jiuyao_luoxing_variant");
             Check(main != null && main.label == "破軍斬月刀" && Mathf.Approximately(main.power, 1.9f) && main.qi == 28 &&
-                main.status == "wound" && !main.all && !main.inner && main.element == "土" && catalog.Statuses.ContainsKey(main.status),
-                "main move 1.90 / 28 氣 / 內傷 / 單體 / 土");
+                main.status == "wound" && !main.all && !main.inner && main.element == "火" && catalog.Statuses.ContainsKey(main.status),
+                "main move 1.90 / 28 氣 / 內傷 / 單體 / 火");
             Check(variant != null && variant.label == "破軍斬月刀・變式" && Mathf.Approximately(variant.power, 2.23f) && variant.qi == 36 &&
                 !variant.all, "變式 2.23 / 36 氣 單體");
             Check(model != null && modelVariant != null && Mathf.Approximately(main.power, model.power) && main.qi == model.qi &&
@@ -157,8 +157,9 @@ namespace Wuxia
         private static void NotFactionBound()
         {
             var blades = MartialArts.All.Where(art => art.category == "blade" && art.tier == "SS").ToArray();
-            Check(blades.Length == 2 && blades.Any(art => art.id == "art_0dd80a42" && art.source == "faction") &&
-                blades.Any(art => art.id == Art && art.source == "realm"), "刀法 has two SS: 大漠陌刀陣 (faction) + 破軍斬月刀 (realm)");
+            Check(blades.Select(art => art.id).ToHashSet().SetEquals(new[]
+                { "art_0dd80a42", Art, "sect_xiyu_huotan_lundao", "sect_yinshan_lang_wandao" }) &&
+                blades.Single(art => art.id == Art).source == "realm", "SS 刀法 includes the two new faction arts and the original two");
             var sets = GameState.FactionArtSets().ToArray();
             Check(sets.All(entry => entry.all.All(art => art.id != Art)) &&
                 WorldMapData.Load().Factions.All(faction => !(faction.martialArts ?? Array.Empty<string>()).Contains(Art)) &&

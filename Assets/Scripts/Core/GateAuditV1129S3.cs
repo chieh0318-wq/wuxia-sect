@@ -44,12 +44,12 @@ namespace Wuxia
                 house.DefenderMorale == 30 && ordinary.DefenderMorale == 60, "開場士氣四檔");
             Check(famous.Count == 4 && monastery.EnemyReserveCount == 8, "場上四人，其餘後備");
             monastery.Step("attack", famous[0]);
-            Check(monastery.DefenderMorale == 40 && monastery.EnemyReserveCount == 7, "名門掌門倒下 −40，守軍仍力戰");
+            Check(monastery.DefenderMorale == 45 && monastery.EnemyReserveCount == 7, "名門掌門倒下 −35，守軍仍力戰");
             while (!monastery.NeedsCommand) monastery.Step(null, null);
             monastery.Step("attack", famous.First(u => u.gateRank == 1));
-            Check(monastery.DefenderMorale == 20, "長老倒下 −20");
+            Check(monastery.DefenderMorale == 30, "長老倒下 −15");
             stronghold.Step("attack", bandit[0]);
-            Check(stronghold.DefenderMorale == 5 && stronghold.EnemyReserveCount == 0 && !stronghold.Won, "寨丁潰散，長老仍守");
+            Check(stronghold.DefenderMorale == 10 && stronghold.EnemyReserveCount == 0 && !stronghold.Won, "寨丁潰散，長老仍守");
             house.Step("attack", merchant[0]);
             Check(house.Won && house.EnemyReserveCount == 0 && house.GateOutcomes.Count == 0,
                 "商幫投降可結束戰鬥，無名者不入監");
@@ -60,7 +60,7 @@ namespace Wuxia
                 fight.Step("attack", field[0]);
                 var person = fight.GateOutcomes.Single();
                 outcomes.Add(person.disposition);
-                if (fight.DefenderMorale != (person.disposition == "dead" ? 25 : 40))
+                if (fight.DefenderMorale != (person.disposition == "dead" ? 30 : 45))
                     throw new InvalidOperationException("[S3] 掌門陣亡與敗陣的士氣扣減");
             }
             Check(outcomes.SetEquals(new[] { "dead", "captured" }), "具名者陣亡與捕獲兩種結果");
@@ -76,8 +76,8 @@ namespace Wuxia
             Check(counter.DefenderMorale == 60, "玩家守山沿用同一套士氣");
             for (int i = 0; i < 4 && !counter.Finished; i++)
                 counter.Step(counter.NeedsCommand ? "defend" : null, null);
-            Check(counter.Finished && !counter.Won && counter.DefenderMorale == 20
-                && counter.GateOutcomes.Count == 0, "本門掌門倒下 −40，未生永久傷亡名單");
+            Check(counter.Finished && !counter.Won && counter.DefenderMorale == 25
+                && counter.GateOutcomes.Count == 0, "本門掌門倒下 −35，未生永久傷亡名單");
             Prisoners();
             ResgangAssault();
             Debug.Log("[S3] PASS");

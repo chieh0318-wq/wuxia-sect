@@ -251,9 +251,9 @@ namespace Wuxia
 
         private static void RatioAndCampaign()
         {
-            Check(!GameState.StrengthGatePasses(new RaidOpportunity { attack = 84, defence = 100, powerRatio = 84f / 100f }) &&
-                GameState.StrengthGatePasses(new RaidOpportunity { attack = 85, defence = 100, powerRatio = 85f / 100f }),
-                "T44B exact gate boundary 84/100 refuses, 85/100 passes");
+            Check(!GameState.StrengthGatePasses(new RaidOpportunity { attack = 71, defence = 100, powerRatio = 71f / 100f }) &&
+                GameState.StrengthGatePasses(new RaidOpportunity { attack = 72, defence = 100, powerRatio = 72f / 100f }),
+                "exact gate boundary 71/100 refuses, 72/100 passes");
             SectCampaign Fixture() => new(
                 new[] { new WarUnit { Name = "攻", BaseHealth = 220, Defense = 100, Speed = 1 } },
                 new[] { new WarUnit { Name = "守", BaseHealth = 220, Defense = 100, Speed = 2 } }, 0);

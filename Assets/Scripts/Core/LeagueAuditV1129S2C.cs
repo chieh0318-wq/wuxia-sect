@@ -289,7 +289,8 @@ namespace Wuxia
             Check(s.AuditBuild("wall", 2) && s.AuditBuild("watchtower", 1), "test gate works placed");
             int after = s.GateWorks(raid);
             var campaign = new SectCampaign(s, s.DefenseRoster(raid), GameState.FindFaction("funiu"), raid);
-            Check(after == before + 5 && campaign.Works == after && campaign.Surprise, "城牆 +2 / 哨塔 +1 always count, even on a surprise attack");
+            Check(after == 16 && after > before && campaign.Works == after && campaign.Surprise,
+                "城牆 +6 / 哨塔 +5, capped at 16, also count on a surprise attack");
         }
 
         private static void OldSave(GameData data, string directory)
@@ -344,15 +345,15 @@ namespace Wuxia
 
         internal void AuditTie(string id, int bit) => SetTie(FindFaction(id), bit, true);
 
-        /// <summary>Gives the AI realm nearest the gate (not the player's neighbours' league) 5 holdings and a fresh conquest.</summary>
+        /// <summary>Gives an AI realm enough holdings to reach its initial league threshold and a fresh conquest.</summary>
         internal string AuditMakeConqueror()
         {
             SeedFactionWorld();
             var realms = FactionWorld.realms.Where(r => Active(r) && LeagueEligible(FindFaction(r.id))).ToArray();
-            var spare = FactionWorld.realms.Where(r => Active(r) && !LeagueEligible(FindFaction(r.id))).SelectMany(r => r.holdings).ToList();
+            var occupied = FactionWorld.realms.SelectMany(r => r.holdings ?? Array.Empty<string>()).ToHashSet();
             var target = realms.OrderByDescending(r => r.holdings.Length).ThenByDescending(r => FactionRosterGrade(r.id)).FirstOrDefault();
             if (target == null) return null;
-            foreach (string node in spare.Where(n => !target.holdings.Contains(n)))
+            foreach (string node in FactionMap.Nodes.Keys.Where(n => !occupied.Contains(n) && !HoldsNode(n) && FactionMap.Route(FindFaction(target.id).seat, n) != null))
             {
                 if (target.holdings.Length >= AiLeagueFirstHeld) break;
                 target.holdings = target.holdings.Append(node).ToArray();

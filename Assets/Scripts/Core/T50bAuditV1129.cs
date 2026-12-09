@@ -41,7 +41,7 @@ namespace Wuxia
                 Check(!MartialArts.All.Any(art => art.tier == "SSS"), "no SSS manuals");
                 Check(T48ManualSources.SelectedPriceTier == T48ManualSources.PriceTier.Mid &&
                     T48ManualSources.PriceCMid == 12 && T48ManualSources.PriceBMid == 18, "Mid 12/18");
-                Check(Mathf.Approximately(SiegeTuning.AttackStrengthRatioMin, .85f), "attack ratio 0.85");
+                Check(Mathf.Approximately(SiegeTuning.AttackStrengthRatioMin, .72f), "attack ratio 0.72");
                 foreach (var (line, a, s, ss) in Paths)
                 {
                     var combat = RankSystem.IsCombat(line);

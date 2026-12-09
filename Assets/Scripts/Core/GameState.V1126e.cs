@@ -5,19 +5,27 @@ namespace Wuxia
 {
     public sealed partial class GameState
     {
-        /// <summary>
-        /// v1126e #6: the 行動力 breakdown names each talent that raises the cap (「王佐之才 +1」); whatever else sits in
-        /// Story.apBonus (story choices, quest rewards, 奇門經商總策) stays under 「際遇」.
-        /// </summary>
-        private string ApBonusDescription()
-        {
-            var catalog = M2Data.Load<TalentCatalog>("talents").talents ?? Array.Empty<CreationOption>();
-            var talentAp = catalog.Where(option => option != null && (Protagonist.talents ?? Array.Empty<string>()).Contains(option.id))
+        // Save data stores the original additive talent effects alongside rewards in Story.apBonus.
+        // Apply the same-key rule at read time so old saves keep their non-talent AP.
+        private (string name, int amount)[] TalentApSources() =>
+            OwnedTalentsOf(HeroId).Distinct().Select(TalentRules.Option).Where(option => option != null)
                 .Select(option => (option.name, amount: (option.effects ?? Array.Empty<GameEffect>())
                     .Where(effect => effect?.key == "apMax").Sum(effect => UnityEngine.Mathf.RoundToInt(effect.value))))
                 .Where(entry => entry.amount != 0).ToArray();
-            int rest = Story.apBonus - talentAp.Sum(entry => entry.amount);
-            return string.Concat(talentAp.Select(entry => $"\n天賦・{entry.name} {entry.amount:+0;-0}")) +
+
+        private int TalentApAdjustment()
+        {
+            var sources = TalentApSources();
+            return (int)TalentRules.Combine(sources.Select(source => (float)source.amount)) - sources.Sum(source => source.amount);
+        }
+
+        private string ApBonusDescription()
+        {
+            var sources = TalentApSources();
+            var best = sources.OrderByDescending(source => source.amount).FirstOrDefault(source => source.amount > 0);
+            int rest = Story.apBonus - sources.Sum(source => source.amount);
+            return (best.amount > 0 ? $"\n天賦・{best.name} +{best.amount}" : "") +
+                string.Concat(sources.Where(source => source.amount < 0).Select(source => $"\n天賦・{source.name} {source.amount}")) +
                 (rest != 0 ? $"\n際遇 {rest:+0;-0}" : "");
         }
 

@@ -166,6 +166,14 @@ namespace Wuxia
             state.Protagonist.talents = new[] { T("兼程"), T("天機算策") };
             Check(AssignmentSystem.Limit(state, Hero) == 2, "兼程 still means at most 2 (1 + max 1)");
 
+            var ap = new GameState(data);
+            int baseAp = ap.ApMax;
+            ap.Protagonist.talents = new[] { "wenji", "wangzuo" };
+            foreach (string id in ap.Protagonist.talents) ap.ApplyCreationTalent(id);
+            Check(ap.Story.apBonus == 2 && ap.ApMax == baseAp + 1, "talent AP takes the maximum of two saved +1 effects");
+            ap.ApplyEffects(new[] { new GameEffect { key = "apMax", value = 1 } });
+            Check(ap.ApMax == baseAp + 2, "non-talent AP still stacks with talent AP");
+
             // Talents, arts and attribute points stack with each other.
             var fresh = new GameState(data);
             fresh.Protagonist.talents = Array.Empty<string>();

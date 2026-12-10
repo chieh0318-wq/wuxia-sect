@@ -850,7 +850,7 @@ namespace Wuxia
             {
                 ("‹ 返回指令", "取消建造，回到門派事務（右鍵亦可）", CancelBuild, false)
             };
-            options.Add(("擴建山門 ›", $"{GameState.Scales[state.SectScale].name}　議事堂 {state.BuildingLevel("council")} 級　用地 {state.LandUsed}／{state.LandCapacity}　材料 {state.Materials}",
+            options.Add(("擴建山門 ›", $"{GameState.Scales[state.SectScale].name}　議事堂 {state.BuildingLevel("council")} 級\n用地 {state.LandUsed}／{state.LandCapacity}　材料 {state.Materials}",
                 ShowSectExpansion, false));
             foreach (var building in state.Data.Buildings.OrderByDescending(building => building.resource))
             {

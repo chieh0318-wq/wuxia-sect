@@ -246,7 +246,7 @@ namespace Wuxia
             helpImg.sprite = null;
             helpImg.color = KoeiUiKit.IndigoSoft;
             KoeiUiKit.AddKoeiCorners(help, 10, 1.5f, KoeiUiKit.GoldLine);
-            var helpTxt = Label(help, "右鍵拖曳轉向・中鍵/WASD 移動", 17, TextAnchor.MiddleLeft);
+            var helpTxt = Label(help, "右鍵拖曳　轉向\n中鍵／WASD　移動", 16, TextAnchor.MiddleLeft); // V1169B: no mid-phrase wrap
             helpTxt.color = KoeiUiKit.IvoryMuted;
             Anchor(helpTxt.rectTransform, Vector2.zero, Vector2.one, new(12, 0), new(-340, 0));
             camControlsBar = help;

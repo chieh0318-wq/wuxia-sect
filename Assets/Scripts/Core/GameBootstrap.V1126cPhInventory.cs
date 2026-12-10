@@ -5,6 +5,9 @@ namespace Wuxia
 {
     public sealed partial class GameBootstrap
     {
+        // V1170: every storeroom / manual page shares the storeroom painting (owner's pick, version A).
+        private const string StoreroomArt = "Story/v1170_storeroom";
+
         private void ShowSectInventory(int category = 0)
         {
             if (category == 0 && state.UnseenGearCount > 0)
@@ -33,8 +36,7 @@ namespace Wuxia
                     : "秘笈　點選一部，交給門人領用（滑鼠停留可看武學說明）。",
                 _ => "雜物"
             };
-            string[] tabArt = { "Halls/forge_hall", "Halls/pharmacy_hall", "Halls/scripture_tower", "Halls/forge_hall" };
-            ui.ShowCreation("庫房", new[] { heading }, buttons, null, backdropArt: tabArt[category]);
+            ui.ShowCreation("庫房", new[] { heading }, buttons, null, backdropArt: StoreroomArt);
             if (category == 0)
             {
                 foreach (var item in gear)
@@ -154,7 +156,7 @@ namespace Wuxia
         private void ChooseManualReader(string artId, string name)
         {
             ui.ShowCreation($"傳授《{name}》", Array.Empty<string>(),
-                new (string, Action)[] { ("返回庫房", () => ShowSectInventory(2)) }, null, backdropArt: "Halls/scripture_tower");
+                new (string, Action)[] { ("返回庫房", () => ShowSectInventory(2)) }, null, backdropArt: StoreroomArt);
             Add(state.Protagonist.name, GameState.HeroId);
             foreach (var member in state.Disciples) Add(member.name, member.id);
 

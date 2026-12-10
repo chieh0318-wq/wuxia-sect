@@ -462,7 +462,7 @@ namespace Wuxia
                 ("服用九轉回元丹\n" + PillNote(jiu, "傷勢全癒"), jiu > 0 && hero.injury > 0 ? () => UsePill("item_jiuzhuan", 99) : null),
                 ("‹ 返回主角頁", ShowProtagonist)
             };
-            ui.ShowCreation("秘笈與丹藥", lines, buttons, null, backdropArt: "Halls/scripture_tower");
+            ui.ShowCreation("秘笈與丹藥", lines, buttons, null, backdropArt: StoreroomArt);
             string PillNote(int stock, string effect) => effect + (stock <= 0 ? "・存量不足" : hero.injury <= 0 ? "・目前無傷" : "");
             var studying = state.CurrentStudy(GameState.HeroId, out _);
             foreach (var art in arts.OrderByDescending(a => a.Combat).ThenByDescending(a => RankSystem.Index(a.tier)))

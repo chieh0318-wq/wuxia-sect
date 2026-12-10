@@ -139,6 +139,7 @@ namespace Wuxia
                 int only = System.Array.IndexOf(args, "-wuxiaCaptureOnly");
                 string prefix = only >= 0 && only + 1 < args.Length ? args[only + 1] : System.Environment.GetEnvironmentVariable("WUXIA_CAPTURE_ONLY");
                 if (prefix?.StartsWith("V1169", System.StringComparison.Ordinal) == true) steps = V1169CaptureSteps();
+                if (prefix?.StartsWith("V1170", System.StringComparison.Ordinal) == true) steps = V1170CaptureSteps();
                 if (prefix != null)
                     steps = steps.Where(step => step.filename.StartsWith(prefix, System.StringComparison.Ordinal)).ToArray();
 

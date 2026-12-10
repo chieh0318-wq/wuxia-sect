@@ -45,7 +45,7 @@ namespace Wuxia
         {
             var v = game.Victory;
             var r = RouteRules.Data;
-            return $"破關　盟 {v.Loyal}/{r.diplomacy.loyal}　據 {v.Held}/{r.conquest.held}　" +
+            return $"破關　盟 {v.Loyal}/{r.diplomacy.loyal}　據 {v.Held}/{r.conquest.held}\n　　　" +
                 $"商 {game.SettledTradeRoutes}/{r.wealth.routes}　勝 {game.MastersDefeated}/{r.champion.masters}";
         }
     }

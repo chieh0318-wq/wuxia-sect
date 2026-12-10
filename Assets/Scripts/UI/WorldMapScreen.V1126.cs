@@ -135,7 +135,7 @@ namespace Wuxia
         /// <summary>Map-corner legend: one aligned row per sign (node types, then the four flag kinds, the party).</summary>
         private void BuildLegend()
         {
-            const float row = 26, width = 196;
+            const float row = 26, width = 226; // V1169B: room for 「武林・幫會（依派色）」 on one line
             var entries = new (string label, Action<RectTransform> icon)[]
             {
                 ("大城　雄城重鎮", r => NodeIcon(r, "city")),

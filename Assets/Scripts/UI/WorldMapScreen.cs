@@ -125,7 +125,7 @@ namespace Wuxia
             var top = MapUi.Kit(frame,"Map top bar",12,8,1576,64,"Wood");
             MapUi.Text(top,"江湖地圖",26,4,170,56,34,MapUi.Paper);
             // Both victory routes side by side, always visible on the map.
-            victoryStrip = MapUi.Text(top,"",200,8,340,48,19,MapUi.Gold,TextAnchor.MiddleLeft,"Numbers");
+            victoryStrip = MapUi.Text(top,"",200,6,340,52,17,MapUi.Gold,TextAnchor.MiddleLeft,"Numbers"); // V1169B: two fixed lines, no stray wrap
             ap = MapUi.Text(top,"",540,8,250,48,21,MapUi.Paper,TextAnchor.MiddleRight,"Numbers");
             var terrBtn = MapUi.Button(top,"勢力版圖：開",800,10,146,44,ToggleTerritoryOverlay,MapUi.Red,17);
             territoryToggleLabel = terrBtn.GetComponentInChildren<Text>();

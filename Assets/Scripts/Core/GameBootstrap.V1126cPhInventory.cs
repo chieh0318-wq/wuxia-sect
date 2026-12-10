@@ -16,14 +16,26 @@ namespace Wuxia
             var buttons = categories.Select((label, index) =>
                 (index == category ? "【" + label + "】" : label, (Action)(() => ShowSectInventory(index))))
                 .Append(("關閉", (Action)(() => ui.CloseModal(force: true)))).ToArray();
-            ui.ShowCreation("庫房", new[] { categories[category] }, buttons, null);
+            var gear = (state.Story.armoury ?? Array.Empty<GearItem>())
+                .Where(item => item != null)
+                .OrderByDescending(item => item.Power)
+                .ToArray();
+            var manuals = (state.Story.inventory ?? Array.Empty<StoryValue>()).Where(entry => entry != null &&
+                entry.value > 0 && entry.id.StartsWith(GameState.StoredManualPrefix, StringComparison.Ordinal)).ToArray();
+            // V1169B: the heading says what this tab holds and how to use it; an empty tab says so in the heading
+            // instead of a greyed-out card that read like a disabled button.
+            string heading = category switch
+            {
+                0 => gear.Length == 0 ? "裝備　庫中暫無裝備。" : $"裝備　共 {gear.Length} 件。點選一件，分配給門人。",
+                1 => state.Protagonist.injury > 0 ? $"丹藥　掌門目前傷勢 {state.Protagonist.injury}，點選有存量的丹藥服用。"
+                    : "丹藥　掌門目前無傷，暫不需服用。",
+                2 => manuals.Length == 0 && state.PendingShareBags.Length == 0 ? "秘笈　庫中暫無秘笈。"
+                    : "秘笈　點選一部，交給門人領用（滑鼠停留可看武學說明）。",
+                _ => "雜物"
+            };
+            ui.ShowCreation("庫房", new[] { heading }, buttons, null);
             if (category == 0)
             {
-                var gear = (state.Story.armoury ?? Array.Empty<GearItem>())
-                    .Where(item => item != null)
-                    .OrderByDescending(item => item.Power)
-                    .ToArray();
-                if (gear.Length == 0) Empty();
                 foreach (var item in gear)
                 {
                     var captured = item;
@@ -36,8 +48,9 @@ namespace Wuxia
                 foreach (var medicine in GameState.SectMedicines)
                 {
                     int count = LegacySystem.GetInventory(state.Story, medicine.id);
+                    string unusable = count <= 0 ? "　（庫存已空）" : state.Protagonist.injury <= 0 ? "　（掌門無傷，暫不需服用）" : "";
                     ui.CreationChoice($"{EffectText.ItemName(medicine.id)} ×{count}",
-                        $"上陣時氣血 +{medicine.hp}、內力 +{medicine.qi}；平日療傷最多 {medicine.injury}", null,
+                        $"上陣時氣血 +{medicine.hp}、內力 +{medicine.qi}；平日療傷最多 {medicine.injury}{unusable}", null,
                         count > 0 && state.Protagonist.injury > 0 ? () =>
                         {
                             LegacySystem.AddInventory(state.Story, medicine.id, -1);
@@ -48,8 +61,6 @@ namespace Wuxia
             }
             else if (category == 2)
             {
-                var manuals = (state.Story.inventory ?? Array.Empty<StoryValue>()).Where(entry => entry != null &&
-                    entry.value > 0 && entry.id.StartsWith(GameState.StoredManualPrefix, StringComparison.Ordinal)).ToArray();
                 // v1129 T50: duplicate-manual XP shares still waiting for the player.
                 foreach (var bag in state.PendingShareBags.Where(entry => entry != null).ToArray())
                 {
@@ -58,7 +69,7 @@ namespace Wuxia
                         $"{GameState.ShareText(bag.total)}；逾一旬未分配則交由門規。", null,
                         () => ShowShareBag(bag, () => ShowSectInventory(2)), icon: owed == null ? null : UiKit.SkillIcon(owed.category));
                 }
-                if (manuals.Length == 0 && state.PendingShareBags.Length == 0) Empty();
+
                 foreach (var entry in manuals)
                 {
                     string artId = entry.id.Substring(GameState.StoredManualPrefix.Length);
@@ -71,17 +82,7 @@ namespace Wuxia
             }
             else ui.CreationChoice($"作坊材料 ×{state.Story.materials}", "用於營造與坊間工事。", null, null, icon: "skill_construction");
 
-            void Empty() => ui.CreationChoice("庫中暫無此物", "", null, null);
-            string GearSlotIcon(string slot) => slot switch
-            {
-                "武器" => "item_sword",
-                "護腕" => "item_bracer",
-                "飾品" => "item_trinket",
-                "冠帽" => "item_robe",
-                "衣袍" => "item_robe",
-                "履靴" => "item_boots",
-                _ => "item_sword"
-            };
+
             void Finish()
             {
                 if (!capturing) state.Save();
@@ -161,10 +162,19 @@ namespace Wuxia
                 string block = state.StoredManualBlock(id, artId);
                 ui.CreationChoice(label, block ?? "領用秘笈", null, block != null ? null : () =>
                 {
-                    string result = state.AssignStoredManual(id, artId);
-                    if (!capturing) state.Save();
-                    ShowSectInventory(2);
-                    ui.Message(result);
+                    // V1169B: handing a stored copy over cannot be undone, so it is confirmed first.
+                    ui.ShowModal("領用秘笈", new[] { $"將《{name}》交給{label}領用？", "領用後庫房存量減一部，無法收回。" },
+                        new (string, Action)[]
+                        {
+                            ("取消", () => ChooseManualReader(artId, name)),
+                            ("確認領用", () =>
+                            {
+                                string result = state.AssignStoredManual(id, artId);
+                                if (!capturing) state.Save();
+                                ShowSectInventory(2);
+                                ui.Message(result);
+                            })
+                        }, dismissible: false);
                 });
             }
         }

@@ -457,11 +457,13 @@ namespace Wuxia
             lines.Add(hero.injury > 0 ? $"目前傷勢 {hero.injury}，服藥可療傷。" : "目前無傷。");
             var buttons = new List<(string, Action)>
             {
-                ("服用金創靈藥\n傷勢 −1", jin > 0 && hero.injury > 0 ? () => UsePill("item_jinchuang", 1) : null),
-                ("服用九轉回元丹\n傷勢全癒", jiu > 0 && hero.injury > 0 ? () => UsePill("item_jiuzhuan", 99) : null),
+                // V1169B: a greyed pill button says why (no stock / no injury) instead of only its effect.
+                ("服用金創靈藥\n" + PillNote(jin, "傷勢 −1"), jin > 0 && hero.injury > 0 ? () => UsePill("item_jinchuang", 1) : null),
+                ("服用九轉回元丹\n" + PillNote(jiu, "傷勢全癒"), jiu > 0 && hero.injury > 0 ? () => UsePill("item_jiuzhuan", 99) : null),
                 ("‹ 返回主角頁", ShowProtagonist)
             };
             ui.ShowCreation("秘笈與丹藥", lines, buttons, null);
+            string PillNote(int stock, string effect) => effect + (stock <= 0 ? "・存量不足" : hero.injury <= 0 ? "・目前無傷" : "");
             var studying = state.CurrentStudy(GameState.HeroId, out _);
             foreach (var art in arts.OrderByDescending(a => a.Combat).ThenByDescending(a => RankSystem.Index(a.tier)))
             {

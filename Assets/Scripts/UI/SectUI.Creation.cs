@@ -40,9 +40,12 @@ namespace Wuxia
         private const float CharactersPerSecond = 40f;
 
         internal void ShowCreation(string heading, IEnumerable<string> lines,
-            IEnumerable<(string, Action)> choices, Action skip, Action next = null, bool keepLinesWhole = false)
+            IEnumerable<(string, Action)> choices, Action skip, Action next = null, bool keepLinesWhole = false,
+            string backdropArt = null)
         {
-            var backdrop = storyScreen != null ? storyArt.texture as Texture2D : null;
+            // V1169B: a page may name its own Resources backdrop (e.g. the storeroom uses the existing hall paintings).
+            var backdrop = (string.IsNullOrEmpty(backdropArt) ? null : Resources.Load<Texture2D>(backdropArt))
+                ?? (storyScreen != null ? storyArt.texture as Texture2D : null);
             CloseStoryBeat();
             recruitGrid = creationGrid = null;
             var buttons = choices?.ToList() ?? new List<(string, Action)>();
